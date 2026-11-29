@@ -1,0 +1,424 @@
+{
+  "seed": 7,
+  "kits": {
+    "megakit": "D:/Projetos/LMUP-poc/assets/megakit/glTF",
+    "nature": "D:/Projetos/LMUP-poc/assets/nature/glTF"
+  },
+  "ground": {
+    "size": 80,
+    "color_a": [0.55, 0.38, 0.2],
+    "color_b": [0.36, 0.25, 0.13],
+    "noise": 0.18
+  },
+  "light": {
+    "sun_energy": 4.5,
+    "sun_color": [1.0, 0.68, 0.42],
+    "sun_rotation": [72, 0, 24],
+    "sun_softness": 2,
+    "sky_color": [0.3, 0.36, 0.55],
+    "sky_strength": 0.9
+  },
+  "cameras": {
+    "main": {
+      "location": [13, -17, 9],
+      "rotation": [71.9, 0, 37.4],
+      "lens": 40,
+      "resolution": [1600, 900]
+    },
+    "mobile": {
+      "location": [9, -12.5, 6.5],
+      "rotation": [73, 0, 36],
+      "lens": 30,
+      "resolution": [720, 1280]
+    },
+    "iso": {
+      "location": [14, -14, 14],
+      "rotation": [54.7, 0, 45],
+      "ortho": true,
+      "ortho_scale": 16,
+      "resolution": [1200, 1200]
+    }
+  },
+  "common": [
+    {
+      "asset": "megakit/Prop_Wagon",
+      "x": 5.0,
+      "y": -1.0,
+      "rot": -20
+    },
+    {
+      "asset": "megakit/Prop_Crate",
+      "x": 3.4,
+      "y": -3.2,
+      "rot": 15
+    },
+    {
+      "asset": "megakit/Prop_Crate",
+      "x": 3.6,
+      "y": -4.5,
+      "rot": -8,
+      "scale": 0.8
+    },
+    {
+      "asset": "megakit/Prop_WoodenFence_Single",
+      "x": -4.5,
+      "y": -3.5,
+      "rot": 90
+    },
+    {
+      "asset": "megakit/Prop_WoodenFence_Single",
+      "x": -4.5,
+      "y": -1.4,
+      "rot": 90
+    },
+    {
+      "asset": "nature/RockPath_Square_Wide",
+      "x": -1.0,
+      "y": -3.6,
+      "rot": 0
+    },
+    {
+      "asset": "nature/RockPath_Square_Wide",
+      "x": -1.2,
+      "y": -5.6,
+      "rot": 10
+    }
+  ],
+  "states": {
+    "obra": [
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": -1,
+        "y": -1
+      },
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": -1,
+        "y": 1
+      },
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": 1,
+        "y": -1
+      },
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": -2,
+        "y": -2
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": -2,
+        "y": 2
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": 2,
+        "y": -2
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": 2,
+        "y": 2
+      },
+      {
+        "asset": "megakit/Wall_Plaster_WoodGrid",
+        "x": -1,
+        "y": 2,
+        "rot": 180
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Window_Wide_Flat",
+        "x": 1,
+        "y": 2,
+        "rot": 180
+      },
+      {
+        "asset": "megakit/Prop_Crate",
+        "x": 0.5,
+        "y": -0.5,
+        "rot": 30
+      },
+      {
+        "asset": "megakit/Floor_WoodDark_Half1",
+        "x": -3.2,
+        "y": 0.5,
+        "rot": 20
+      }
+    ],
+    "pronta": [
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": -1,
+        "y": -1
+      },
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": -1,
+        "y": 1
+      },
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": 1,
+        "y": -1
+      },
+      {
+        "asset": "megakit/Floor_WoodDark",
+        "x": 1,
+        "y": 1
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": -2,
+        "y": -2
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": -2,
+        "y": 2
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": 2,
+        "y": -2
+      },
+      {
+        "asset": "megakit/Corner_Exterior_Wood",
+        "x": 2,
+        "y": 2
+      },
+      {
+        "asset": "megakit/Wall_Plaster_WoodGrid",
+        "x": -1,
+        "y": 2,
+        "rot": 180
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Window_Wide_Flat",
+        "x": 1,
+        "y": 2,
+        "rot": 180
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Straight",
+        "x": -2,
+        "y": -1,
+        "rot": 90
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Window_Wide_Flat",
+        "x": -2,
+        "y": 1,
+        "rot": 90
+      },
+      {
+        "asset": "megakit/Wall_Plaster_WoodGrid",
+        "x": 2,
+        "y": -1,
+        "rot": -90
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Straight",
+        "x": 2,
+        "y": 1,
+        "rot": -90
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Door_Flat",
+        "x": -1,
+        "y": -2,
+        "rot": 0
+      },
+      {
+        "asset": "megakit/Wall_Plaster_Window_Wide_Flat",
+        "x": 1,
+        "y": -2,
+        "rot": 0
+      },
+      {
+        "asset": "megakit/Door_1_Flat",
+        "x": -1.53,
+        "y": -2.0,
+        "rot": 0
+      },
+      {
+        "asset": "megakit/Roof_RoundTiles_4x4",
+        "x": 0,
+        "y": 0,
+        "z": 3.0
+      },
+      {
+        "asset": "megakit/Prop_Chimney",
+        "x": 1.2,
+        "y": 1.2,
+        "z": 4.2
+      },
+      {
+        "asset": "megakit/Roof_Front_Brick4",
+        "x": 0,
+        "y": -2,
+        "z": 3.0,
+        "rot": 0
+      },
+      {
+        "asset": "megakit/Roof_Front_Brick4",
+        "x": 0,
+        "y": 2,
+        "z": 3.0,
+        "rot": 180
+      }
+    ]
+  },
+  "scatter": [
+    {
+      "count": 7,
+      "assets": [
+        "nature/DeadTree_2",
+        "nature/DeadTree_4",
+        "nature/TwistedTree_1"
+      ],
+      "x": [-22, 22],
+      "y": [2, 26],
+      "scale": [0.35, 0.5],
+      "avoid": [
+        [0, 0, 7, 7],
+        [6, -2, 3, 4]
+      ]
+    },
+    {
+      "count": 14,
+      "assets": [
+        "nature/Rock_Medium_1",
+        "nature/Rock_Medium_2",
+        "nature/Rock_Medium_3"
+      ],
+      "x": [-18, 18],
+      "y": [-12, 20],
+      "scale": [0.3, 0.8],
+      "avoid": [
+        [0, 0, 5, 5],
+        [-1, -5, 1.5, 3],
+        [4.5, -2.5, 2, 3]
+      ]
+    },
+    {
+      "count": 70,
+      "assets": [
+        "nature/Grass_Wispy_Short",
+        "nature/Grass_Wispy_Tall",
+        "nature/Bush_Common",
+        "nature/Pebble_Round_2",
+        "nature/Pebble_Square_3"
+      ],
+      "x": [-16, 16],
+      "y": [-12, 16],
+      "scale": [0.35, 0.6],
+      "avoid": [
+        [0, 0, 4.5, 4.5],
+        [-1, -5, 1.2, 3],
+        [4.5, -2.5, 2, 3]
+      ]
+    }
+  ],
+  "styles": {
+    "pbr": {
+      "samples": 64
+    },
+    "sombrio": {
+      "samples": 64,
+      "look": "AgX - Medium High Contrast",
+      "grade": {
+        "lift": [0.96, 0.98, 1.06],
+        "gamma": [1.0, 0.98, 0.96],
+        "gain": [1.08, 1.0, 0.88],
+        "saturation": 0.85,
+        "vignette": 0.45
+      }
+    },
+    "toon": {
+      "samples": 32,
+      "toon": true,
+      "shadow_tint": [0.4, 0.42, 0.6],
+      "band": 0.22,
+      "outline": 1.0
+    },
+    "gravura": {
+      "samples": 32,
+      "toon": true,
+      "shadow_tint": [0.55, 0.5, 0.45],
+      "band": 0.35,
+      "outline": 1.0,
+      "outline_color": [0.12, 0.08, 0.05],
+      "grade": {
+        "lift": [1.02, 0.99, 0.93],
+        "gamma": [1, 1, 1],
+        "gain": [1.05, 0.97, 0.82],
+        "saturation": 0.22,
+        "vignette": 0.35
+      }
+    },
+    "crepusculo": {
+      "samples": 64,
+      "look": "AgX - High Contrast",
+      "light": {
+        "sun_energy": 5.5,
+        "sun_color": [1.0, 0.52, 0.25],
+        "sun_rotation": [80, 0, 30],
+        "sky_color": [0.1, 0.12, 0.25],
+        "sky_strength": 0.55
+      },
+      "fog": {
+        "start": 12,
+        "depth": 45,
+        "amount": 0.75,
+        "color": [0.42, 0.3, 0.3]
+      },
+      "grade": {
+        "lift": [0.94, 0.96, 1.08],
+        "gamma": [1.0, 0.97, 0.95],
+        "gain": [1.1, 0.98, 0.85],
+        "saturation": 0.8,
+        "vignette": 0.55
+      }
+    },
+    "crepusculo_toon": {
+      "samples": 32,
+      "look": "AgX - High Contrast",
+      "light": {
+        "sun_energy": 5.5,
+        "sun_color": [1.0, 0.52, 0.25],
+        "sun_rotation": [80, 0, 30],
+        "sky_color": [0.1, 0.12, 0.25],
+        "sky_strength": 0.55
+      },
+      "fog": {
+        "start": 12,
+        "depth": 45,
+        "amount": 0.75,
+        "color": [0.42, 0.3, 0.3]
+      },
+      "grade": {
+        "lift": [0.94, 0.96, 1.08],
+        "gamma": [1.0, 0.97, 0.95],
+        "gain": [1.1, 0.98, 0.85],
+        "saturation": 0.8,
+        "vignette": 0.55
+      },
+      "toon": true,
+      "shadow_tint": [0.3, 0.3, 0.5],
+      "band": 0.25,
+      "outline": 0.9
+    }
+  },
+  "material_tints": {
+    "Grass": [0.85, 0.75, 0.45]
+  },
+  "material_hsv": {
+    "Leaves_TwistedTree": [0.78, 0.55, 0.9]
+  }
+}
