@@ -17,11 +17,11 @@ if ($Mode -eq 'status') {
   exit
 }
 $syncLauncher = Join-Path $PSScriptRoot 'start-local-sync.ps1'
-# A tarefa roda o iniciador oculto (wscript.exe, sem console); tarefas criadas
-# antes dele rodam o lançador direto pelo powershell.exe. As duas são desta
-# instalação.
-$syncHiddenLauncher = Join-Path $PSScriptRoot 'start-local-sync-hidden.js'
-if ($syncTask -and $syncTask.Actions.Arguments -notlike ('*"' + $syncLauncher + '"*') -and $syncTask.Actions.Arguments -notlike ('*"' + $syncHiddenLauncher + '"*')) { throw 'Há uma tarefa diferente com esse nome; ela foi preservada.' }
+# A tarefa roda o lançador pelo conhost.exe --headless (sem janela). Tarefas
+# anteriores rodam o lançador direto pelo powershell.exe ou pelo antigo
+# iniciador wscript.exe + start-local-sync-hidden.js. Todas são desta instalação.
+$syncLegacyHidden = Join-Path $PSScriptRoot 'start-local-sync-hidden.js'
+if ($syncTask -and $syncTask.Actions.Arguments -notlike ('*"' + $syncLauncher + '"*') -and $syncTask.Actions.Arguments -notlike ('*"' + $syncLegacyHidden + '"*')) { throw 'Há uma tarefa diferente com esse nome; ela foi preservada.' }
 if ($Mode -eq 'remove') {
   if ($syncTask) { Stop-ScheduledTask -TaskName $syncTaskName; Unregister-ScheduledTask -TaskName $syncTaskName -Confirm:$false }
   Write-Output 'Sincronização automática removida. A versão publicada e seus dados foram preservados.'
@@ -80,8 +80,11 @@ try {
   }
   $syncUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
   # powershell.exe direto abriria um console visível a cada disparo, tomando o
-  # foco; o iniciador oculto roda o mesmo lançador sem janela.
-  $syncAction = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\wscript.exe') -Argument ('//B //NoLogo //E:jscript "' + $syncHiddenLauncher + '"') -WorkingDirectory $syncProject
+  # foco; o conhost.exe --headless hospeda o mesmo lançador sem janela. Ele
+  # devolve sempre 0 ao Agendador: o resultado real de cada execução fica em
+  # .local-app/sync-run.json (gravado pelo lançador).
+  $syncPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $syncAction = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\conhost.exe') -Argument ('--headless "' + $syncPowerShell + '" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' + $syncLauncher + '"') -WorkingDirectory $syncProject
   $syncTriggers = @(
     (New-ScheduledTaskTrigger -AtLogOn -User $syncUser),
     (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5))
