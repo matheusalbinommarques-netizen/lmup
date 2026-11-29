@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Avaliação 3D→2D</title>
+    <style>
+      :root {
+        --bg: #121b20;
+        --surface: #1c292e;
+        --raised: #24343a;
+        --line: #35494f;
+        --text: #f1ede2;
+        --muted: #aac2b3;
+        --gold: #e8ad57;
+        --ok: #7bc4b1;
+        --warn: #ffb4a9;
+        --info: #c0afd9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          16px/1.55 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      h1 {
+        font-size: 2rem;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 1.4rem;
+        margin: 40px 0 12px;
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 6px;
+      }
+      h3 {
+        font-size: 1rem;
+        margin: 0 0 6px;
+        color: var(--gold);
+      }
+      p,
+      li {
+        color: var(--text);
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 16px;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 16px 0;
+      }
+      nav a {
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 12px;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      nav a:hover,
+      nav a:focus-visible {
+        border-color: var(--gold);
+      }
+      .tag {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 1px 7px;
+        border-radius: 4px;
+        margin-right: 6px;
+        vertical-align: 1px;
+      }
+      .f {
+        background: #1f3b35;
+        color: var(--ok);
+      }
+      .s {
+        background: #3a2f45;
+        color: var(--info);
+      }
+      .h {
+        background: #45302b;
+        color: var(--warn);
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 12px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .card strong {
+        display: block;
+        font-size: 1.35rem;
+        color: var(--gold);
+      }
+      .card span {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      figure {
+        margin: 0;
+      }
+      figure img {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: #000;
+      }
+      figcaption {
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin-top: 4px;
+      }
+      .style {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+        margin-bottom: 16px;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 0.92rem;
+        margin: 6px 0 10px;
+      }
+      .row4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        align-items: start;
+      }
+      .row3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 10px;
+        align-items: start;
+      }
+      .compare {
+        position: relative;
+        overflow: hidden;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        max-width: 1200px;
+      }
+      .compare img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .compare .top {
+        position: absolute;
+        inset: 0;
+        clip-path: inset(0 50% 0 0);
+      }
+      .compare .bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 2px;
+        background: var(--gold);
+        pointer-events: none;
+      }
+      .compare-ctl {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 8px 0 18px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .compare-ctl input {
+        flex: 1;
+        accent-color: var(--gold);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 8px 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .rubric td.c {
+        text-align: center;
+      }
+      .rubric select {
+        background: var(--raised);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px;
+        font: inherit;
+        min-width: 56px;
+      }
+      .rubric select:focus-visible,
+      button:focus-visible {
+        outline: 2px solid #b8e5dc;
+        outline-offset: 2px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      button {
+        background: var(--gold);
+        color: #172024;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.quiet {
+        background: var(--raised);
+        color: var(--text);
+        border: 1px solid var(--line);
+      }
+      .verdict {
+        background: var(--raised);
+        border-left: 4px solid var(--gold);
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin-top: 12px;
+      }
+      details {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin-top: 14px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--gold);
+      }
+      code {
+        background: var(--raised);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 0.88em;
+      }
+      @media (max-width: 760px) {
+        .pair,
+        .row3 {
+          grid-template-columns: 1fr;
+        }
+        .row4 {
+          grid-template-columns: 1fr 1fr;
+        }
+        h1 {
+          font-size: 1.6rem;
+        }
+        table {
+          display: block;
+          overflow-x: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Avaliação da prova 3D→2D</h1>
+      <p class="sub">
+        LMUP · 29/11/2026 · renders reais, sem retoque, gerados por script a
+        partir de kits CC0 do Quaternius. Esta página serve para decidir o
+        estilo, não aprova nada.
+      </p>
+      <p class="sub">
+        <span class="tag f">FATO</span>medido ou conferido ·
+        <span class="tag s">SUBJETIVO</span>julgamento estético ·
+        <span class="tag h">HIPÓTESE</span>a confirmar
+      </p>
+      <nav aria-label="Seções">
+        <a href="#medidas">Medidas</a><a href="#estilos">Estilos</a
+        ><a href="#estados">Obra × pronta</a><a href="#cameras">Câmeras</a
+        ><a href="#janela">Janela</a><a href="#limites">Limitações</a
+        ><a href="#rubrica">Rubrica</a>
+      </nav>
+
+      <h2 id="medidas">O que foi medido</h2>
+      <div class="cards">
+        <div class="card">
+          <span class="tag f">FATO</span><strong>0 pixels</strong
+          ><span
+            >de diferença entre duas execuções separadas da mesma
+            configuração</span
+          >
+        </div>
+        <div class="card">
+          <span class="tag f">FATO</span><strong>só a construção</strong
+          ><span
+            >muda entre obra e pronta; fora da caixa da construção e da sombra,
+            nenhum pixel muda</span
+          >
+        </div>
+        <div class="card">
+          <span class="tag f">FATO</span><strong>3 linhas · 11 s</strong
+          ><span
+            >para trocar a janela e acrescentar venezianas e uma
+            trepadeira</span
+          >
+        </div>
+        <div class="card">
+          <span class="tag f">FATO</span><strong>8–14 s</strong
+          ><span
+            >por imagem (EEVEE, Radeon RX 580); 12 imagens em 2 min 8 s</span
+          >
+        </div>
+        <div class="card">
+          <span class="tag f">FATO</span><strong>105 KB</strong
+          ><span>uma imagem de 1600 × 900 em WebP (36 KB a 800 px)</span>
+        </div>
+        <div class="card">
+          <span class="tag f">FATO</span><strong>0 h do autor</strong
+          ><span
+            >cerca de 35 min de agente, do download à prancha, com 4 rodadas de
+            correção por código</span
+          >
+        </div>
+      </div>
+
+      <h2 id="estilos">Estilos lado a lado</h2>
+      <p class="note">
+        Mesma geometria, câmera e cena; muda só o tratamento (materiais, luz e
+        pós-produção), aplicado igual a tudo por código. À esquerda a obra, à
+        direita a construção pronta.
+      </p>
+      <div id="styles"></div>
+
+      <h2 id="estados">Obra × pronta, arrastando</h2>
+      <p class="note">
+        Arraste o controle: à esquerda a obra, à direita a construção pronta. O
+        resto da cena não se mexe.
+      </p>
+      <div class="compare" id="cmp-estado">
+        <img
+          src="img/pronta-sombrio.webp"
+          alt="Oficina pronta, estilo sombrio"
+        /><img
+          class="top"
+          src="img/obra-sombrio.webp"
+          alt="Oficina em obra, estilo sombrio"
+        />
+        <div class="bar"></div>
+      </div>
+      <div class="compare-ctl">
+        <span>obra</span
+        ><input
+          type="range"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="Mostrar mais obra ou mais pronta"
+          data-target="cmp-estado"
+        /><span>pronta</span>
+      </div>
+
+      <h2 id="cameras">Câmeras: celular e isométrica</h2>
+      <p class="note">
+        Saem da mesma cena, só trocando a câmera no arquivo de configuração. O
+        enquadramento do celular precisou de um ajuste; a isométrica serve para
+        uma visão de "maquete" do acampamento.
+      </p>
+      <div class="row4">
+        <figure>
+          <img
+            src="img/obra-sombrio-mobile.webp"
+            alt="Celular, obra"
+            loading="lazy"
+          />
+          <figcaption>Celular · obra</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/pronta-sombrio-mobile.webp"
+            alt="Celular, pronta"
+            loading="lazy"
+          />
+          <figcaption>Celular · pronta</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/pronta-crepusculo-mobile.webp"
+            alt="Celular, pronta, crepúsculo"
+            loading="lazy"
+          />
+          <figcaption>Celular · pronta · crepúsculo</figcaption>
+        </figure>
+        <figure>
+          <img
+            src="img/obra-sombrio-iso.webp"
+            alt="Isométrica, obra"
+            loading="lazy"
+          />
+          <figcaption>Isométrica · obra</figcaption>
+        </figure>
+      </div>
+      <div class="row3" style="margin-top: 10px">
+        <figure>
+          <img
+            src="img/pronta-sombrio-iso.webp"
+            alt="Isométrica, pronta"
+            loading="lazy"
+          />
+          <figcaption>Isométrica · pronta</figcaption>
+        </figure>
+      </div>
+
+      <h2 id="janela">Mudança pequena: a janela</h2>
+      <p class="note">
+        <span class="tag f">FATO</span>Janela quadrada trocada por janela
+        redonda, mais venezianas e uma trepadeira: 3 linhas no arquivo da cena,
+        11 s de render. Mudou 1,19% dos pixels, todos na área da janela.
+      </p>
+      <div class="compare" id="cmp-janela" style="max-width: 720px">
+        <img src="img/janela-depois.webp" alt="Depois da mudança" /><img
+          class="top"
+          src="img/janela-antes.webp"
+          alt="Antes da mudança"
+        />
+        <div class="bar"></div>
+      </div>
+      <div class="compare-ctl" style="max-width: 720px">
+        <span>antes</span
+        ><input
+          type="range"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="Comparar antes e depois da janela"
+          data-target="cmp-janela"
+        /><span>depois</span>
+      </div>
+
+      <h2 id="limites">Tempo, esforço e limitações</h2>
+      <table>
+        <tr>
+          <th scope="col">Tipo</th>
+          <th scope="col">Ponto</th>
+        </tr>
+        <tr>
+          <td><span class="tag s">SUBJETIVO</span></td>
+          <td>
+            O estilo é do kit: low-poly estilizado e aconchegante, mais perto de
+            jogos casuais de construção do que da fantasia épica e madura das
+            pinturas atuais. O crepúsculo aproxima a atmosfera, mas ficou turvo;
+            a gravura ficou fraca.
+          </td>
+        </tr>
+        <tr>
+          <td><span class="tag f">FATO</span></td>
+          <td>
+            O kit gratuito tem casas, muros, telhados e acessórios. Não tem
+            serra, mina, forja, tendas nem personagens.
+          </td>
+        </tr>
+        <tr>
+          <td><span class="tag f">FATO</span></td>
+          <td>
+            Ainda não testados: personagem, composição em camadas com sombra
+            (várias construções mudando) e céu de verdade. Hoje o céu é chapado
+            e a borda do chão aparece no horizonte.
+          </td>
+        </tr>
+        <tr>
+          <td><span class="tag f">FATO</span></td>
+          <td>
+            Correções feitas por código, sem tocar em geometria: escala da
+            natureza (vem cerca de 3× maior), folhas vermelhas do kit, abertura
+            na empena, luz de costas. O contorno Freestyle ignorava a
+            transparência das folhas e levava cerca de 150 s por imagem; foi
+            trocado por bordas no compositor.
+          </td>
+        </tr>
+        <tr>
+          <td><span class="tag h">HIPÓTESE</span></td>
+          <td>
+            Céu, horizonte e paleta do crepúsculo são os maiores déficits de
+            atmosfera, e todos se corrigem por código; a segunda prova testaria
+            isso.
+          </td>
+        </tr>
+      </table>
+
+      <h2 id="rubrica">Rubrica de avaliação</h2>
+      <p class="note">
+        Dê de 1 a 5 a cada estilo. As notas ficam só neste navegador. "Risco de
+        saturação" é invertido: 5 = baixo risco de cansar a vista com o uso
+        diário.
+      </p>
+      <details open>
+        <summary>Âncoras de cada critério</summary>
+        <table>
+          <tr>
+            <th scope="col">Critério</th>
+            <th scope="col">1</th>
+            <th scope="col">3</th>
+            <th scope="col">5</th>
+          </tr>
+          <tr>
+            <td>Atmosfera</td>
+            <td>Genérico, sem clima</td>
+            <td>Medieval, mas neutro</td>
+            <td>Fantasia com clima próprio</td>
+          </tr>
+          <tr>
+            <td>Coerência com o LMUP</td>
+            <td>Parece outro app</td>
+            <td>Convive com ressalvas com as pinturas e a interface</td>
+            <td>Parece o mesmo mundo e a mesma interface</td>
+          </tr>
+          <tr>
+            <td>Legibilidade</td>
+            <td>Não se entende o que é a construção</td>
+            <td>Entende-se olhando com atenção</td>
+            <td>Entende-se num relance, inclusive no celular</td>
+          </tr>
+          <tr>
+            <td>Sensação de progresso</td>
+            <td>Obra e pronta parecem iguais</td>
+            <td>Nota-se a diferença</td>
+            <td>Dá vontade de ver o próximo nível</td>
+          </tr>
+          <tr>
+            <td>Potencial de repetição</td>
+            <td>Cansa já na segunda construção</td>
+            <td>Aguenta algumas construções</td>
+            <td>Aguenta dezenas de construções e níveis</td>
+          </tr>
+          <tr>
+            <td>Risco de saturação (invertido)</td>
+            <td>Cansativo para uso diário</td>
+            <td>Aceitável</td>
+            <td>Confortável todos os dias</td>
+          </tr>
+        </table>
+      </details>
+      <div class="scroll" style="margin-top: 14px">
+        <table class="rubric" id="rubric"></table>
+      </div>
+      <p style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px">
+        <button type="button" id="copy">Copiar notas</button
+        ><button type="button" class="quiet" id="reset">Limpar notas</button>
+      </p>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <details>
+        <summary>Regra de decisão</summary>
+        <ul>
+          <li>
+            <strong>Seguir para a segunda prova</strong> se pelo menos um estilo
+            tiver média ≥ 3,5 e nota ≥ 3 em atmosfera e em coerência.
+          </li>
+          <li>
+            <strong>Rejeitar por estilo</strong> se nenhum estilo chegar a 3 em
+            coerência.
+          </li>
+          <li>
+            <strong>Manter as duas alternativas</strong> nos demais casos.
+            Desempate: a segunda prova só vale se as falhas apontadas forem de
+            céu, horizonte, paleta ou contorno (corrigíveis por código); se
+            forem do próprio kit (formas, proporções, "cara de jogo casual"), o
+            fallback de interface passa a ser o plano.
+          </li>
+        </ul>
+      </details>
+      <details>
+        <summary>
+          Avaliação do agente (subjetiva, abrir só depois de preencher)
+        </summary>
+        <p class="note">
+          Notas minhas, para comparar com as suas, não para substituí-las.
+        </p>
+        <table id="agent"></table>
+      </details>
+    </main>
+    <script>
+      const STYLES = [
+        [
+          'pbr',
+          'PBR do kit',
+          'Cores e texturas originais do kit; limpo e claro.',
+        ],
+        [
+          'sombrio',
+          'Sombrio',
+          'Contraste maior, sombras frias, luz quente, vinheta.',
+        ],
+        [
+          'toon',
+          'Toon',
+          'Sombreamento em faixas e contorno de tinta por bordas.',
+        ],
+        ['gravura', 'Gravura', 'Sépia dessaturado com contorno.'],
+        [
+          'crepusculo',
+          'Crepúsculo',
+          'Sol baixo, céu escuro, névoa por distância.',
+        ],
+        [
+          'crepusculo_toon',
+          'Crepúsculo toon',
+          'Crepúsculo com faixas e contorno.',
+        ],
+      ];
+      const CRITERIA = [
+        'Atmosfera',
+        'Coerência com o LMUP',
+        'Legibilidade',
+        'Sensação de progresso',
+        'Potencial de repetição',
+        'Risco de saturação (inv.)',
+      ];
+      const AGENT = {
+        pbr: [2, 2, 5, 5, 4, 3],
+        sombrio: [3, 3, 4, 5, 4, 4],
+        toon: [3, 3, 5, 5, 4, 3],
+        gravura: [2, 2, 3, 4, 3, 4],
+        crepusculo: [4, 3, 2, 4, 3, 3],
+        crepusculo_toon: [3, 3, 3, 4, 3, 3],
+      };
+      const KEY = 'lmup-poc3d-rubrica-v1';
+
+      const box = document.getElementById('styles');
+      for (const [id, name, note] of STYLES) {
+        const sec = document.createElement('section');
+        sec.className = 'style';
+        sec.innerHTML = `<h3>${name}</h3><p class="note">${note}</p><div class="pair">
+      <figure><img src="img/obra-${id}.webp" alt="${name}, obra" loading="lazy"><figcaption>Obra</figcaption></figure>
+      <figure><img src="img/pronta-${id}.webp" alt="${name}, pronta" loading="lazy"><figcaption>Pronta</figcaption></figure></div>`;
+        box.appendChild(sec);
+      }
+
+      for (const input of document.querySelectorAll('.compare-ctl input')) {
+        const wrap = document.getElementById(input.dataset.target);
+        const apply = () => {
+          wrap.querySelector('.top').style.clipPath =
+            `inset(0 ${100 - input.value}% 0 0)`;
+          wrap.querySelector('.bar').style.left = input.value + '%';
+        };
+        input.addEventListener('input', apply);
+        apply();
+      }
+
+      let scores = {};
+      try {
+        scores = JSON.parse(localStorage.getItem(KEY) || '{}');
+      } catch {
+        scores = {};
+      }
+      const save = () => {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(scores));
+        } catch {}
+      };
+
+      const table = document.getElementById('rubric');
+      table.innerHTML = `<thead><tr><th scope="col">Estilo</th>${CRITERIA.map((c) => `<th scope="col">${c}</th>`).join('')}<th scope="col">Média</th></tr></thead><tbody></tbody>`;
+      const tbody = table.querySelector('tbody');
+      for (const [id, name] of STYLES) {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          `<th scope="row">${name}</th>` +
+          CRITERIA.map((c, i) => {
+            const v = scores[id]?.[i] ?? '';
+            return `<td class="c"><select aria-label="${name}: ${c}" data-s="${id}" data-i="${i}"><option value="">–</option>${[1, 2, 3, 4, 5].map((n) => `<option ${v === n ? 'selected' : ''}>${n}</option>`).join('')}</select></td>`;
+          }).join('') +
+          `<td class="c" data-avg="${id}">–</td>`;
+        tbody.appendChild(tr);
+      }
+
+      function avg(arr) {
+        const v = arr.filter((x) => typeof x === 'number');
+        return v.length === CRITERIA.length
+          ? v.reduce((a, b) => a + b, 0) / v.length
+          : null;
+      }
+      function render() {
+        let complete = 0,
+          pass = [],
+          anyCoh3 = false;
+        for (const [id, name] of STYLES) {
+          const s = scores[id] || [];
+          const a = avg(s);
+          document.querySelector(`[data-avg="${id}"]`).textContent =
+            a == null ? '–' : a.toFixed(1);
+          if (a != null) {
+            complete++;
+            if (s[1] >= 3) anyCoh3 = true;
+            if (a >= 3.5 && s[0] >= 3 && s[1] >= 3) pass.push(name);
+          }
+        }
+        const v = document.getElementById('verdict');
+        if (complete < STYLES.length) {
+          v.textContent = `Preencha os ${STYLES.length} estilos para ver o resultado da regra (${complete} completos).`;
+          return;
+        }
+        if (pass.length)
+          v.innerHTML = `<strong>Resultado da regra: seguir para a segunda prova</strong>, com ${pass.join(', ')} como estilo-base.`;
+        else if (!anyCoh3)
+          v.innerHTML =
+            '<strong>Resultado da regra: rejeitar por estilo.</strong> Nenhum estilo chegou a 3 em coerência; o fallback de interface vira o plano.';
+        else
+          v.innerHTML =
+            '<strong>Resultado da regra: manter as duas alternativas.</strong> Desempate pelo tipo de falha (código ou kit).';
+      }
+      tbody.addEventListener('change', (e) => {
+        const t = e.target;
+        if (!t.dataset.s) return;
+        scores[t.dataset.s] = scores[t.dataset.s] || [];
+        scores[t.dataset.s][+t.dataset.i] = t.value ? +t.value : undefined;
+        save();
+        render();
+      });
+      document.getElementById('reset').addEventListener('click', () => {
+        scores = {};
+        save();
+        tbody.querySelectorAll('select').forEach((s) => (s.value = ''));
+        render();
+      });
+      document.getElementById('copy').addEventListener('click', async () => {
+        const lines = ['Estilo | ' + CRITERIA.join(' | ') + ' | Média'];
+        for (const [id, name] of STYLES) {
+          const s = scores[id] || [];
+          const a = avg(s);
+          lines.push(
+            `${name} | ${CRITERIA.map((_, i) => s[i] ?? '–').join(' | ')} | ${a == null ? '–' : a.toFixed(1)}`,
+          );
+        }
+        lines.push(document.getElementById('verdict').textContent);
+        try {
+          await navigator.clipboard.writeText(lines.join('\n'));
+          document.getElementById('copy').textContent = 'Copiado';
+        } catch {
+          prompt('Copie as notas:', lines.join('\n'));
+        }
+      });
+      render();
+
+      const at = document.getElementById('agent');
+      at.innerHTML =
+        `<tr><th scope="col">Estilo</th>${CRITERIA.map((c) => `<th scope="col">${c}</th>`).join('')}<th scope="col">Média</th></tr>` +
+        STYLES.map(
+          ([id, name]) =>
+            `<tr><th scope="row">${name}</th>${AGENT[id].map((n) => `<td>${n}</td>`).join('')}<td>${(AGENT[id].reduce((a, b) => a + b, 0) / 6).toFixed(1)}</td></tr>`,
+        ).join('');
+    </script>
+  </body>
+</html>
