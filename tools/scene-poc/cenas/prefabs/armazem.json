@@ -1,0 +1,879 @@
+{
+  "name": "Armazém",
+  "identity": "galpão de pedra com portão em arco aberto, plataforma de carga, sacas, barris e caixotes empilhados, telheiro lateral",
+  "groups": {
+    "mercadorias": [
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-1.9, -3.1, 0],
+        "rot": 20
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-1.3, -3.3, 0],
+        "rot": -30
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-1.6, -2.9, 0.62],
+        "rot": 70,
+        "s": 0.95
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [1.9, -3.1, 0.05],
+        "rot": 12
+      },
+      {
+        "t": "asset",
+        "a": "props/FarmCrate_Carrot",
+        "at": [1.9, -3.1, 0.92],
+        "rot": 30
+      }
+    ]
+  },
+  "levels": {
+    "obra": [
+      {
+        "t": "stakes",
+        "pts": [
+          [-4.6, -3.6],
+          [4.6, -3.6],
+          [4.6, 3.6],
+          [-4.6, 3.6]
+        ]
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [-3, -2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [-3, 0, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [-3, 2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [-1, -2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [-1, 0, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [-1, 2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [1, -2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [1, 0, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [1, 2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [3, -2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [3, 0, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_UnevenBrick",
+        "at": [3, 2, 0.02],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-3, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-1, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [1, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-4, 2, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-4, 0, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [-4, 3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [4, 3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [-4, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "scaffold",
+        "at": [-1.5, 1.9, 0],
+        "rot": 0,
+        "L": 4.0,
+        "H": 3.0,
+        "depth": 0.9,
+        "levels": 2
+      },
+      {
+        "t": "blocks",
+        "at": [1.8, -4.6, 0],
+        "rot": 5,
+        "nx": 3,
+        "ny": 2,
+        "nz": 2
+      },
+      {
+        "t": "planks",
+        "at": [5.8, 0.5, 0],
+        "rot": 90,
+        "L": 3.0,
+        "per": 4,
+        "layers": 3
+      },
+      {
+        "t": "asset",
+        "a": "props/Bucket_Wooden_1",
+        "at": [-1.2, -4.4, 0],
+        "rot": 10
+      },
+      {
+        "t": "mound",
+        "at": [-2.6, -4.8, 0],
+        "r": 0.8,
+        "h": 0.25,
+        "mat": "p_rubble"
+      }
+    ],
+    "n1": [
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-2, -1, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-2, 1, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [0, -1, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [0, 1, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [2, -1, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [2, 1, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-2, 2, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [0, 2, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [2, 2, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-3, -1, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-3, 1, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [3, -1, 0],
+        "rot": -90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [3, 1, 0],
+        "rot": -90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [-3, 2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [3, 2, 0],
+        "rot": 0
+      },
+      {
+        "t": "post",
+        "at": [-3, -2, 0],
+        "h": 2.75
+      },
+      {
+        "t": "post",
+        "at": [-1, -2, 0],
+        "h": 2.75
+      },
+      {
+        "t": "post",
+        "at": [1, -2, 0],
+        "h": 2.75
+      },
+      {
+        "t": "post",
+        "at": [3, -2, 0],
+        "h": 2.75
+      },
+      {
+        "t": "beam",
+        "a": [-3.2, -2, 2.75],
+        "b": [3.2, -2, 2.75],
+        "w": 0.18,
+        "mat": "p_wood_dark"
+      },
+      {
+        "t": "roof_boards",
+        "at": [0, -2.35, 2.72],
+        "width": 6.8,
+        "depth": 4.6,
+        "pitch": 7,
+        "mat": "p_wood_dark"
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-2.2, 0.9, 0],
+        "rot": 20
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-1.6, 1.1, 0],
+        "rot": -30
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-2.0, 0.4, 0],
+        "rot": 60
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-1.9, 0.9, 0.62],
+        "rot": 10,
+        "s": 0.95
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-1.2, 0.5, 0],
+        "rot": 5
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel",
+        "at": [0.2, 1.2, 0],
+        "rot": 10
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel",
+        "at": [0.95, 1.25, 0],
+        "rot": 50
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel",
+        "at": [0.55, 0.55, 0],
+        "rot": 20
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel",
+        "at": [0.6, 1.2, 0.9],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [2.2, 1.1, 0.05],
+        "rot": 8
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [2.2, 0.15, 0.05],
+        "rot": -5
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [2.2, 0.65, 0.97],
+        "rot": 12
+      },
+      {
+        "t": "asset",
+        "a": "props/FarmCrate_Carrot",
+        "at": [-0.6, -1.1, 0],
+        "rot": 10
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [1.4, -2.6, 0],
+        "rot": 30
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [-2.4, -2.7, 0.05],
+        "rot": 20
+      },
+      {
+        "t": "light",
+        "at": [0, 0, 2.2],
+        "energy": 150,
+        "color": [1.0, 0.6, 0.28],
+        "radius": 0.4,
+        "variants": ["noite"]
+      },
+      {
+        "t": "asset",
+        "a": "props/Lantern_Wall",
+        "at": [1, -2.12, 2.4],
+        "rot": 0,
+        "variants": ["noite"]
+      },
+      {
+        "t": "light",
+        "at": [1, -3.1, 1.9],
+        "energy": 60,
+        "color": [1.0, 0.6, 0.28],
+        "radius": 0.15,
+        "variants": ["noite"]
+      }
+    ],
+    "n2": [
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-3, -2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-3, 0, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-3, 2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-1, -2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-1, 0, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [-1, 2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [1, -2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [1, 0, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [1, 2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [3, -2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [3, 0, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Floor_WoodDark",
+        "at": [3, 2, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [-4, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [4, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [-4, 3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Corner_Exterior_Brick",
+        "at": [4, 3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Window_Wide_Round",
+        "at": [-3, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Window_Wide_Round1",
+        "at": [-3, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-1, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Door_Round",
+        "at": [1, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Door_8_Round",
+        "at": [0.43999999999999995, -3.0, 0],
+        "rot": 80
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Window_Wide_Round",
+        "at": [3, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Window_Wide_Round1",
+        "at": [3, -3, 0],
+        "rot": 0
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-3, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-1, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [1, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [3, 3, 0],
+        "rot": 180
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-4, -2, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-4, 0, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [-4, 2, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [4, -2, 0],
+        "rot": -90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Door_Round",
+        "at": [4, 0, 0],
+        "rot": -90
+      },
+      {
+        "t": "asset",
+        "a": "megakit/Wall_UnevenBrick_Straight",
+        "at": [4, 2, 0],
+        "rot": -90
+      },
+      {
+        "t": "post",
+        "at": [4.5, -1.6, 0],
+        "h": 0.8,
+        "w": 0.18
+      },
+      {
+        "t": "post",
+        "at": [6.4, -1.6, 0],
+        "h": 0.8,
+        "w": 0.18
+      },
+      {
+        "t": "post",
+        "at": [4.5, 1.6, 0],
+        "h": 0.8,
+        "w": 0.18
+      },
+      {
+        "t": "post",
+        "at": [6.4, 1.6, 0],
+        "h": 0.8,
+        "w": 0.18
+      },
+      {
+        "t": "box",
+        "size": [2.1, 3.4, 0.1],
+        "at": [5.45, 0, 0.8],
+        "mat": "p_wood",
+        "bevel": 0.01
+      },
+      {
+        "t": "box",
+        "size": [1.3, 2.0, 0.08],
+        "at": [7.0, 0, 0.34],
+        "rot": [0, 24, 0],
+        "mat": "p_wood_dark",
+        "bevel": 0.01
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [5.4, -1.0, 0.9],
+        "rot": 8
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [5.6, 0.0, 0.9],
+        "rot": -6
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [5.2, 1.1, 0.9],
+        "rot": 30
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [5.8, 1.0, 0.9],
+        "rot": -20
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-0.4, -4.4, 0],
+        "rot": 20
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [0.2, -4.7, 0],
+        "rot": -40
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-0.9, -4.9, 0],
+        "rot": 80
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [-0.3, -4.6, 0.6],
+        "rot": 10,
+        "s": 0.95
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel",
+        "at": [2.4, -4.3, 0],
+        "rot": 10
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel",
+        "at": [3.1, -4.0, 0],
+        "rot": 60
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel_Apples",
+        "at": [2.7, -5.0, 0],
+        "rot": 30
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [-5.2, -1.6, 0.05],
+        "rot": 15
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [-5.3, -0.6, 0.05],
+        "rot": -8
+      },
+      {
+        "t": "asset",
+        "a": "props/Crate_Wooden",
+        "at": [-5.2, -1.1, 0.97],
+        "rot": 4
+      },
+      {
+        "t": "asset",
+        "a": "props/FarmCrate_Carrot",
+        "at": [-2.2, -4.4, 0],
+        "rot": -10
+      },
+      {
+        "t": "asset",
+        "a": "props/Barrel_Holder",
+        "at": [-5.2, 1.6, 0],
+        "rot": 90
+      },
+      {
+        "t": "asset",
+        "a": "props/Banner_1",
+        "at": [4.05, -3.15, 3.0],
+        "rot": 0
+      },
+      {
+        "t": "light",
+        "at": [0, 0, 2.0],
+        "energy": 380,
+        "color": [1.0, 0.6, 0.28],
+        "radius": 0.5,
+        "variants": ["noite"]
+      },
+      {
+        "t": "light",
+        "at": [1, -1.8, 1.6],
+        "energy": 160,
+        "color": [1.0, 0.6, 0.28],
+        "radius": 0.3,
+        "variants": ["noite"]
+      },
+      {
+        "t": "asset",
+        "a": "props/Lantern_Wall",
+        "at": [2.1, -3.2, 2.6],
+        "rot": 0,
+        "variants": ["noite"]
+      },
+      {
+        "t": "light",
+        "at": [2.1, -4.2, 2.1],
+        "energy": 60,
+        "color": [1.0, 0.6, 0.28],
+        "radius": 0.15,
+        "variants": ["noite"]
+      },
+      {
+        "t": "roof_boards",
+        "at": [0, -3.25, 3.0],
+        "width": 8.9,
+        "depth": 3.75,
+        "pitch": 30,
+        "mat": "p_wood_dark"
+      },
+      {
+        "t": "roof_boards",
+        "at": [0, 3.25, 3.0],
+        "rot": 180,
+        "width": 8.9,
+        "depth": 3.75,
+        "pitch": 30,
+        "mat": "p_wood_dark"
+      },
+      {
+        "t": "gable",
+        "at": [-4.0, 0, 3.0],
+        "width": 6.4,
+        "rise": 1.85
+      },
+      {
+        "t": "gable",
+        "at": [4.0, 0, 3.0],
+        "width": 6.4,
+        "rise": 1.85
+      },
+      {
+        "t": "beam",
+        "a": [4.0, 0, 4.3],
+        "b": [5.9, 0, 4.3],
+        "w": 0.2,
+        "mat": "p_wood_dark"
+      },
+      {
+        "t": "beam",
+        "a": [4.1, 0, 3.3],
+        "b": [5.0, 0, 4.25],
+        "w": 0.12,
+        "mat": "p_wood_dark"
+      },
+      {
+        "t": "rope",
+        "a": [5.75, 0, 4.2],
+        "b": [5.75, 0, 2.1]
+      },
+      {
+        "t": "asset",
+        "a": "props/Bag",
+        "at": [5.75, 0, 1.45],
+        "rot": 0,
+        "s": 0.9
+      }
+    ]
+  }
+}

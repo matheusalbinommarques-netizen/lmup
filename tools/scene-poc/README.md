@@ -59,3 +59,24 @@ python tools/compare.py out/v2/obra-sombrio-main.png out/v2/pronta-sombrio-main.
 4. Rode `tools/render_all.sh`.
 
 Avaliação visual: `docs/poc-3d-2d/avaliacao.html`, servida por HTTP; aberta como arquivo, as imagens relativas não carregam na visualização do app.
+
+## Segunda prova: escala (29/11, noite)
+
+Cópia versionada dos scripts, cenas e construções da segunda prova. Resultados em [`docs/poc-3d-2d/escala/`](../../docs/poc-3d-2d/escala/README.md); arquitetura candidata em [`docs/ARQUITETURA-ACAMPAMENTO-CAMADAS.md`](../../docs/ARQUITETURA-ACAMPAMENTO-CAMADAS.md).
+
+| Pasta            | Conteúdo                                                                                                                                                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ambiente/`      | Rodada de ambiente: `build_env.py` (relevo, terreno, vegetação, céu, névoa) e `render_env.sh`; a cena fica em `cenas/ambiente.json`                                                                                                                   |
+| `camp/`          | Acampamento: `lib_env.py` (ambiente em funções), `lib_proc.py` (peças geradas por código), `lib_char.py` (caseiro e poses), `build_camp.py` (cena e passes), `compose.py` (camadas, composição e comparação), `pipeline.py` (um comando) e auxiliares |
+| `cenas/`         | `camp.json` (vagas, caminhos, vegetação, câmeras, variantes ermos e noite), `camp-incremento.json` (horta e serraria v2), `camp-ambiente2.json` (mudança de ambiente), poses do caseiro                                                               |
+| `cenas/prefabs/` | Uma construção por arquivo, níveis obra, n1 e n2: serraria, caça, pedreira, armazém; `caseiro.json` (poses como níveis); `horta.json` e `serraria-v2.json` só para o teste de incremento                                                              |
+
+Para reproduzir, monte a raiz `D:\Projetos\LMUP-poc` como na primeira prova e acrescente:
+
+- `tools/camp/` = `camp/` daqui, `tools/build_env.py` e `tools/render_env.sh` = `ambiente/`, e `scenes/` = `cenas/`;
+- os quatro pacotes novos listados no [inventário](../../docs/poc-3d-2d/escala/inventario.json), cada um extraído em `assets/props`, `assets/anim`, `assets/characters` e `assets/outfits`;
+- as texturas do Fantasy Props (`Textures/*.png`) e das roupas (`Modular Parts/*.png`) copiadas para junto dos `.gltf`, que as referenciam pela mesma pasta.
+
+Depois, rode `bash tools/camp/final.sh`: cerca de 46 min na Radeon RX 580, regenera tudo e grava em `out/v4/`. Só o lote de camadas e comparações: `python tools/camp/pipeline.py "D:/Projetos/LMUP-poc/scenes/camp.json" "D:/Projetos/LMUP-poc/out/v4/lote"`.
+
+Os caminhos absolutos (`D:/Projetos/LMUP-poc`) ficam nos `.json` e em `ROOT`; ajuste-os se a raiz mudar.

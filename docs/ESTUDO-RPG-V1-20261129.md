@@ -272,7 +272,9 @@ As notas ficam só no navegador. O botão "Copiar notas" devolve uma tabela pron
 - Crepúsculo: atmosfera 4, legibilidade 2;
 - PBR e Gravura: coerência 2.
 
-### R11. Plano da segunda prova 3D→2D (proposta, não executada)
+### R11. Plano da segunda prova 3D→2D
+
+> **Executada em 29/11; resultados técnicos aprovados pelo autor em 30/11.** Ver [`poc-3d-2d/escala/`](poc-3d-2d/escala/README.md) e a [arquitetura candidata por camadas](ARQUITETURA-ACAMPAMENTO-CAMADAS.md). O texto abaixo é o plano original, mantido para registro.
 
 **Objetivo:** responder às duas perguntas que a primeira prova deixou abertas, a cobertura e a estética em escala, sem tocar no app.
 

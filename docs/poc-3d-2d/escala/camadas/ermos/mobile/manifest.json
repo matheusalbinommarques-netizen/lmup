@@ -1,0 +1,704 @@
+{
+  "size": [720, 1280],
+  "camera": "mobile",
+  "variant": "ermos",
+  "bg": {
+    "png": {
+      "file": "bg.png",
+      "bytes": 1200354,
+      "sha256": "74ca18ee74f499cc"
+    },
+    "webp": {
+      "file": "bg.webp",
+      "bytes": 83434,
+      "sha256": "09fdc2e337830fde"
+    }
+  },
+  "slots": {
+    "armazem": {
+      "order_distance": 31.38,
+      "levels": {
+        "obra": {
+          "sombra": {
+            "box": [0, 393, 297, 741],
+            "files": {
+              "png": {
+                "file": "armazem-obra-sombra.png",
+                "bytes": 67260,
+                "sha256": "dc6fcb137dec4d4d"
+              },
+              "webp": {
+                "file": "armazem-obra-sombra.webp",
+                "bytes": 6030,
+                "sha256": "e2a514cedec9dd4e"
+              }
+            }
+          },
+          "luz": {
+            "box": [0, 451, 183, 653],
+            "files": {
+              "png": {
+                "file": "armazem-obra-luz.png",
+                "bytes": 30897,
+                "sha256": "7a446336aa86275d"
+              },
+              "webp": {
+                "file": "armazem-obra-luz.webp",
+                "bytes": 3006,
+                "sha256": "b629a66f9a8d1f62"
+              }
+            }
+          },
+          "sprite": {
+            "box": [0, 478, 211, 677],
+            "files": {
+              "png": {
+                "file": "armazem-obra-sprite.png",
+                "bytes": 58291,
+                "sha256": "31eafce17f2bc267"
+              },
+              "webp": {
+                "file": "armazem-obra-sprite.webp",
+                "bytes": 11862,
+                "sha256": "e5585d75aa250c8f"
+              }
+            }
+          }
+        },
+        "n1": {
+          "sombra": {
+            "box": [0, 388, 299, 731],
+            "files": {
+              "png": {
+                "file": "armazem-n1-sombra.png",
+                "bytes": 68206,
+                "sha256": "f6eb046c65842aa3"
+              },
+              "webp": {
+                "file": "armazem-n1-sombra.webp",
+                "bytes": 5740,
+                "sha256": "74e2d35cc663f7c0"
+              }
+            }
+          },
+          "luz": {
+            "box": [3, 458, 275, 640],
+            "files": {
+              "png": {
+                "file": "armazem-n1-luz.png",
+                "bytes": 10047,
+                "sha256": "ae74e39a119a4b7e"
+              },
+              "webp": {
+                "file": "armazem-n1-luz.webp",
+                "bytes": 878,
+                "sha256": "05ccd983104b4b30"
+              }
+            }
+          },
+          "sprite": {
+            "box": [0, 488, 164, 642],
+            "files": {
+              "png": {
+                "file": "armazem-n1-sprite.png",
+                "bytes": 29595,
+                "sha256": "c9586124657d20ce"
+              },
+              "webp": {
+                "file": "armazem-n1-sprite.webp",
+                "bytes": 5198,
+                "sha256": "bdeb940b8ae5e9c8"
+              }
+            }
+          }
+        },
+        "n2": {
+          "sombra": {
+            "box": [0, 363, 720, 731],
+            "files": {
+              "png": {
+                "file": "armazem-n2-sombra.png",
+                "bytes": 105132,
+                "sha256": "00b3d101c438e0c7"
+              },
+              "webp": {
+                "file": "armazem-n2-sombra.webp",
+                "bytes": 10536,
+                "sha256": "5fa3ee8a638c3752"
+              }
+            }
+          },
+          "luz": {
+            "box": [0, 411, 325, 659],
+            "files": {
+              "png": {
+                "file": "armazem-n2-luz.png",
+                "bytes": 23352,
+                "sha256": "16492018fff44081"
+              },
+              "webp": {
+                "file": "armazem-n2-luz.webp",
+                "bytes": 1970,
+                "sha256": "2ec5eb8de410cc2a"
+              }
+            }
+          },
+          "sprite": {
+            "box": [0, 471, 231, 660],
+            "files": {
+              "png": {
+                "file": "armazem-n2-sprite.png",
+                "bytes": 56207,
+                "sha256": "264b9b25b43d4a96"
+              },
+              "webp": {
+                "file": "armazem-n2-sprite.webp",
+                "bytes": 9222,
+                "sha256": "d9f902e347b4efd7"
+              }
+            }
+          }
+        }
+      }
+    },
+    "caca": {
+      "order_distance": 17.36,
+      "levels": {
+        "obra": {
+          "sombra": {
+            "box": [0, 683, 213, 1006],
+            "files": {
+              "png": {
+                "file": "caca-obra-sombra.png",
+                "bytes": 39476,
+                "sha256": "69bf7602e85fbe07"
+              },
+              "webp": {
+                "file": "caca-obra-sombra.webp",
+                "bytes": 2758,
+                "sha256": "cb33c5af38f685a0"
+              }
+            }
+          },
+          "luz": {
+            "box": [65, 700, 139, 923],
+            "files": {
+              "png": {
+                "file": "caca-obra-luz.png",
+                "bytes": 2708,
+                "sha256": "decf8c7b9bc685d0"
+              },
+              "webp": {
+                "file": "caca-obra-luz.webp",
+                "bytes": 412,
+                "sha256": "ee779456a25fdc9f"
+              }
+            }
+          },
+          "sprite": {
+            "box": [0, 766, 173, 938],
+            "files": {
+              "png": {
+                "file": "caca-obra-sprite.png",
+                "bytes": 18402,
+                "sha256": "530148be8927ed40"
+              },
+              "webp": {
+                "file": "caca-obra-sprite.webp",
+                "bytes": 8756,
+                "sha256": "99e0b3bf2703da4b"
+              }
+            }
+          }
+        },
+        "n1": {
+          "sombra": {
+            "box": [0, 655, 304, 1028],
+            "files": {
+              "png": {
+                "file": "caca-n1-sombra.png",
+                "bytes": 61732,
+                "sha256": "bcd5dd82b0080ed6"
+              },
+              "webp": {
+                "file": "caca-n1-sombra.webp",
+                "bytes": 4744,
+                "sha256": "b8efbe5f2c6cce4f"
+              }
+            }
+          },
+          "luz": {
+            "box": [0, 652, 250, 973],
+            "files": {
+              "png": {
+                "file": "caca-n1-luz.png",
+                "bytes": 15619,
+                "sha256": "bd6c6733034e4cfc"
+              },
+              "webp": {
+                "file": "caca-n1-luz.webp",
+                "bytes": 632,
+                "sha256": "dfc4977ebcdfd0fd"
+              }
+            }
+          },
+          "sprite": {
+            "box": [0, 749, 157, 913],
+            "files": {
+              "png": {
+                "file": "caca-n1-sprite.png",
+                "bytes": 24262,
+                "sha256": "dfe010a5c020a16c"
+              },
+              "webp": {
+                "file": "caca-n1-sprite.webp",
+                "bytes": 7652,
+                "sha256": "01838795ed58daa7"
+              }
+            }
+          }
+        },
+        "n2": {
+          "sombra": {
+            "box": [0, 625, 585, 1068],
+            "files": {
+              "png": {
+                "file": "caca-n2-sombra.png",
+                "bytes": 125583,
+                "sha256": "b8e138a13906921d"
+              },
+              "webp": {
+                "file": "caca-n2-sombra.webp",
+                "bytes": 8830,
+                "sha256": "410033309445a4f1"
+              }
+            }
+          },
+          "luz": {
+            "box": [0, 631, 267, 968],
+            "files": {
+              "png": {
+                "file": "caca-n2-luz.png",
+                "bytes": 7090,
+                "sha256": "c6fa6491b8c54e36"
+              },
+              "webp": {
+                "file": "caca-n2-luz.webp",
+                "bytes": 656,
+                "sha256": "9ac989115e64bbf8"
+              }
+            }
+          },
+          "sprite": {
+            "box": [0, 735, 212, 971],
+            "files": {
+              "png": {
+                "file": "caca-n2-sprite.png",
+                "bytes": 42957,
+                "sha256": "79d38c5fe9c7b972"
+              },
+              "webp": {
+                "file": "caca-n2-sprite.webp",
+                "bytes": 12726,
+                "sha256": "575c5b540ff8d516"
+              }
+            }
+          }
+        }
+      }
+    },
+    "serraria": {
+      "order_distance": 19.53,
+      "levels": {
+        "obra": {
+          "sombra": {
+            "box": [282, 621, 720, 1005],
+            "files": {
+              "png": {
+                "file": "serraria-obra-sombra.png",
+                "bytes": 63626,
+                "sha256": "b08de6b2355fd388"
+              },
+              "webp": {
+                "file": "serraria-obra-sombra.webp",
+                "bytes": 3048,
+                "sha256": "38ae263d5993f99e"
+              }
+            }
+          },
+          "luz": {
+            "box": [674, 886, 711, 909],
+            "files": {
+              "png": {
+                "file": "serraria-obra-luz.png",
+                "bytes": 206,
+                "sha256": "47e7e6cffcef0733"
+              },
+              "webp": {
+                "file": "serraria-obra-luz.webp",
+                "bytes": 60,
+                "sha256": "93dcccaa918bb33b"
+              }
+            }
+          },
+          "sprite": {
+            "box": [556, 703, 720, 922],
+            "files": {
+              "png": {
+                "file": "serraria-obra-sprite.png",
+                "bytes": 20624,
+                "sha256": "b0ce6cc142dd0e47"
+              },
+              "webp": {
+                "file": "serraria-obra-sprite.webp",
+                "bytes": 8558,
+                "sha256": "efca39b7b4bbdd2f"
+              }
+            }
+          }
+        },
+        "n1": {
+          "sombra": {
+            "box": [282, 592, 720, 990],
+            "files": {
+              "png": {
+                "file": "serraria-n1-sombra.png",
+                "bytes": 65111,
+                "sha256": "c5e7f2bb034bc879"
+              },
+              "webp": {
+                "file": "serraria-n1-sombra.webp",
+                "bytes": 4162,
+                "sha256": "53285259e9d52d03"
+              }
+            }
+          },
+          "luz": {
+            "box": [589, 636, 710, 901],
+            "files": {
+              "png": {
+                "file": "serraria-n1-luz.png",
+                "bytes": 517,
+                "sha256": "96c54a72f334301c"
+              },
+              "webp": {
+                "file": "serraria-n1-luz.webp",
+                "bytes": 138,
+                "sha256": "4e4366fd445aae7e"
+              }
+            }
+          },
+          "sprite": {
+            "box": [549, 718, 720, 901],
+            "files": {
+              "png": {
+                "file": "serraria-n1-sprite.png",
+                "bytes": 33817,
+                "sha256": "90d8a9843578fdfa"
+              },
+              "webp": {
+                "file": "serraria-n1-sprite.webp",
+                "bytes": 9194,
+                "sha256": "005d4c9b259106f9"
+              }
+            }
+          }
+        },
+        "n2": {
+          "sombra": {
+            "box": [282, 584, 720, 990],
+            "files": {
+              "png": {
+                "file": "serraria-n2-sombra.png",
+                "bytes": 90173,
+                "sha256": "8be069d0461aa3a9"
+              },
+              "webp": {
+                "file": "serraria-n2-sombra.webp",
+                "bytes": 5678,
+                "sha256": "17ed0cab1573bdc1"
+              }
+            }
+          },
+          "luz": {
+            "box": [561, 606, 718, 907],
+            "files": {
+              "png": {
+                "file": "serraria-n2-luz.png",
+                "bytes": 1281,
+                "sha256": "5dc6d87bbd39611d"
+              },
+              "webp": {
+                "file": "serraria-n2-luz.webp",
+                "bytes": 202,
+                "sha256": "c412ee46ca410454"
+              }
+            }
+          },
+          "sprite": {
+            "box": [519, 688, 720, 904],
+            "files": {
+              "png": {
+                "file": "serraria-n2-sprite.png",
+                "bytes": 51442,
+                "sha256": "6f4a921bb3b3a965"
+              },
+              "webp": {
+                "file": "serraria-n2-sprite.webp",
+                "bytes": 11834,
+                "sha256": "521171499b47baaa"
+              }
+            }
+          }
+        }
+      }
+    },
+    "pedreira": {
+      "order_distance": 35.51,
+      "levels": {
+        "obra": {
+          "sombra": {
+            "box": [278, 289, 616, 574],
+            "files": {
+              "png": {
+                "file": "pedreira-obra-sombra.png",
+                "bytes": 58651,
+                "sha256": "9cacc7f522ae6da9"
+              },
+              "webp": {
+                "file": "pedreira-obra-sombra.webp",
+                "bytes": 4102,
+                "sha256": "566238002238d212"
+              }
+            }
+          },
+          "luz": {
+            "box": [333, 340, 492, 522],
+            "files": {
+              "png": {
+                "file": "pedreira-obra-luz.png",
+                "bytes": 14009,
+                "sha256": "5c8bd3b7606c1fc5"
+              },
+              "webp": {
+                "file": "pedreira-obra-luz.webp",
+                "bytes": 1332,
+                "sha256": "4add000ceb30d12d"
+              }
+            }
+          },
+          "sprite": {
+            "box": [330, 339, 495, 523],
+            "files": {
+              "png": {
+                "file": "pedreira-obra-sprite.png",
+                "bytes": 29114,
+                "sha256": "64124f7993d8ce63"
+              },
+              "webp": {
+                "file": "pedreira-obra-sprite.webp",
+                "bytes": 7446,
+                "sha256": "7ea4b25ee100ee1e"
+              }
+            }
+          }
+        },
+        "n1": {
+          "sombra": {
+            "box": [268, 274, 720, 574],
+            "files": {
+              "png": {
+                "file": "pedreira-n1-sombra.png",
+                "bytes": 75883,
+                "sha256": "123282dafb33529e"
+              },
+              "webp": {
+                "file": "pedreira-n1-sombra.webp",
+                "bytes": 4498,
+                "sha256": "dcbcb68b13fee319"
+              }
+            }
+          },
+          "luz": {
+            "box": [277, 274, 521, 522],
+            "files": {
+              "png": {
+                "file": "pedreira-n1-luz.png",
+                "bytes": 8526,
+                "sha256": "5d72a96c6b051435"
+              },
+              "webp": {
+                "file": "pedreira-n1-luz.webp",
+                "bytes": 454,
+                "sha256": "b5c052c46ee73565"
+              }
+            }
+          },
+          "sprite": {
+            "box": [299, 327, 508, 523],
+            "files": {
+              "png": {
+                "file": "pedreira-n1-sprite.png",
+                "bytes": 42046,
+                "sha256": "2c302a8f5f2e2772"
+              },
+              "webp": {
+                "file": "pedreira-n1-sprite.webp",
+                "bytes": 9088,
+                "sha256": "35e08b18f1c5df87"
+              }
+            }
+          }
+        },
+        "n2": {
+          "sombra": {
+            "box": [235, 255, 720, 700],
+            "files": {
+              "png": {
+                "file": "pedreira-n2-sombra.png",
+                "bytes": 110785,
+                "sha256": "25166a76ca37ea87"
+              },
+              "webp": {
+                "file": "pedreira-n2-sombra.webp",
+                "bytes": 7548,
+                "sha256": "1c35f30de3218464"
+              }
+            }
+          },
+          "luz": {
+            "box": [283, 257, 519, 545],
+            "files": {
+              "png": {
+                "file": "pedreira-n2-luz.png",
+                "bytes": 4354,
+                "sha256": "cfbd0e0a700e9e65"
+              },
+              "webp": {
+                "file": "pedreira-n2-luz.webp",
+                "bytes": 308,
+                "sha256": "7694dd6f4d0a1e13"
+              }
+            }
+          },
+          "sprite": {
+            "box": [294, 308, 515, 546],
+            "files": {
+              "png": {
+                "file": "pedreira-n2-sprite.png",
+                "bytes": 66670,
+                "sha256": "148cd3640ee8ecb7"
+              },
+              "webp": {
+                "file": "pedreira-n2-sprite.webp",
+                "bytes": 15638,
+                "sha256": "0c0e69b41797c9f8"
+              }
+            }
+          }
+        }
+      }
+    },
+    "caseiro": {
+      "order_distance": 13.45,
+      "levels": {
+        "parado": {
+          "sombra": {
+            "box": [310, 730, 491, 915],
+            "files": {
+              "png": {
+                "file": "caseiro-parado-sombra.png",
+                "bytes": 16719,
+                "sha256": "7cf8b738434c70db"
+              },
+              "webp": {
+                "file": "caseiro-parado-sombra.webp",
+                "bytes": 610,
+                "sha256": "d5e4fea1bb802fd4"
+              }
+            }
+          },
+          "sprite": {
+            "box": [388, 804, 411, 836],
+            "files": {
+              "png": {
+                "file": "caseiro-parado-sprite.png",
+                "bytes": 1140,
+                "sha256": "beecd0c5f03a9dc1"
+              },
+              "webp": {
+                "file": "caseiro-parado-sprite.webp",
+                "bytes": 650,
+                "sha256": "2df46f3c981fa3e5"
+              }
+            }
+          }
+        },
+        "falando": {
+          "sombra": {
+            "box": [323, 720, 505, 902],
+            "files": {
+              "png": {
+                "file": "caseiro-falando-sombra.png",
+                "bytes": 16236,
+                "sha256": "d55ef8d5e90d81aa"
+              },
+              "webp": {
+                "file": "caseiro-falando-sombra.webp",
+                "bytes": 590,
+                "sha256": "a86f1dae1ae8e6ef"
+              }
+            }
+          },
+          "sprite": {
+            "box": [402, 797, 424, 828],
+            "files": {
+              "png": {
+                "file": "caseiro-falando-sprite.png",
+                "bytes": 1132,
+                "sha256": "e3206cc9a28edea3"
+              },
+              "webp": {
+                "file": "caseiro-falando-sprite.webp",
+                "bytes": 598,
+                "sha256": "92d46b8f01ea3ec4"
+              }
+            }
+          }
+        },
+        "na-serraria": {
+          "sombra": {
+            "box": [522, 733, 702, 910],
+            "files": {
+              "png": {
+                "file": "caseiro-na-serraria-sombra.png",
+                "bytes": 15334,
+                "sha256": "27ad01ee4574073a"
+              },
+              "webp": {
+                "file": "caseiro-na-serraria-sombra.webp",
+                "bytes": 556,
+                "sha256": "03e5f341d0972fbe"
+              }
+            }
+          },
+          "sprite": {
+            "box": [599, 801, 627, 831],
+            "files": {
+              "png": {
+                "file": "caseiro-na-serraria-sprite.png",
+                "bytes": 1373,
+                "sha256": "659bb1426fa503dc"
+              },
+              "webp": {
+                "file": "caseiro-na-serraria-sprite.webp",
+                "bytes": 754,
+                "sha256": "5e653def3b42cd12"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "horta": {
+    "variant": "ermos",
+    "camera": "desktop",
+    "build_s": 9.9,
+    "setup_s": 10.9,
+    "total_s": 40.6,
+    "renders": [
+      {
+        "file": "bg.png",
+        "label": "bg",
+        "seconds": 14.92
+      },
+      {
+        "file": "horta-n1-full.png",
+        "label": "full",
+        "seconds": 6.5
+      },
+      {
+        "file": "horta-n1-r1.png",
+        "label": "r1",
+        "seconds": 5.96
+      },
+      {
+        "file": "horta-n1-matte.png",
+        "label": "matte",
+        "seconds": 2.31
+      }
+    ],
+    "slots": {
+      "horta": {
+        "x": 10.5,
+        "y": -9.0,
+        "levels": ["n1"]
+      }
+    },
+    "camera_location": [4, -33.5, 15.5]
+  },
+  "serraria_v2": {
+    "variant": "ermos",
+    "camera": "desktop",
+    "build_s": 9.7,
+    "setup_s": 11.0,
+    "total_s": 35.7,
+    "renders": [
+      {
+        "file": "serraria-n2-full.png",
+        "label": "full",
+        "seconds": 16.41
+      },
+      {
+        "file": "serraria-n2-r1.png",
+        "label": "r1",
+        "seconds": 5.91
+      },
+      {
+        "file": "serraria-n2-matte.png",
+        "label": "matte",
+        "seconds": 2.42
+      }
+    ],
+    "slots": {
+      "serraria": {
+        "x": 13.5,
+        "y": -1,
+        "levels": ["n2"]
+      }
+    },
+    "camera_location": [4, -33.5, 15.5]
+  },
+  "fundo_igual_ao_lote": {
+    "pct_over_thr": 0.0,
+    "thr": 8,
+    "mean_abs": 0.0,
+    "p99": 0.0,
+    "p999": 0.0,
+    "max": 0.0,
+    "box_over_thr": null
+  },
+  "desvio_com_horta": {
+    "pct_over_thr": 3.338,
+    "thr": 8,
+    "mean_abs": 1.041,
+    "p99": 21.0,
+    "p999": 95.0,
+    "max": 179.0,
+    "box_over_thr": [0, 171, 1600, 866]
+  },
+  "ambiente2": [
+    {
+      "variante": "ermos",
+      "camera": "desktop",
+      "camadas_s": 276.5,
+      "extracao_s": 39.0,
+      "camadas": {
+        "arquivos_por_formato": 43,
+        "bytes": {
+          "png": 5008387,
+          "webp": 524134
+        },
+        "bg_bytes": {
+          "png": 1943377,
+          "webp": 155430
+        }
+      },
+      "webp_fundo_vs_png": {
+        "pct_over_thr": 6.264,
+        "thr": 8,
+        "mean_abs": 3.622,
+        "p99": 13.0,
+        "p999": 21.0,
+        "max": 54.0,
+        "box_over_thr": [0, 0, 1600, 900]
+      }
+    }
+  ],
+  "personagem_dia": {
+    "assemble_s": 3.1,
+    "total_s": 107.8,
+    "renders": [
+      ["01-parado", 15.6],
+      ["02-falando", 4.7],
+      ["03-andando", 4.2],
+      ["04-sentado", 5.2],
+      ["05-ajoelhado", 5.2],
+      ["06-interagindo", 5.2],
+      ["07-plano-falando", 5.8],
+      ["08-retrato", 4.5],
+      ["09-retrato-frente", 4.2]
+    ]
+  },
+  "personagem_noite": {
+    "assemble_s": 2.9,
+    "total_s": 39.7,
+    "renders": [
+      ["10-noite-fogueira", 14.8],
+      ["11-noite-retrato", 3.9]
+    ]
+  },
+  "regeneracao_final_s": {
+    "lote": "2025s",
+    "horta": "41s",
+    "serraria-v2": "36s",
+    "extracao": "36s",
+    "integral-horta": "50s",
+    "ambiente2": "317s",
+    "personagem": "113s",
+    "personagem-noite": "41s",
+    "detalhe-ermos": "52s",
+    "detalhe-noite": "51s",
+    "TOTAL": "2768s"
+  }
+}

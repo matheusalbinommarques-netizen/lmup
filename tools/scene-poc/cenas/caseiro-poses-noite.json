@@ -1,0 +1,46 @@
+{
+  "spot": [0, 2.5, 0],
+  "hair": ["Hair_SimpleParted", "Hair_Beard"],
+  "framings": {
+    "corpo": {
+      "target_z": 0.9,
+      "dist": 4.4,
+      "up": 0.7,
+      "lens": 50,
+      "res": [720, 900],
+      "yaw": 25
+    },
+    "retrato": {
+      "target_z": 1.63,
+      "dist": 1.3,
+      "up": 0.04,
+      "lens": 85,
+      "res": [800, 800],
+      "yaw": 25,
+      "fstop": 2.8
+    }
+  },
+  "set": [
+    {
+      "t": "fire",
+      "at": [1.6, -0.6, 0],
+      "lit": true
+    }
+  ],
+  "poses": [
+    {
+      "id": "10-noite-fogueira",
+      "action": "Idle_Torch_Loop",
+      "frame": 10,
+      "cam": "corpo",
+      "rot": -35
+    },
+    {
+      "id": "11-noite-retrato",
+      "action": "Idle_Talking_Loop",
+      "frame": 40,
+      "cam": "retrato",
+      "look": 14
+    }
+  ]
+}
