@@ -54,3 +54,27 @@ describe('cenas modulares do Acampamento', () => {
     expect(resolveCampScene('unknown', true)).toBe('center');
   });
 });
+
+describe('Obras (fatia da Serraria)', () => {
+  it('só existe com a flag e o acampamento construído; senão cai no Centro', () => {
+    expect(resolveCampScene('obras', true, true)).toBe('obras');
+    expect(resolveCampScene('obras', false, true)).toBe('center');
+    expect(resolveCampScene('obras', true, false)).toBe('center');
+    expect(resolveCampScene('obras', true)).toBe('center');
+  });
+  it('o Centro ganha o ponto Obras só com a flag, sem tirar nenhum ponto existente', () => {
+    const ids = (obras: boolean) =>
+      campScene('center', true, 0, obras).points.map((p) => p.id);
+    expect(ids(false)).not.toContain('obras');
+    expect(ids(true)).toEqual([...ids(false), 'obras']);
+    // Antes de construir, o Centro continua só com o caseiro e Outras áreas.
+    expect(campScene('center', false, 0, true).points.map((p) => p.id)).toEqual(
+      ['caretaker', 'preparation'],
+    );
+  });
+  it('a cena Obras tem título próprio e nenhum ponto pintado', () => {
+    const scene = campScene('obras', true, 0, true);
+    expect(scene.title).toBe('Obras');
+    expect(scene.points).toEqual([]);
+  });
+});

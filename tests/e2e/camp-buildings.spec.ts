@@ -21,4 +21,11 @@ test('sem a flag, o acampamento construído não mostra construções, cena em c
   const seed = await page.request.get('/semear.html');
   expect(await seed.text()).not.toContain('Semeando a prévia da Serraria');
   expect(await page.evaluate(() => '__lmuFatiaSeed' in window)).toBe(false);
+  // Sem a flag não há área Obras: nem ponto no Centro, nem pela URL.
+  await expect(page.getByTestId('point-obras')).toHaveCount(0);
+  await page.goto('/acampamento?scene=obras');
+  await expect(page.getByTestId('camp-scene')).toHaveAttribute(
+    'data-scene',
+    'center',
+  );
 });

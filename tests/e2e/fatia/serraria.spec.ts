@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { campData, campReady, campSeed } from '../camp-flow';
+import { campData, campPoint, campReady, campSeed } from '../camp-flow';
 
 // Fatia vertical da Serraria (build com VITE_CAMP_LAYERS e VITE_PREVIEW_TOOLS).
 // Dados só sintéticos, semeados pelos serviços reais (tools/fatia/semear.html).
@@ -7,9 +7,12 @@ const MISSION = 'Arrumar a bancada de trabalho';
 
 async function seed(page: Page, cenario: string) {
   await page.goto(`/semear.html?cenario=${cenario}`);
-  await page.waitForURL(cenario === 'inicio' ? /\/$/ : /\/acampamento$/, {
-    timeout: 30_000,
-  });
+  await page.waitForURL(
+    cenario === 'inicio' ? /\/$/ : /\/acampamento\?scene=obras$/,
+    {
+      timeout: 30_000,
+    },
+  );
 }
 const scene = (page: Page) => page.getByTestId('camp-layers');
 const panel = (page: Page) => page.getByRole('region', { name: 'Construções' });
@@ -42,9 +45,25 @@ test('missão → ouro → Serraria → cena muda → produção offline → col
   const afterMission = (await campData(page)).profile.gold;
   expect(afterMission).toBeGreaterThanOrEqual(150);
 
-  // 2. O Acampamento mostra o saldo real e a vaga livre; nada do campo de caça.
+  // 2. O Centro pintado continua com todos os acessos e ganha Obras; a cena
+  // em camadas não fica mais empilhada nele.
   await page.goto('/acampamento');
   await campReady(page);
+  await expect(page.getByTestId('camp-layers')).toHaveCount(0);
+  for (const id of [
+    'caretaker',
+    'interior',
+    'bestiary',
+    'garden',
+    'preparation',
+    'obras',
+  ])
+    await expect(page.getByTestId('point-' + id)).toBeAttached();
+  await campPoint(page, 'obras', 'Obras');
+  await expect(page).toHaveURL(/scene=obras/);
+  await expect(
+    page.getByRole('heading', { name: 'Obras', level: 1 }),
+  ).toBeVisible();
   await expect(scene(page)).toHaveAttribute('data-state', 'vazio');
   await expect(scene(page)).toHaveAttribute(
     'data-camera',
@@ -73,9 +92,14 @@ test('missão → ouro → Serraria → cena muda → produção offline → col
   expect(data.profile.gold).toBe(afterMission - 150);
   expect(await receipts(page, 'camp-building:sawmill:')).toHaveLength(1);
 
-  // 4. Recarregar mostra direto o estado real (sem repetir a obra).
+  // 4. Recarregar mantém a área Obras e mostra direto o estado real (sem repetir a obra).
   await page.reload();
+  await expect(scene(page)).toHaveAttribute('data-state', 'n1');
+  // Ida e volta: Centro e de novo Obras, sem perder o estado.
+  await page.getByRole('button', { name: '‹ Voltar ao Centro' }).click();
   await campReady(page);
+  await expect(page.getByTestId('camp-layers')).toHaveCount(0);
+  await campPoint(page, 'obras', 'Obras');
   await expect(scene(page)).toHaveAttribute('data-state', 'n1');
 
   // 5. Produção offline: nada antes de 1 dia; a coleta credita uma vez.
@@ -115,7 +139,6 @@ test('melhoria: coleta, paga pelo razão, cena vai ao nível 2 e o nível 3 espe
   page,
 }) => {
   await seed(page, 'serraria-2-dias');
-  await campReady(page);
   await expect(scene(page)).toHaveAttribute('data-state', 'n1');
   await sawmill(page)
     .getByRole('button', { name: 'Coletar 20 Madeira' })
@@ -135,7 +158,6 @@ test('melhoria: coleta, paga pelo razão, cena vai ao nível 2 e o nível 3 espe
       .sort(),
   ).toEqual(['camp-building:sawmill:1', 'camp-building:sawmill:2']);
   await page.reload();
-  await campReady(page);
   await expect(scene(page)).toHaveAttribute('data-state', 'n2');
   await expect(scene(page)).toHaveAttribute('aria-label', /nível 2/);
   await noHorizontalScroll(page);

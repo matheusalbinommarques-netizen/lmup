@@ -7,7 +7,7 @@ import type {
   Point,
 } from '$lib/scenes/sceneTypes';
 export type CampSceneId =
-  'center' | 'interior' | 'bestiary' | 'garden' | 'preparation';
+  'center' | 'interior' | 'bestiary' | 'garden' | 'preparation' | 'obras';
 export type CampScene = {
   id: CampSceneId;
   title: string;
@@ -26,10 +26,18 @@ const point = (
   x: number,
   y: number,
 ): SceneHotspot => ({ id, label, icon, position: [x, y] });
+/**
+ * Obras (fatia da Serraria, solução transitória aprovada em 30/11): área da cena
+ * em camadas, aberta pelo Centro. Só existe quando `obras` é verdadeiro (build com
+ * VITE_CAMP_LAYERS) e o acampamento está construído; fora disso cai no Centro.
+ */
 export function resolveCampScene(
   requested: string,
   built: boolean,
+  obras = false,
 ): CampSceneId {
+  if (requested === 'obras')
+    return __LMU_CAMP_LAYERS__ && obras && built ? 'obras' : 'center';
   const aliases: Record<string, CampSceneId> = {
     exterior: 'interior',
     workshops: 'preparation',
@@ -45,6 +53,7 @@ export function campScene(
   id: CampSceneId,
   built: boolean,
   xp: number,
+  obras = false,
 ): CampScene {
   const stage = getEcoStageForTotalXp(xp);
   let points: SceneHotspot[];
@@ -65,6 +74,9 @@ export function campScene(
           { 1: 59, 2: 48, 3: 38, 4: 33 }[stage.id],
         ),
         point('preparation', 'Outras áreas', 'map', 92.5, 59),
+        ...(__LMU_CAMP_LAYERS__ && obras
+          ? [point('obras', 'Obras', 'chest', 11, 60)]
+          : []),
       ];
       layers.push(
         {
@@ -133,6 +145,11 @@ export function campScene(
       points,
       hotspot: { label: 'Jardim da Árvore', position: CENTER_ROOT },
     };
+  } else if (__LMU_CAMP_LAYERS__ && id === 'obras') {
+    // A cena em camadas é desenhada pelo próprio Acampamento (CampSlice); a
+    // pintura do Centro fica só como referência de tamanho, sem pontos.
+    points = [];
+    canvas = { ...campScene('center', built, xp).canvas, points: [] };
   } else if (id === 'garden') {
     canvas = getGardenScene(xp, {
       assetBase: art,
@@ -172,22 +189,30 @@ export function campScene(
   }
   return {
     id,
-    title: {
-      center: 'Acampamento — Centro',
-      interior: 'Aposentos',
-      bestiary: 'Bestiário',
-      garden: 'Jardim da Árvore',
-      preparation: 'Região em preparação',
-    }[id],
-    subtitle: {
-      center: built
-        ? 'Seu refúgio nos Ermos Centrais.'
-        : 'Um terreno, uma fogueira e o começo da sua história.',
-      interior: 'Um lugar para guardar o que a jornada trouxe.',
-      bestiary: 'As companhias que você já encontrou pelo caminho.',
-      garden: 'O crescimento acompanha a sua jornada.',
-      preparation: 'Este caminho ainda está sendo preparado.',
-    }[id],
+    title: (
+      {
+        center: 'Acampamento — Centro',
+        interior: 'Aposentos',
+        bestiary: 'Bestiário',
+        garden: 'Jardim da Árvore',
+        preparation: 'Região em preparação',
+        ...(__LMU_CAMP_LAYERS__ ? { obras: 'Obras' } : {}),
+      } as Record<CampSceneId, string>
+    )[id],
+    subtitle: (
+      {
+        center: built
+          ? 'Seu refúgio nos Ermos Centrais.'
+          : 'Um terreno, uma fogueira e o começo da sua história.',
+        interior: 'Um lugar para guardar o que a jornada trouxe.',
+        bestiary: 'As companhias que você já encontrou pelo caminho.',
+        garden: 'O crescimento acompanha a sua jornada.',
+        preparation: 'Este caminho ainda está sendo preparado.',
+        ...(__LMU_CAMP_LAYERS__
+          ? { obras: 'Onde as construções do acampamento ganham forma.' }
+          : {}),
+      } as Record<CampSceneId, string>
+    )[id],
     canvas,
     points,
   };

@@ -139,6 +139,8 @@
 
 <style>
   .camp-layers {
+    box-sizing: border-box;
+    width: 100%;
     display: grid;
     gap: 8px;
     max-width: 960px;

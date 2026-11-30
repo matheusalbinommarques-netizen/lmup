@@ -1,5 +1,7 @@
 # Auditoria: cena pintada do Acampamento × cena em camadas da fatia
 
+> **Decisão do autor (30/11): opção A**, como solução transitória, não como decisão de manter duas identidades artísticas. A cena em camadas e o painel da Serraria passam para a área **Obras**, aberta por um ponto no Centro pintado e protegida pela flag. O vazamento do `VITE_CAMP_PREVIEW` ficou registrado como dívida técnica de baixa prioridade em `docs/ESTADO.md`.
+
 30/11/2026. Branch `feat/fatia-serraria`. **Só proposta: nada da cena antiga foi removido nem alterado.**
 
 ## Situação na prévia

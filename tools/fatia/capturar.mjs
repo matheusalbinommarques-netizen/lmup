@@ -20,8 +20,8 @@ for (const [device, options] of Object.entries(devices)) {
     const context = await browser.newContext({ ...options, locale: 'pt-BR', serviceWorkers: 'block' });
     const page = await context.newPage();
     await page.goto(`${base}/semear.html?cenario=${scenario}`);
-    await page.waitForURL(scenario === 'inicio' ? /\/$/ : /\/acampamento$/, { timeout: 30000 });
-    if (scenario === 'inicio') await page.goto(`${base}/acampamento`);
+    await page.waitForURL(scenario === 'inicio' ? /\/$/ : /scene=obras$/, { timeout: 30000 });
+    if (scenario === 'inicio') await page.goto(`${base}/acampamento?scene=obras`);
     const scene = page.getByTestId('camp-layers');
     await scene.waitFor();
     await page.waitForFunction(
@@ -32,11 +32,17 @@ for (const [device, options] of Object.entries(devices)) {
       state,
       { timeout: 15000 },
     );
-    const section = page.locator('.camp-layers');
+    const section = page.locator('.obras-stage');
     await section.scrollIntoViewIfNeeded();
     await section.screenshot({ path: `${out}/${device}-${state}.png` });
-    const camera = await scene.getAttribute('data-camera');
-    console.log(device, state, 'câmera', camera);
+    console.log(device, state, 'câmera', await scene.getAttribute('data-camera'));
+    if (state === 'vazio') {
+      // Centro pintado com o acesso às Obras (cena antiga preservada).
+      await page.getByRole('button', { name: '‹ Voltar ao Centro' }).click();
+      await page.getByTestId('point-caretaker').waitFor({ state: 'attached' });
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `${out}/${device}-centro.png` });
+    }
     await context.close();
   }
 }
