@@ -1,0 +1,21 @@
+{
+  "kind": "character",
+  "name": "Caseiro",
+  "name_id": "caseiro",
+  "hair": ["Hair_SimpleParted", "Hair_Beard"],
+  "levels": {
+    "parado": { "action": "Idle_Loop", "frame": 1, "at": [0, 0, 0], "rot": 15 },
+    "falando": {
+      "action": "Idle_Talking_Loop",
+      "frame": 30,
+      "at": [0.6, 0.4, 0],
+      "rot": -25
+    },
+    "na-serraria": {
+      "action": "Interact",
+      "frame": 18,
+      "at": [9.6, 0.6, 0],
+      "rot": -70
+    }
+  }
+}
