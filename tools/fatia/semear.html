@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Semeando a prévia da Serraria</title>
+    <style>
+      body {
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        padding: 16px;
+        background: #071114;
+        color: #eee9db;
+        font: 16px system-ui, sans-serif;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="s">Preparando a prévia da Serraria…</p>
+    <script>
+      // Prévia da fatia vertical da Serraria: só dados sintéticos, só nesta origem.
+      // Copiada para o build pela scripts/fatia-preview.mjs; não existe em nenhum outro build.
+      //   ?cenario=inicio           acampamento pronto, sem Serraria; uma missão de hoje fecha os 150 de ouro
+      //   ?cenario=serraria-2-dias  Serraria no nível 1 há 2 dias (20 madeira para coletar) e recursos para melhorar
+      //   ?cenario=serraria-n2      Serraria já no nível 2
+      (async () => {
+        const s = document.getElementById('s');
+        const say = (t) => (s.textContent = t);
+        try {
+          if (location.port === '5174')
+            throw new Error('Esta é a instalação pessoal; nada foi feito.');
+          const cenario =
+            new URLSearchParams(location.search).get('cenario') || 'inicio';
+          if (!['inicio', 'serraria-2-dias', 'serraria-n2'].includes(cenario))
+            throw new Error('Cenário desconhecido.');
+          await new Promise((resolve, reject) => {
+            const r = indexedDB.deleteDatabase('LevelMeUpDB');
+            r.onsuccess = resolve;
+            r.onerror = () => reject(r.error);
+            r.onblocked = () =>
+              say('Feche as outras abas desta prévia para recomeçar.');
+          });
+          for (const key of Object.keys(localStorage))
+            if (key.startsWith('lmu')) localStorage.removeItem(key);
+          // O app cria o banco e expõe a semeadura (só neste build); ela usa os serviços reais.
+          const f = document.createElement('iframe');
+          f.src = '/acampamento';
+          f.style.display = 'none';
+          document.body.append(f);
+          let seed;
+          for (let i = 0; i < 120 && !seed; i++) {
+            await new Promise((r) => setTimeout(r, 250));
+            seed = f.contentWindow && f.contentWindow.__lmuFatiaSeed;
+          }
+          if (!seed) throw new Error('O app da prévia não respondeu.');
+          await seed(cenario);
+          f.remove();
+          location.replace(cenario === 'inicio' ? '/' : '/acampamento');
+        } catch (e) {
+          say('Não foi possível semear: ' + ((e && e.message) || e));
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -160,3 +160,15 @@ test('companion compact fallbacks stay essential while larger art and item cards
   );
   assert.equal(isPrecacheAsset('art/camp-modular/center-built.webp'), true);
 });
+
+test('camadas da fatia da Serraria só entram no pré-cache do build com a flag', () => {
+  const layer = 'art/camp-layers/ermos/desktop/serraria-n1-sprite.webp';
+  const manifest = 'art/camp-layers/ermos/mobile/manifest.json';
+  assert.equal(isPrecacheAsset(layer), false);
+  assert.equal(isPrecacheAsset(manifest), false);
+  assert.equal(isPrecacheAsset(layer, { campLayers: true }), true);
+  assert.equal(isPrecacheAsset(manifest, { campLayers: true }), true);
+  // Nada fora da variante e das câmeras da fatia, nem com a flag.
+  assert.equal(isPrecacheAsset('art/camp-layers/noite/desktop/bg.webp', { campLayers: true }), false);
+  assert.equal(isPrecacheAsset('art/camp-layers/ermos/desktop/x.png', { campLayers: true }), false);
+});

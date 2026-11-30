@@ -142,3 +142,48 @@ it('backup leva as construções e recusa nível sem recibo', async () => {
   backup.data.profile.campBuildings = { version: 1, forja: {} };
   expect(() => validateBackup(backup)).toThrow();
 });
+
+it('saldo insuficiente não constrói, não cobra e não grava recibo', async () => {
+  await settle();
+  await db.profile.update(1, { gold: 149 });
+  await expect(buildOrUpgrade('sawmill', 0, T0)).rejects.toBeInstanceOf(
+    InsufficientResources,
+  );
+  expect((await profile()).gold).toBe(149);
+  expect((await profile()).campBuildings?.sawmill).toBeUndefined();
+  expect(
+    await db.productivityAudit.get('camp-building:sawmill:1'),
+  ).toBeUndefined();
+  // Melhoria sem pedra: nada muda, nem a produção pendente é coletada.
+  await db.profile.update(1, { gold: 5000 });
+  await buildOrUpgrade('sawmill', 0, T0);
+  await giveMaterials({ wood: 40 });
+  await expect(buildOrUpgrade('sawmill', 1, at(1))).rejects.toBeInstanceOf(
+    InsufficientResources,
+  );
+  const p = await profile();
+  expect(p.campBuildings?.sawmill?.level).toBe(1);
+  expect(p.campBuildings?.sawmill?.collectedAt).toBe(T0.toISOString());
+  expect(await wood()).toBe(40);
+  await reconciles();
+});
+
+it('melhoria repetida com o nível antigo cobra uma vez só', async () => {
+  await settle();
+  await buildOrUpgrade('sawmill', 0, T0);
+  await giveMaterials({ wood: 40, stone: 20 });
+  const gold = (await profile()).gold;
+  expect(await buildOrUpgrade('sawmill', 1, at(1))).toBe(2);
+  await expect(buildOrUpgrade('sawmill', 1, at(1))).rejects.toThrow(
+    'outra aba',
+  );
+  expect((await profile()).gold).toBe(gold - 900);
+  const paid = (await db.productivityAudit.toArray()).filter((row) =>
+    row.id.startsWith('camp-building:sawmill:'),
+  );
+  expect(paid.map((row) => row.id).sort()).toEqual([
+    'camp-building:sawmill:1',
+    'camp-building:sawmill:2',
+  ]);
+  await reconciles();
+});

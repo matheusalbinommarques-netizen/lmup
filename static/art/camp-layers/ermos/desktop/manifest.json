@@ -1,0 +1,85 @@
+{
+  "size": [1600, 900],
+  "camera": "desktop",
+  "variant": "ermos",
+  "source": "docs/poc-3d-2d/escala/camadas/ermos/desktop",
+  "bg": {
+    "file": "bg.webp",
+    "bytes": 146724
+  },
+  "slots": {
+    "serraria": {
+      "order": 33.86,
+      "levels": {
+        "obra": {
+          "sombra": {
+            "box": [20, 196, 1600, 838],
+            "file": "serraria-obra-sombra.webp",
+            "bytes": 7574
+          },
+          "luz": {
+            "box": [1330, 485, 1513, 749],
+            "file": "serraria-obra-luz.webp",
+            "bytes": 206
+          },
+          "sprite": {
+            "box": [1159, 459, 1564, 729],
+            "file": "serraria-obra-sprite.webp",
+            "bytes": 18430
+          }
+        },
+        "n1": {
+          "sombra": {
+            "box": [20, 196, 1600, 817],
+            "file": "serraria-n1-sombra.webp",
+            "bytes": 9594
+          },
+          "luz": {
+            "box": [1220, 426, 1547, 727],
+            "file": "serraria-n1-luz.webp",
+            "bytes": 342
+          },
+          "sprite": {
+            "box": [1141, 458, 1536, 711],
+            "file": "serraria-n1-sprite.webp",
+            "bytes": 22170
+          }
+        },
+        "n2": {
+          "sombra": {
+            "box": [20, 196, 1600, 834],
+            "file": "serraria-n2-sombra.webp",
+            "bytes": 13850
+          },
+          "luz": {
+            "box": [1148, 403, 1586, 780],
+            "file": "serraria-n2-luz.webp",
+            "bytes": 628
+          },
+          "sprite": {
+            "box": [1086, 441, 1600, 728],
+            "file": "serraria-n2-sprite.webp",
+            "bytes": 29442
+          }
+        }
+      }
+    },
+    "caseiro": {
+      "order": 30.95,
+      "levels": {
+        "parado": {
+          "sombra": {
+            "box": [672, 497, 1063, 713],
+            "file": "caseiro-parado-sombra.webp",
+            "bytes": 1266
+          },
+          "sprite": {
+            "box": [839, 553, 875, 634],
+            "file": "caseiro-parado-sprite.webp",
+            "bytes": 1858
+          }
+        }
+      }
+    }
+  }
+}

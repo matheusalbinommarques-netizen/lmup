@@ -23,6 +23,14 @@ export default defineConfig({
               assets: process.env.LMU_CAMP_OUTPUT,
             }
           : {}),
+        // Fatia da Serraria: build separado, nunca em build/ (scripts/fatia-preview.mjs).
+        ...(process.env.VITE_CAMP_LAYERS === 'true' &&
+        process.env.LMU_FATIA_OUTPUT
+          ? {
+              pages: process.env.LMU_FATIA_OUTPUT,
+              assets: process.env.LMU_FATIA_OUTPUT,
+            }
+          : {}),
       }),
       prerender: {
         entries: ['*'],

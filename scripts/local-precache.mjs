@@ -61,7 +61,11 @@ const campModularAssets = new Set([
   'art/camp-modular/center-bed-mask.svg',
   'art/camp-modular/center-runes.svg',
 ]);
-export function isPrecacheAsset(path) {
+// Fatia da Serraria: camadas da cena só entram no build com VITE_CAMP_LAYERS.
+const campLayersAsset = /^art\/camp-layers\/ermos\/(?:desktop|mobile)\/[a-z0-9-]+\.(?:webp|json)$/;
+export function isPrecacheAsset(path, { campLayers = false } = {}) {
+  if (path.startsWith('art/camp-layers/'))
+    return campLayers && campLayersAsset.test(path);
   if (path.startsWith('art/camp-modular/')) return campModularAssets.has(path);
   if (exact.has(path)) return true;
   return (
@@ -75,7 +79,10 @@ export function isPrecacheAsset(path) {
   );
 }
 
-export async function getLocalPrecacheManifest(root = 'build') {
+export async function getLocalPrecacheManifest(
+  root = 'build',
+  { campLayers = process.env.VITE_CAMP_LAYERS === 'true' } = {},
+) {
   const manifestEntries = [];
   let size = 0;
   async function visit(directory) {
@@ -90,7 +97,7 @@ export async function getLocalPrecacheManifest(root = 'build') {
         await visit(file);
       } else if (entry.isFile()) {
         const url = relative(root, file).split(sep).join('/');
-        if (!isPrecacheAsset(url)) continue;
+        if (!isPrecacheAsset(url, { campLayers })) continue;
         const buffer = await readFile(file);
         if (buffer.length > limit) {
           throw Error('Arquivo excede o limite offline de 3 MiB: ' + url);

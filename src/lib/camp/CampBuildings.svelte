@@ -2,7 +2,14 @@
   import { onMount } from 'svelte';
   import type { Profile } from '$services/db';
   import Button from '$lib/ui/Button.svelte';
-  import { building, STORAGE_CAP, type Cost } from './buildings';
+  import {
+    building,
+    STORAGE_CAP,
+    type BuildingId,
+    type Cost,
+  } from './buildings';
+  import { PREVIEW_TOOLS } from './layers/flags';
+  import { advanceProductionDay } from '$services/campPreviewTools';
   import {
     buildOrUpgrade,
     buildingViews,
@@ -10,7 +17,7 @@
   } from '$services/campBuildingsService';
   import { MATERIAL_LABEL, type Material } from '$services/resourceLedger';
 
-  let { profile }: { profile: Profile } = $props();
+  let { profile, only }: { profile: Profile; only?: BuildingId[] } = $props();
   let now = $state(Date.now()),
     busy = $state(false),
     error = $state(''),
@@ -19,7 +26,12 @@
     const timer = setInterval(() => (now = Date.now()), 60_000);
     return () => clearInterval(timer);
   });
-  const views = $derived(buildingViews(profile, now));
+  // A fatia da Serraria mostra só as construções pedidas; a lógica das demais fica intacta.
+  const views = $derived(
+    buildingViews(profile, now).filter(
+      (view) => !only || only.includes(view.id),
+    ),
+  );
   const label = (key: string) =>
     key === 'gold'
       ? 'Ouro'
@@ -118,10 +130,25 @@
   </ul>
   {#if error}<p class="journey-error" role="alert">{error}</p>{/if}
   {#if notice}<p class="lmu-hint" role="status">{notice}</p>{/if}
-  <p class="lmu-hint">
-    Ilustrações das construções ainda virão; por enquanto, elas aparecem só
-    aqui.
-  </p>
+  {#if PREVIEW_TOOLS && views.some((view) => view.id === 'sawmill' && view.level)}
+    <details class="preview-tools">
+      <summary>Ferramentas da prévia · dados sintéticos</summary>
+      <p class="lmu-hint">
+        Simula a passagem do tempo para ver a produção. Não credita nada: a
+        coleta continua pelo registro de sempre.
+      </p>
+      <Button
+        variant="secondary"
+        size="s"
+        disabled={busy}
+        onclick={() =>
+          act(
+            () => advanceProductionDay('sawmill'),
+            'Um dia de produção simulado.',
+          )}>Avançar 1 dia</Button
+      >
+    </details>
+  {/if}
 </section>
 
 <style>
@@ -183,6 +210,17 @@
   }
   .missing {
     color: #e6b4a4;
+  }
+  .preview-tools {
+    display: grid;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px dashed #5f6f6a99;
+    border-radius: 8px;
+    font-size: 0.88rem;
+  }
+  .preview-tools summary {
+    cursor: pointer;
   }
   .building-actions {
     display: flex;

@@ -14,6 +14,7 @@ export default [
       'node_modules/**',
       '**/dist/**',
       'build/**',
+      'build-fatia/**',
       '.local-app/**',
       '.vite/**',
       'coverage/**',

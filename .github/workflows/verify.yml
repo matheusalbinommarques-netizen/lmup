@@ -59,8 +59,11 @@ jobs:
       - run: npm ci
       # Lint, types, unit and publication tests, then the build reused below.
       - run: npm run verify
+      # Serraria slice: same sources, VITE_CAMP_LAYERS on, separate folder; e2e
+      # serves it on its own port. The default build above stays untouched.
+      - run: npm run build:fatia
       - name: Record build checksums
-        run: find build -type f -print0 | sort -z | xargs -0 sha256sum > build.sha256
+        run: find build build-fatia -type f -print0 | sort -z | xargs -0 sha256sum > build.sha256
       - name: Share the validated build
         uses: actions/upload-artifact@v7
         with:
@@ -70,6 +73,7 @@ jobs:
           overwrite: true
           path: |
             build/
+            build-fatia/
             build.sha256
           include-hidden-files: true
           if-no-files-found: error
@@ -115,7 +119,7 @@ jobs:
       - name: Verify build integrity
         run: |
           sha256sum --check --strict --quiet build.sha256
-          diff <(cut -c67- build.sha256) <(find build -type f -print0 | sort -z | tr '\0' '\n')
+          diff <(cut -c67- build.sha256) <(find build build-fatia -type f -print0 | sort -z | tr '\0' '\n')
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
       - name: Preserve browser failure evidence
@@ -154,7 +158,7 @@ jobs:
       - name: Verify build integrity
         run: |
           sha256sum --check --strict --quiet build.sha256
-          diff <(cut -c67- build.sha256) <(find build -type f -print0 | sort -z | tr '\0' '\n')
+          diff <(cut -c67- build.sha256) <(find build build-fatia -type f -print0 | sort -z | tr '\0' '\n')
       - run: npx playwright install --with-deps chromium
       - name: Check cross-tab update stability
         run: npm run test:pwa -- --grep "outra aba com notas" --repeat-each 5 --retries 0 --max-failures 1
