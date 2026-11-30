@@ -8,8 +8,9 @@
     type BuildingId,
     type Cost,
   } from './buildings';
-  import { PREVIEW_TOOLS } from './layers/flags';
-  import { advanceProductionDay } from '$services/campPreviewTools';
+  // Ferramentas da prévia: constante de build; fora da prévia o bloco e o
+  // import dinâmico nem entram no pacote.
+  const previewTools = __LMU_PREVIEW_TOOLS__;
   import {
     buildOrUpgrade,
     buildingViews,
@@ -130,7 +131,7 @@
   </ul>
   {#if error}<p class="journey-error" role="alert">{error}</p>{/if}
   {#if notice}<p class="lmu-hint" role="status">{notice}</p>{/if}
-  {#if PREVIEW_TOOLS && views.some((view) => view.id === 'sawmill' && view.level)}
+  {#if previewTools && views.some((view) => view.id === 'sawmill' && view.level)}
     <details class="preview-tools">
       <summary>Ferramentas da prévia · dados sintéticos</summary>
       <p class="lmu-hint">
@@ -143,7 +144,11 @@
         disabled={busy}
         onclick={() =>
           act(
-            () => advanceProductionDay('sawmill'),
+            async () =>
+              (await import('$services/campPreviewTools')).advanceProductionDay(
+                'sawmill',
+                true,
+              ),
             'Um dia de produção simulado.',
           )}>Avançar 1 dia</Button
       >

@@ -34,10 +34,9 @@
   import Progress from '$lib/journey/Progress.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import Button from '$lib/ui/Button.svelte';
-  import CampBuildings from '../CampBuildings.svelte';
-  import CampLayers from '../layers/CampLayers.svelte';
-  import { CAMP_LAYERS, PREVIEW_TOOLS } from '../layers/flags';
-  import { exposePreviewSeed } from '$services/campPreviewTools';
+  import type CampSliceType from '../layers/CampSlice.svelte';
+  // Fatia da Serraria: constantes de build; fora dela o código nem entra no pacote.
+  let CampSlice = $state<typeof CampSliceType>();
   import SceneViewport from './SceneViewport.svelte';
   import { campScene, resolveCampScene, type CampSceneId } from './scenes';
   let { initialScene = 'center' }: { initialScene?: CampSceneId } = $props();
@@ -90,7 +89,14 @@
     () => (notice = 'Aguarde a confirmação antes de sair.'),
   );
   onMount(() => {
-    if (PREVIEW_TOOLS) exposePreviewSeed();
+    if (__LMU_CAMP_LAYERS__)
+      void import('../layers/CampSlice.svelte').then(
+        (module) => (CampSlice = module.default),
+      );
+    if (__LMU_PREVIEW_TOOLS__)
+      void import('$services/campPreviewTools').then((module) =>
+        module.exposePreviewSeed(true),
+      );
     const sub = liveQuery(() => db.profile.get(1)).subscribe({
       next: (value) => {
         profile = value;
@@ -253,9 +259,9 @@
   </div>
   {#if notice}<p class="camp-notice" role="status">{notice}</p>{/if}
   {#if error && !open}<p class="camp-notice error" role="alert">{error}</p>{/if}
-  {#if CAMP_LAYERS && !CAMP_PREVIEW && built && profile}<CampLayers
+  {#if CampSlice && !CAMP_PREVIEW && built && profile}<CampSlice
       {profile}
-    /><CampBuildings {profile} only={['sawmill']} />{/if}
+    />{/if}
   {#if CAMP_PREVIEW}<details class="simulation-tools">
       <summary>Ferramentas da demonstração · simular árvore</summary>
       <p>

@@ -13,7 +13,7 @@ import {
 const real = (camera: string) =>
   JSON.parse(
     readFileSync(
-      `static/art/camp-layers/ermos/${camera}/manifest.json`,
+      `tools/fatia/camp-layers/ermos/${camera}/manifest.json`,
       'utf8',
     ),
   ) as CampManifest;

@@ -1,11 +1,11 @@
 // Prévia isolada da fatia vertical da Serraria (dados sintéticos, nunca a instalação).
 // build: compila com VITE_CAMP_LAYERS e VITE_PREVIEW_TOOLS em <raiz>/build e
-//        acrescenta a página de semeadura (tools/fatia/semear.html), que não
-//        existe em nenhum outro build.
+//        acrescenta a página de semeadura (tools/fatia/semear.html) e as camadas
+//        da cena (tools/fatia/camp-layers), que não existem em nenhum outro build.
 // serve: serve esse build na porta LMU_PREVIEW_PORT (5192 por padrão).
 // A raiz padrão é build-fatia/ (fora do Git); LMU_FATIA_ROOT a troca.
 import { spawn } from 'node:child_process';
-import { copyFile, stat } from 'node:fs/promises';
+import { copyFile, cp, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
 
@@ -42,6 +42,10 @@ function run(file, args = []) {
 if (mode === 'build') {
   await run('node_modules/vite/bin/vite.js', ['build']);
   await copyFile(join(root, 'tools', 'fatia', 'semear.html'), join(build, 'semear.html'));
+  // Camadas da cena: só neste build (fora de static/, o build padrão não as leva).
+  await cp(join(root, 'tools', 'fatia', 'camp-layers'), join(build, 'art', 'camp-layers'), {
+    recursive: true,
+  });
   await run('scripts/build-pwa.mjs');
 } else {
   await stat(join(build, '200.html'));

@@ -72,7 +72,7 @@ Branch `feat/e1-sawmill` (`7718fdf`, 12/11, 11 arquivos, +788 linhas). Ela parte
    - Ligada, que é só o build da prévia, o `/acampamento` mostra a cena em camadas acima do painel.
 3. **Assets:**
    - **Geração:** o pipeline da PoC (`tools/scene-poc/camp/`) gera só a vaga da Serraria (obra, n1, n2), o fundo e opcionalmente o caseiro parado, nas câmeras de desktop e celular, na variante escolhida pelo autor. Isso dá cerca de 3 min de render.
-   - **Repositório:** só os WebP recortados e o `manifest.json`, em `static/art/camp-layers/<variante>/<camera>/`. A estimativa é de no máximo 0,6 MB, a medir.
+   - **Repositório:** só os WebP recortados e o `manifest.json`, em `tools/fatia/camp-layers/<variante>/<camera>/` (fora de `static/`; só o build da fatia os copia para `art/camp-layers/`). A estimativa é de no máximo 0,6 MB, a medir.
    - **Fontes:** continuam no D:.
 4. **Código novo:**
    - `src/lib/camp/layers/campLayers.ts`: puro e testável.
@@ -186,3 +186,4 @@ Opcional: 3 a 5 dias de uso real num build isolado, sem a ferramenta de tempo. O
 - D4: campo de caça só na lógica, sem interface.
 - D5: painel e cena atrás de `VITE_CAMP_LAYERS`, desligada por padrão.
 - D6: specs da fatia na CI existente: o job `build (24)` gera `build-fatia/` e o Playwright tem os projetos `fatia-desktop` e `fatia-mobile`.
+- Ajuste de 30/11 (autorizado): câmera de celular própria da fatia (`mobile-fatia` na cena da prova), porque a câmera vertical da prova cortava a Serraria. Só as 13 imagens da câmera móvel foram renderizadas de novo (84 s); o desktop não mudou. As camadas saíram de `static/` e as ferramentas passaram a ser eliminadas do build padrão (constantes de build e import dinâmico). Auditoria da cena pintada em `docs/AUDITORIA-ACAMPAMENTO-CENAS.md`.

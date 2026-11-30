@@ -98,3 +98,54 @@ it('avançar sem Serraria construída recusa', async () => {
     'ainda não existe',
   );
 });
+
+it('o ciclo da fatia não cria estado, recibo nem comida do campo de caça', async () => {
+  await seedPreviewScenario('serraria-n2', true, NOW);
+  await advanceProductionDay('sawmill', true);
+  const { collectProduction } = await import('./campBuildingsService');
+  const food = (await profile()).food ?? 0;
+  await collectProduction('sawmill', NOW);
+  const p = await profile();
+  expect(p.campBuildings?.hunting).toBeUndefined();
+  expect(p.food ?? 0).toBe(food);
+  const audit = await db.productivityAudit.toArray();
+  expect(audit.some((row) => row.id.includes('hunting'))).toBe(false);
+  expect(audit.some((row) => row.action === 'ledger:food-credit')).toBe(false);
+  // A lógica existe (é a onda E), mas só a interface a chamaria.
+  const [, hunting] = buildingViews(p, NOW.getTime());
+  expect(hunting).toMatchObject({ id: 'hunting', level: 0, pending: 0 });
+});
+
+it('backup e restauração mantêm a Serraria, a produção pendente e o estado visual', async () => {
+  const { restoreJourneyBackup } = await import('./backupDataService');
+  const { sceneState } = await import('$lib/camp/layers/campLayers');
+  await seedPreviewScenario('serraria-n2', true, NOW);
+  await advanceProductionDay('sawmill', true);
+  const before = await profile();
+  const receipts = (await db.productivityAudit.toArray())
+    .map((row) => row.id)
+    .sort();
+  const backup = JSON.parse(JSON.stringify(await createJourneyBackup()));
+  expect(() => validateBackup(backup)).not.toThrow();
+  await db.transaction('rw', db.tables, async () => {
+    for (const table of db.tables) await table.clear();
+  });
+  await initializeJourney();
+  await restoreJourneyBackup(backup);
+  const after = await profile();
+  expect(after.campBuildings).toEqual(before.campBuildings);
+  expect(after.materials).toEqual(before.materials);
+  expect(after.gold).toBe(before.gold);
+  expect(
+    (await db.productivityAudit.toArray()).map((row) => row.id).sort(),
+  ).toEqual(receipts);
+  expect(sceneState(after.campBuildings)).toEqual(
+    sceneState(before.campBuildings),
+  );
+  expect(sceneState(after.campBuildings).serraria).toBe('n2');
+  expect(buildingViews(after, NOW.getTime())[0].pending).toBe(15);
+  await reconciles();
+  // Backup adulterado (nível sem recibo) é recusado antes de qualquer gravação.
+  backup.data.profile.campBuildings.sawmill.level = 1;
+  expect(() => validateBackup(backup)).toThrow('construções diferem');
+});

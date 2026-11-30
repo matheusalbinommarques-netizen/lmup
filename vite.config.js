@@ -4,7 +4,16 @@ import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 // SvelteKit 3: a configuração que vivia em svelte.config.js passa para o plugin.
+// Fatia vertical da Serraria: constantes literais de build, para o empacotador
+// eliminar o código da fatia (e das ferramentas da prévia) do build padrão.
+const campLayers = process.env.VITE_CAMP_LAYERS === 'true';
 export default defineConfig({
+  define: {
+    __LMU_CAMP_LAYERS__: JSON.stringify(campLayers),
+    __LMU_PREVIEW_TOOLS__: JSON.stringify(
+      campLayers && process.env.VITE_PREVIEW_TOOLS === 'true',
+    ),
+  },
   plugins: [
     sveltekit({
       preprocess: vitePreprocess(),

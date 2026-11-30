@@ -2,81 +2,81 @@
   "size": [720, 1280],
   "camera": "mobile",
   "variant": "ermos",
-  "source": "docs/poc-3d-2d/escala/camadas/ermos/mobile",
+  "source": "câmera mobile-fatia da cena camp.json",
   "bg": {
     "file": "bg.webp",
-    "bytes": 83434
+    "bytes": 94768
   },
   "slots": {
     "serraria": {
-      "order": 19.53,
+      "order": 14.62,
       "levels": {
         "obra": {
           "sombra": {
-            "box": [282, 621, 720, 1005],
+            "box": [160, 487, 720, 1067],
             "file": "serraria-obra-sombra.webp",
-            "bytes": 3048
+            "bytes": 6984
           },
           "luz": {
-            "box": [674, 886, 711, 909],
+            "box": [518, 530, 599, 901],
             "file": "serraria-obra-luz.webp",
-            "bytes": 60
+            "bytes": 130
           },
           "sprite": {
-            "box": [556, 703, 720, 922],
+            "box": [349, 593, 663, 913],
             "file": "serraria-obra-sprite.webp",
-            "bytes": 8558
+            "bytes": 15520
           }
         },
         "n1": {
           "sombra": {
-            "box": [282, 592, 720, 990],
+            "box": [109, 459, 720, 1021],
             "file": "serraria-n1-sombra.webp",
-            "bytes": 4162
+            "bytes": 8386
           },
           "luz": {
-            "box": [589, 636, 710, 901],
+            "box": [401, 517, 688, 876],
             "file": "serraria-n1-luz.webp",
-            "bytes": 138
+            "bytes": 284
           },
           "sprite": {
-            "box": [549, 718, 720, 901],
+            "box": [345, 611, 644, 880],
             "file": "serraria-n1-sprite.webp",
-            "bytes": 9194
+            "bytes": 16736
           }
         },
         "n2": {
           "sombra": {
-            "box": [282, 584, 720, 990],
+            "box": [109, 425, 720, 1070],
             "file": "serraria-n2-sombra.webp",
-            "bytes": 5678
+            "bytes": 13064
           },
           "luz": {
-            "box": [561, 606, 718, 907],
+            "box": [357, 486, 717, 913],
             "file": "serraria-n2-luz.webp",
-            "bytes": 202
+            "bytes": 468
           },
           "sprite": {
-            "box": [519, 688, 720, 904],
+            "box": [301, 583, 698, 892],
             "file": "serraria-n2-sprite.webp",
-            "bytes": 11834
+            "bytes": 24032
           }
         }
       }
     },
     "caseiro": {
-      "order": 13.45,
+      "order": 14.29,
       "levels": {
         "parado": {
           "sombra": {
-            "box": [310, 730, 491, 915],
+            "box": [0, 633, 245, 937],
             "file": "caseiro-parado-sombra.webp",
-            "bytes": 610
+            "bytes": 1122
           },
           "sprite": {
-            "box": [388, 804, 411, 836],
+            "box": [80, 760, 115, 810],
             "file": "caseiro-parado-sprite.webp",
-            "bytes": 650
+            "bytes": 1006
           }
         }
       }
