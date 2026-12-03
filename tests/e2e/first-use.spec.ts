@@ -233,6 +233,10 @@ test('início do dia move as horas ≈ e o fim avisa; limpar volta ao de antes',
     .locator('#dia')
     .getByRole('button', { name: 'Salvar horários' })
     .click();
+  // Espera a gravação, como no primeiro salvamento: navegar antes perde o horário.
+  await expect(page.locator('#dia').getByRole('status')).toContainText(
+    'Horários do dia salvos',
+  );
   await page.goto('/');
   await expect(plan.getByRole('note')).toHaveText(
     'Seu fim do dia (06:00) já passou. Pela estimativa, o que falta vai até 07:05.',

@@ -34,6 +34,9 @@
   import Progress from '$lib/journey/Progress.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import type CampSliceType from '../layers/CampSlice.svelte';
+  // Fatia da Serraria: constantes de build; fora dela o código nem entra no pacote.
+  let CampSlice = $state<typeof CampSliceType>();
   import SceneViewport from './SceneViewport.svelte';
   import { campScene, resolveCampScene, type CampSceneId } from './scenes';
   let { initialScene = 'center' }: { initialScene?: CampSceneId } = $props();
@@ -61,8 +64,10 @@
   const requested = $derived(
     page.url.searchParams.get('scene') ?? initialScene,
   );
-  const sceneId = $derived(resolveCampScene(requested, built));
-  const scene = $derived(campScene(sceneId, built, xp));
+  // Obras: só no build com VITE_CAMP_LAYERS (constante de build); ver scenes.ts.
+  const obras = __LMU_CAMP_LAYERS__ && !CAMP_PREVIEW;
+  const sceneId = $derived(resolveCampScene(requested, built, obras));
+  const scene = $derived(campScene(sceneId, built, xp, obras));
   const next = $derived(getNextEcoStage(stage.id));
   const title = $derived(
     (
@@ -86,6 +91,14 @@
     () => (notice = 'Aguarde a confirmação antes de sair.'),
   );
   onMount(() => {
+    if (__LMU_CAMP_LAYERS__)
+      void import('../layers/CampSlice.svelte').then(
+        (module) => (CampSlice = module.default),
+      );
+    if (__LMU_PREVIEW_TOOLS__)
+      void import('$services/campPreviewTools').then((module) =>
+        module.exposePreviewSeed(true),
+      );
     const sub = liveQuery(() => db.profile.get(1)).subscribe({
       next: (value) => {
         profile = value;
@@ -129,7 +142,14 @@
   async function interact(id: string) {
     if (busy || !loaded || !settlement) return;
     if (
-      ['center', 'interior', 'bestiary', 'garden', 'preparation'].includes(id)
+      [
+        'center',
+        'interior',
+        'bestiary',
+        'garden',
+        'preparation',
+        'obras',
+      ].includes(id)
     ) {
       await navigate(id as CampSceneId);
       return;
@@ -239,15 +259,27 @@
     class:transformed
     onanimationend={() => (transformed = false)}
   >
-    <SceneViewport
-      {scene}
-      {busy}
-      onPoint={interact}
-      onCenter={() => navigate('center')}
-    />
+    {#if __LMU_CAMP_LAYERS__ && sceneId === 'obras'}
+      {#if CampSlice && profile}<CampSlice
+          {profile}
+          title={scene.title}
+          subtitle={scene.subtitle}
+          onCenter={() => navigate('center')}
+        />{:else}<p class="camp-notice" role="status">
+          Preparando a área de obras…
+        </p>{/if}
+    {:else}
+      <SceneViewport
+        {scene}
+        {busy}
+        onPoint={interact}
+        onCenter={() => navigate('center')}
+      />
+    {/if}
   </div>
   {#if notice}<p class="camp-notice" role="status">{notice}</p>{/if}
   {#if error && !open}<p class="camp-notice error" role="alert">{error}</p>{/if}
+
   {#if CAMP_PREVIEW}<details class="simulation-tools">
       <summary>Ferramentas da demonstração · simular árvore</summary>
       <p>

@@ -54,3 +54,6 @@ test-results-pwa/
 
 # Evidências da comparação C05, geradas sob demanda.
 /c05-evidence/
+
+# Build isolado da fatia vertical da Serraria (scripts/fatia-preview.mjs).
+/build-fatia/

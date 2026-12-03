@@ -41,6 +41,8 @@
     "build:camp": "node scripts/camp-preview.mjs build",
     "preview:camp": "node scripts/camp-preview.mjs serve",
     "test:camp": "playwright test --config playwright.camp-modular.config.ts",
+    "build:fatia": "node scripts/fatia-preview.mjs build",
+    "preview:fatia": "node scripts/fatia-preview.mjs serve",
     "test:audit": "node --test scripts/audit-policy.test.mjs"
   },
   "devDependencies": {
