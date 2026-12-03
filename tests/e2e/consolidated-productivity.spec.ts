@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { registerPart } from './execution';
 import { chooseTracking } from './mission-form';
 import { legacySession } from './legacy-session';
+import { existingUser } from './existing-user';
 const today = '2026-11-02';
 async function create(
   page: Page,
@@ -259,6 +260,8 @@ test('rotina abre a fila da seleção sem criar sessão; sessão antiga substitu
 test('navegação tem os mesmos quatro destinos no desktop e no mobile; Projetos fica na Evolução e Aposentos na Jornada', async ({
   page,
 }) => {
+  // Os quatro destinos (com Jornada) são os da camada Completa; perfil novo nasce na Discreta.
+  await existingUser({ page });
   await page.goto('/');
   const nav = page.getByRole('navigation', {
     name:
