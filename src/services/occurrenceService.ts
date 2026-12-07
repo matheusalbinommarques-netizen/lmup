@@ -155,6 +155,41 @@ export async function savePlanVersion(task: Task, effectiveFrom = dateKey()) {
     });
   }
 }
+/**
+ * {@link makeOccurrence} para as projeções de leitura: um cadastro com
+ * planejamento inválido (dado corrompido ou legado) fica fora da projeção em
+ * vez de derrubar todas as telas (PRD-090). Nada é reparado; o cadastro segue
+ * listado por {@link invalidPlanningTasks} para o usuário corrigir.
+ */
+function projectedOccurrence(task: Task, origin: string): Occurrence | null {
+  try {
+    return makeOccurrence(task, origin);
+  } catch {
+    return null;
+  }
+}
+/** Missões ativas cujo planejamento salvo não passa nas regras atuais. */
+export function invalidPlanningTasks(
+  tasks: Task[],
+): { id: number; title: string; reason: string }[] {
+  return tasks
+    .filter((task) => !task.archived && task.id !== undefined)
+    .flatMap((task) => {
+      try {
+        validatePlanning(task, task.subtasks ?? []);
+        return [];
+      } catch (cause) {
+        return [
+          {
+            id: task.id!,
+            title: task.title,
+            reason:
+              cause instanceof Error ? cause.message : 'Planejamento inválido.',
+          },
+        ];
+      }
+    });
+}
 /** Tables the planning projections read; pass them in to avoid re-reading. */
 export type PlanningData = {
   tasks: Task[];
@@ -254,7 +289,8 @@ export function projectPlannedOccurrences(
         )
       )
         continue;
-      result.set(id, makeOccurrence(task, day));
+      const projected = projectedOccurrence(task, day);
+      if (projected) result.set(id, projected);
     }
   }
   return [...result.values()]
@@ -305,12 +341,14 @@ export function projectCurrentOccurrences(
             a.sequence - b.sequence,
         )
         .at(-1);
-      row = makeOccurrence(
+      const projected = projectedOccurrence(
         (task.recurrence
           ? (plan?.definition ?? task)
           : task) as unknown as Task,
         origin,
       );
+      if (!projected) continue;
+      row = projected;
       const event = events.find(
         (event) =>
           event.taskId === task.id &&
@@ -350,6 +388,8 @@ export async function ensureOccurrence(
     const task = await db.tasks.get(taskId);
     if (!task)
       throw new Error('Esta missão não está disponível para ocorrência.');
+    // A projeção deixa de fora um cadastro inválido; aqui o motivo aparece.
+    validatePlanning(task, task.subtasks ?? []);
     const existing =
       (await db.occurrences.get(occurrenceId(task, origin))) ??
       (await db.occurrences

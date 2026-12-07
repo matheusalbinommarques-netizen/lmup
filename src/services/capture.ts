@@ -294,6 +294,23 @@ export function dayLabel(date: string, today: string): string {
     : `${label} ${date.slice(0, 4)}`;
 }
 
+/**
+ * Data escrita sem ano que caiu no ano seguinte porque a deste ano já
+ * passou (D-10). A regra fica; a prévia avisa antes de confirmar.
+ */
+export function rolledToNextYear(capture: Capture, today: string): boolean {
+  return (
+    capture.destination.kind === 'day' &&
+    capture.destination.date.slice(0, 4) > today.slice(0, 4) &&
+    capture.tokens.some(
+      (token) =>
+        token.kind === 'date' &&
+        /\d/.test(token.text) &&
+        !/\d{4}/.test(token.text),
+    )
+  );
+}
+
 export function destinationLabel(capture: Capture, today: string): string {
   const { destination } = capture;
   if (destination.kind === 'someday') return 'Algum dia';

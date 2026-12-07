@@ -20,6 +20,7 @@
     important = false,
     staleDays = null,
     focus = false,
+    timer = null,
     recurring = false,
     state: rowState = 'normal',
     canComplete = false,
@@ -51,6 +52,8 @@
     important?: boolean;
     staleDays?: number | null;
     focus?: boolean;
+    /** Cronômetro da execução ligado (PRD-013): contando ou pausado. */
+    timer?: 'running' | 'paused' | null;
     recurring?: boolean;
     state?: 'normal' | 'next' | 'done';
     canComplete?: boolean;
@@ -256,6 +259,11 @@
               >Parada há {staleDays} dias</span
             >{/if}
           {#if focus}<span class="badge badge-focus">Em foco</span>{/if}
+          {#if timer}<span class="badge badge-timer"
+              >{timer === 'running'
+                ? 'Cronômetro contando'
+                : 'Cronômetro pausado'}</span
+            >{/if}
         {/if}
       </span>
       {#if partial}<span class="bar" aria-hidden="true"
@@ -540,7 +548,8 @@
     background: #c0afd91a;
     border-color: #c0afd955;
   }
-  .badge-focus {
+  .badge-focus,
+  .badge-timer {
     color: #b3e2d6;
     background: #7bc4b11a;
     border-color: #7bc4b155;

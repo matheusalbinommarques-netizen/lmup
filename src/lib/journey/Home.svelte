@@ -32,8 +32,11 @@
   import { getLevelStateFromTotalXp } from '$services/progression';
   import { guardUpdates } from './guardUpdates';
   import DayRow from '$lib/ui/DayRow.svelte';
+  import InvalidTasksNotice from './InvalidTasksNotice.svelte';
+  import { dayLabel } from '$services/capture';
   import { canCompleteInline, inFocus, staleDays } from '$services/dayRow';
   import { completeTask, undoTask } from '$services/taskService';
+  import { pendingMeasurement, readTimer, saveTimer } from './executionTimer';
   import {
     clock,
     dayTimeline,
@@ -157,6 +160,13 @@
     actionOpen = true;
     dayAction = { row, action, requiresConfirmation: confirm };
   }
+  // Tirar de hoje vale só para o dia: diz para onde a missão foi (PRD-014).
+  function removalNotice(row: Occurrence) {
+    const task = data?.tasks.find((item) => item.id === row.taskId);
+    return task?.recurrence || task?.routineId
+      ? 'Removida de hoje. A próxima ocorrência segue a repetição; para trazê-la de volta agora, use “Removidas de hoje”, no fim da página.'
+      : 'Removida de hoje. Ela volta ao plano amanhã; para trazê-la de volta agora, use “Removidas de hoje”, no fim da página.';
+  }
   async function applyAction(
     row: Occurrence,
     action: 'remove' | 'restore' | 'reschedule',
@@ -178,10 +188,12 @@
       dayAction = undefined;
       notice =
         action === 'remove'
-          ? 'Removida de hoje. Cadastro, progresso e recompensas preservados.'
+          ? removalNotice(row)
           : action === 'restore'
             ? 'Ocorrência devolvida ao planejamento.'
-            : 'Ocorrência reagendada. Progresso e recompensas preservados.';
+            : $gameLayer === 'desligada'
+              ? 'Ocorrência reagendada. Progresso preservado.'
+              : 'Ocorrência reagendada. Progresso e recompensas preservados.';
     } catch (cause) {
       actionError =
         cause instanceof Error
@@ -255,7 +267,14 @@
       important: (row.importance ?? task?.importance) === 'high',
       recurring: !!task?.recurrence,
       canComplete: canCompleteInline(task, row, today),
-      support: [row.estimatedMinutes ? `${row.estimatedMinutes} min` : '', area]
+      support: [
+        // Repetição de outro dia que segue aberta: diz de quando é (PRD-025).
+        task?.recurrence && row.originDate < today && row.status !== 'completed'
+          ? `de ${dayLabel(row.originDate, today).toLocaleLowerCase('pt-BR')}`
+          : '',
+        row.estimatedMinutes ? `${row.estimatedMinutes} min` : '',
+        area,
+      ]
         .filter(Boolean)
         .join(' · '),
     };
@@ -505,21 +524,35 @@
     showAllStalled ? stalled : stalled.slice(0, 3),
   );
   let lastDone = $state<{ title: string; taskId: number; eventId: string }>();
+  // O cronômetro vive no navegador; `at` só faz a linha reler a cada minuto.
+  function timerOf(id: string, at: Date) {
+    void at;
+    const state = typeof window === 'undefined' ? null : readTimer(id);
+    return state ? (state.runningSince ? 'running' : 'paused') : null;
+  }
   async function quickComplete(row: Occurrence) {
     if (busy) return;
     busy = true;
     error = '';
     try {
       const task = data?.tasks.find((item) => item.id === row.taskId);
+      // O cronômetro ligado na execução vai junto (PRD-091).
+      const measured = pendingMeasurement(row.id, new Date());
       const event = await completeTask(row.taskId, {
         occurrenceDate: task?.recurrence ? today : undefined,
+        ...measured,
       });
+      if (event) saveTimer(row.id, null);
       lastDone = event
         ? { title: row.title, taskId: row.taskId, eventId: event.id }
         : undefined;
       notice = event
-        ? ''
-        : 'Esta missão já estava concluída. Sua recompensa foi preservada.';
+        ? measured.minutes
+          ? `Tempo do cronômetro registrado: ${String(measured.minutes).replace('.', ',')} min.`
+          : ''
+        : $gameLayer === 'desligada'
+          ? 'Esta missão já estava concluída.'
+          : 'Esta missão já estava concluída. Sua recompensa foi preservada.';
     } catch (cause) {
       error =
         cause instanceof Error ? cause.message : 'Não foi possível concluir.';
@@ -609,6 +642,7 @@
       {error} <a href="/" data-sveltekit-reload>Tentar novamente</a>
     </p>{/if}
   {#if notice}<p class="journey-banner" role="status">{notice}</p>{/if}
+  <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
       <span class="undo-text"
@@ -814,6 +848,7 @@
                 important={info?.important}
                 staleDays={info?.stale}
                 focus={info?.focus}
+                timer={timerOf(row.id, now)}
                 recurring={info?.recurring}
                 state={isDone
                   ? 'done'

@@ -4,6 +4,7 @@
   import { dateKey } from '$services/rewardService';
   import {
     destinationLabel,
+    rolledToNextYear,
     minutesLabel,
     parseCapture,
     type CaptureFallback,
@@ -31,6 +32,12 @@
   let today = $state(dateKey());
   const capture = $derived(parseCapture(text, today, fallback, literal));
   const destination = $derived(destinationLabel(capture, today));
+  const nextYear = $derived(rolledToNextYear(capture, today));
+  const sameYearExample = $derived(
+    capture.destination.kind === 'day'
+      ? `${capture.destination.date.slice(8, 10)}/${capture.destination.date.slice(5, 7)}/${today.slice(0, 4)}`
+      : '',
+  );
   $effect(() => {
     if (!text) literal = false;
   });
@@ -91,8 +98,12 @@
     <Button type="submit" size="m" disabled={busy}>Adicionar</Button>
   </div>
   <p class="capture-preview" id={`${uid}-preview`} aria-live="polite">
-    {#if text.trim()}<strong>Vai para: {destination}</strong
-      >{#if capture.title}<span>
+    {#if text.trim()}<strong>Vai para: {destination}</strong>{#if nextYear}<span
+          class="capture-year"
+        >
+          · no ano que vem, porque essa data já passou neste ano. Se era neste
+          ano, escreva o ano junto ({sameYearExample}).</span
+        >{/if}{#if capture.title}<span>
           · {capture.title}</span
         >{/if}{#if capture.estimatedMinutes}<span>
           · {minutesLabel(capture.estimatedMinutes)}</span

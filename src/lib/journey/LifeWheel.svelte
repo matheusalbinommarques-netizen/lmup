@@ -114,11 +114,27 @@
     checkinOpen = true;
   }
   async function submitCheckin() {
+    // Só entra a área cuja nota mudou ou que ganhou observação: regravar a
+    // nota atual apagaria o "antes" verdadeiro do histórico (PRD-051).
+    const current = new Map(rows.map((row) => [row.key, row.rating]));
     const ratings = Object.fromEntries(
       Object.entries(draft)
-        .filter(([, value]) => value !== '')
+        .filter(
+          ([key, value]) =>
+            value !== '' &&
+            (Number(value) !== current.get(key as DomainKey) ||
+              !!notes[key as DomainKey]?.trim()),
+        )
         .map(([key, value]) => [key, Number(value)]),
     ) as Partial<Record<DomainKey, number>>;
+    if (
+      !Object.keys(ratings).length &&
+      Object.values(draft).some((value) => value !== '')
+    ) {
+      checkinOpen = false;
+      notice = 'Nenhuma nota mudou; nada novo foi salvo.';
+      return;
+    }
     await run(async () => {
       await saveCheckin(ratings, notes as Partial<Record<DomainKey, string>>);
       checkinOpen = false;

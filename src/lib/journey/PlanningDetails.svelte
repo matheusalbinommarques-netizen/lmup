@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { timeEntry } from '$lib/ui/timeEntry';
   import type { Planning, ProgressMethod } from '$services/productivityTypes';
   let {
@@ -225,9 +226,9 @@
       {/if}
     {/if}
     <p class="lmu-hint">
-      Importância orienta sugestões. Dificuldade define XP. A estimativa
-      organiza a agenda; somente a meta de tempo define a recompensa por
-      minutos.
+      {$gameLayer === 'desligada'
+        ? 'Importância orienta sugestões. A estimativa organiza a agenda.'
+        : 'Importância orienta sugestões. Dificuldade define XP. A estimativa organiza a agenda; somente a meta de tempo define a recompensa por minutos.'}
     </p>
   </div>
 {/snippet}

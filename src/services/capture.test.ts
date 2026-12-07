@@ -4,6 +4,7 @@ import {
   destinationLabel,
   minutesLabel,
   parseCapture,
+  rolledToNextYear,
   sentence,
 } from './capture';
 
@@ -94,6 +95,27 @@ describe('parseCapture', () => {
       '2027-01-05',
     );
     expect(parseCapture('Data 31/02', today).plannedDate).toBeNull();
+  });
+
+  it('avisa quando a data sem ano foi para o ano seguinte, e só então', () => {
+    expect(
+      rolledToNextYear(parseCapture('Renovar CNH 10/11', today), today),
+    ).toBe(true);
+    expect(
+      rolledToNextYear(
+        parseCapture('Aluguel dia 5', '2026-12-14'),
+        '2026-12-14',
+      ),
+    ).toBe(true);
+    expect(
+      rolledToNextYear(parseCapture('Renovar CNH 20/11', today), today),
+    ).toBe(false);
+    expect(
+      rolledToNextYear(parseCapture('Renovar CNH 10/11/2027', today), today),
+    ).toBe(false);
+    expect(
+      rolledToNextYear(parseCapture('Ler amanhã', '2026-12-31'), '2026-12-31'),
+    ).toBe(false);
   });
 
   it('reads times and durations without confusing them', () => {

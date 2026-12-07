@@ -6,7 +6,11 @@ import {
   discardDraftMissions,
   previewTaskRemoval,
   removeTask,
+  restoreArchivedTask,
 } from './taskRemoval';
+import { inboxView, setTaskDay } from './inbox';
+import { readJourneySnapshot } from './journeyQuery';
+import { todayView } from '$lib/journey/todayView';
 import { completeTask } from './taskService';
 import {
   ensureOccurrence,
@@ -223,4 +227,70 @@ it('cancelar o editor de rotina apaga as missões novas sem histórico e preserv
   expect(await db.activityEvents.count()).toBe(events);
   expect(await discardDraftMissions([fresh, progressed])).toEqual([progressed]);
   expect(await db.tasks.count()).toBe(2);
+});
+async function archive(id: number) {
+  const p = await previewTaskRemoval(id);
+  return removeTask(id, p.token, crypto.randomUUID(), 'archive');
+}
+it('restaura avulsa arquivada sem dia quando a data passou, sem tocar em recibos, e volta ao plano ao ganhar um dia', async () => {
+  const id = await create('Torneira');
+  await ensureOccurrence(id);
+  await archive(id);
+  const archived = await createJourneyBackup();
+  vi.setSystemTime(new Date('2026-11-04T09:00:00'));
+  await restoreArchivedTask(id, 'restore:torneira');
+  await restoreArchivedTask(id, 'restore:torneira');
+  expect(await db.tasks.get(id)).toMatchObject({
+    archived: false,
+    planningPaused: false,
+    plannedDate: null,
+  });
+  expect(
+    (await db.productivityAudit.toArray()).filter(
+      (row) => row.action === 'task-restore',
+    ),
+  ).toHaveLength(1);
+  const after = await createJourneyBackup();
+  for (const key of ['profile', 'activityEvents', 'xpLogs', 'executionRecords'])
+    expect(after.data[key]).toEqual(archived.data[key]);
+  let data = await readJourneySnapshot();
+  expect(
+    inboxView(data, '2026-11-04').inbox.map((item) => item.task.id),
+  ).toContain(id);
+  expect(todayView(data, '2026-11-04').planned).toHaveLength(0);
+  await setTaskDay(id, { day: '2026-11-04' }, 'day:torneira');
+  data = await readJourneySnapshot();
+  expect(
+    todayView(data, '2026-11-04').planned.map((row) => row.taskId),
+  ).toContain(id);
+});
+it('restaurar concluída mantém a conclusão; restaurar repetição volta a planejar a partir de hoje', async () => {
+  const done = await create('Feita');
+  await completeTask(done);
+  await archive(done);
+  const events = await db.activityEvents.toArray();
+  await restoreArchivedTask(done, 'restore:done');
+  expect(await db.tasks.get(done)).toMatchObject({
+    archived: false,
+    completed: true,
+  });
+  expect(await db.activityEvents.toArray()).toEqual(events);
+  await expect(restoreArchivedTask(done, 'restore:done:x')).resolves.toBe(
+    undefined,
+  );
+  const daily = await saveTaskDefinition({
+    title: 'Diária',
+    requestId: 'daily-restore',
+    recurrence: { kind: 'daily', startDate: '2026-11-02' },
+  });
+  await archive(daily);
+  await restoreArchivedTask(daily, 'restore:daily');
+  expect(
+    (await plannedOccurrences('2026-11-03', '2026-11-04')).filter(
+      (row) => row.taskId === daily,
+    ),
+  ).toHaveLength(2);
+  await expect(restoreArchivedTask(daily, 'restore:done')).rejects.toThrow(
+    'Identificador',
+  );
 });

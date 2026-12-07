@@ -16,11 +16,26 @@
   import { refreshAchievementReceipts } from '$services/productivityAchievements';
   import AppShell from '$lib/journey/AppShell.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import { downloadRawDatabase } from '$services/rawExport';
   let { children }: { children: Snippet } = $props();
   let ready = $state(false);
   let failed = $state(false);
   let initialized = false;
   let failureMessage = $state('');
+  let rawCopy = $state('');
+  // Sem abrir o app, o backup normal fica inacessível: a cópia bruta só lê
+  // e guarda tudo como está (PRD-090).
+  async function saveRawCopy() {
+    rawCopy = '';
+    try {
+      await downloadRawDatabase();
+      rawCopy =
+        'Cópia baixada. Ela guarda todos os registros como estão; nada foi alterado.';
+    } catch {
+      rawCopy =
+        'Não foi possível ler os dados locais para a cópia. Nada foi alterado.';
+    }
+  }
   guardUpdates(() => !ready && !page.url.pathname.startsWith('/laboratorio'));
   async function initialize() {
     if (initialized) return;
@@ -93,6 +108,15 @@
             {failureMessage}
           </p>
           <Button onclick={initialize}>Tentar novamente</Button>
+          <Button variant="secondary" onclick={saveRawCopy}
+            >Baixar cópia bruta dos dados</Button
+          >
+          <p>
+            A cópia bruta é um arquivo JSON com todos os registros deste
+            navegador, sem conversão. Ela não substitui o backup normal; serve
+            para guardar seus dados enquanto o problema é resolvido.
+          </p>
+          {#if rawCopy}<p role="status">{rawCopy}</p>{/if}
         </section>{:else}<p role="status">
           Preparando sua jornada…
         </p>{/if}</AppShell
