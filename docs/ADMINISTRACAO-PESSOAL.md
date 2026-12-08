@@ -28,34 +28,34 @@ Toda proposta desta frente é conferida contra estes critérios. Um "não" bloqu
 
 ### 2.1 Conceitos
 
-| Conceito   | Definição                                           | Hoje no código                                                                                                                             | Muda?                                                                      |
-| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Área       | Responsabilidade ou categoria contínua da vida      | Tabela `areas` (`Area`, `db.ts:98`), com `domain` opcional; Geral é o ID 0, e seu domínio fica em `profile.generalAreaDomain`              | Não. O domínio passa a ser editável no formulário da área (PRD-021)        |
-| Domínio    | Dimensão de reflexão da Roda da Vida                | `DomainKey` (`$lib/content/domains`); avaliações em `profile.lifeWheel`                                                                    | Não. Continua chegando pela área, sem classificação redundante             |
-| Foco       | Escolha temporária do que merece atenção            | `profile.lifeWheel.focus[domain]` e intenção por domínio (`lifeWheelService.ts`)                                                           | Não. Objetivos podem aparecer no cartão do foco do domínio                 |
-| Objetivo   | Resultado, mudança ou direção desejada              | **Não existe**                                                                                                                             | **Novo** (D-01), primeiro na prévia, depois na Fase 2                      |
-| Projeto    | Atividades organizadas para um resultado delimitado | Tabela `projects` (`HeroProject`, `db.ts:339`): `status` planejando/em_andamento/concluido/pausado/arquivado, `vision`, `stages`, `areaId` | Ganha `objectiveId` opcional; o ciclo de vida muda na Fase 4 (D-07, D-08)  |
-| Rotina     | Estrutura recorrente de atividades                  | Tabela `routines` (`Routine`, `productivityTypes.ts:62`): `days`, `entries`, `defaultAreaId`, `status`                                     | Ganha `objectiveId` opcional (Fase 2); frequência e tipos na Fase 3 (D-11) |
-| Missão     | Atividade executável                                | Tabela `tasks` (`Task`, `db.ts:124`), com `areaId`, `projectId`, `routineId` e `recurrence`                                                | Ganha `objectiveId` opcional só quando não tem projeto nem rotina          |
-| Ocorrência | Realização planejada ou registrada numa ocasião     | Tabela `occurrences` (id = tarefa + data de origem), com cópia de `areaId` e `projectId`; mais `executionRecords`                          | Não muda. É a estrutura canônica e continua sendo a única fonte de esforço |
+| Conceito   | Definição                                           | Hoje no código                                                                                                                             | Muda?                                                                                          |
+| ---------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Área       | Responsabilidade ou categoria contínua da vida      | Tabela `areas` (`Area`, `db.ts:98`), com `domain` opcional; Geral é o ID 0, e seu domínio fica em `profile.generalAreaDomain`              | Não. O domínio passa a ser editável no formulário da área (PRD-021)                            |
+| Domínio    | Dimensão de reflexão da Roda da Vida                | `DomainKey` (`$lib/content/domains`); avaliações em `profile.lifeWheel`                                                                    | Não. Continua chegando pela área, sem classificação redundante                                 |
+| Foco       | Escolha temporária do que merece atenção            | `profile.lifeWheel.focus[domain]` e intenção por domínio (`lifeWheelService.ts`)                                                           | Não. Objetivos podem aparecer no cartão do foco do domínio                                     |
+| Objetivo   | Resultado, mudança ou direção desejada              | **Não existe**                                                                                                                             | **Novo** (D-01), primeiro na prévia, depois na Fase 2                                          |
+| Projeto    | Atividades organizadas para um resultado delimitado | Tabela `projects` (`HeroProject`, `db.ts:339`): `status` planejando/em_andamento/concluido/pausado/arquivado, `vision`, `stages`, `areaId` | Vínculo com objetivo em `objectiveLinks` (§8.2.1); o ciclo de vida muda na Fase 4 (D-07, D-08) |
+| Rotina     | Estrutura recorrente de atividades                  | Tabela `routines` (`Routine`, `productivityTypes.ts:62`): `days`, `entries`, `defaultAreaId`, `status`                                     | Vínculo em `objectiveLinks` (Fase 2); frequência e tipos na Fase 3 (D-11)                      |
+| Missão     | Atividade executável                                | Tabela `tasks` (`Task`, `db.ts:124`), com `areaId`, `projectId`, `routineId` e `recurrence`                                                | Vínculo direto em `objectiveLinks` só quando não tem projeto nem rotina                        |
+| Ocorrência | Realização planejada ou registrada numa ocasião     | Tabela `occurrences` (id = tarefa + data de origem), com cópia de `areaId` e `projectId`; mais `executionRecords`                          | Não muda. É a estrutura canônica e continua sendo a única fonte de esforço                     |
 
 ### 2.2 Relacionamentos
 
 Todos os vínculos são opcionais (5.7). A cardinalidade é a da primeira versão; ampliar exige evidência de uso.
 
-| De → Para          | Cardinalidade | Onde fica o vínculo                                                                | Navegação nos dois sentidos                                                         |
-| ------------------ | ------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Área → Domínio     | N : 0..1      | `area.domain` (existe)                                                             | Roda → áreas do domínio; área → domínio                                             |
-| Objetivo → Área    | N : 0..1      | `objective.areaId`                                                                 | Área → seus objetivos; o objetivo mostra a área e, por ela, o domínio               |
-| Projeto → Objetivo | N : 0..1      | `project.objectiveId`                                                              | Objetivo lista projetos; o projeto mostra "Serve a: objetivo" como link             |
-| Rotina → Objetivo  | N : 0..1      | `routine.objectiveId`                                                              | Objetivo lista rotinas; a rotina mostra o objetivo                                  |
-| Missão → Objetivo  | N : 0..1      | Herdado do projeto ou da rotina; direto (`task.objectiveId`) só para missão avulsa | Objetivo lista as próximas ações; a missão mostra a cadeia projeto → objetivo       |
-| Missão → Projeto   | N : 0..1      | `task.projectId` (existe)                                                          | Já existe; o nome do projeto na missão vira link (PRD-056)                          |
-| Foco → Objetivo    | derivado      | foco do domínio da área do objetivo                                                | O cartão do foco lista objetivos e projetos do domínio; o objetivo mostra "em foco" |
+| De → Para          | Cardinalidade | Onde fica o vínculo                                                                              | Navegação nos dois sentidos                                                         |
+| ------------------ | ------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Área → Domínio     | N : 0..1      | `area.domain` (existe)                                                                           | Roda → áreas do domínio; área → domínio                                             |
+| Objetivo → Área    | N : 0..1      | `objective.areaId`                                                                               | Área → seus objetivos; o objetivo mostra a área e, por ela, o domínio               |
+| Projeto → Objetivo | N : 0..1      | `objectiveLinks` (`kind: 'project'`), §8.2.1                                                     | Objetivo lista projetos; o projeto mostra "Serve a: objetivo" como link             |
+| Rotina → Objetivo  | N : 0..1      | `objectiveLinks` (`kind: 'routine'`)                                                             | Objetivo lista rotinas; a rotina mostra o objetivo                                  |
+| Missão → Objetivo  | N : 0..1      | Herdado do projeto ou da rotina; direto (`objectiveLinks`, `kind: 'task'`) só para missão avulsa | Objetivo lista as próximas ações; a missão mostra a cadeia projeto → objetivo       |
+| Missão → Projeto   | N : 0..1      | `task.projectId` (existe)                                                                        | Já existe; o nome do projeto na missão vira link (PRD-056)                          |
+| Foco → Objetivo    | derivado      | foco do domínio da área do objetivo                                                              | O cartão do foco lista objetivos e projetos do domínio; o objetivo mostra "em foco" |
 
 **Regras:**
 
-- Uma missão de projeto não recebe `objectiveId` próprio: o vínculo vem do projeto, para não haver dois caminhos que possam divergir.
+- Uma missão de projeto não recebe vínculo próprio com objetivo: o vínculo vem do projeto, para não haver dois caminhos que possam divergir.
 - **Um objetivo não tem sub-objetivos** na primeira versão (sem hierarquia ilimitada, Fase 2).
 - **O esforço segue o vínculo atual:** o tempo e as conclusões de um objetivo são calculados na leitura, a partir das ocorrências dos projetos, rotinas e missões ligados agora. Reatribuir um projeto move o esforço passado com ele. É simples e honesto, desde que a tela diga isso. A alternativa, fixar o vínculo na ocorrência, está nas decisões técnicas (§9).
 
@@ -63,20 +63,20 @@ Todos os vínculos são opcionais (5.7). A cardinalidade é a da primeira versã
 
 Só o nome é obrigatório. Todo o resto aparece sob demanda, recolhido em "Mais detalhes".
 
-| Campo                                | Tipo                                                          | Observação                                                                   |
-| ------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `id`                                 | string (UUID)                                                 | Mesmo padrão de `routines`                                                   |
-| `name`                               | texto, até 160                                                | Mesmo limite de `REGISTERED_TITLE_LIMIT`                                     |
-| `kind`                               | `finito` · `continuo`                                         | Contínuo não tem fim ("dormir melhor"); finito pode ser concluído            |
-| `areaId`                             | número ou ausente                                             | 0 é Geral                                                                    |
-| `why`                                | texto opcional                                                | Motivo (autoconcordância)                                                    |
-| `outcome`                            | texto opcional                                                | Resultado esperado                                                           |
-| `successCheck`                       | texto opcional                                                | Como vou saber; critério qualitativo                                         |
-| `targetDate`                         | data opcional                                                 | Nunca obrigatória                                                            |
-| `indicators`                         | lista opcional de `{id, name, unit?, target?, direction?}`    | Quantitativos; sem porcentagem obrigatória                                   |
-| `results`                            | lista de `{id, at, indicatorId?, value?, assessment?, note?}` | Registro manual de resultado; `assessment` = avançou · parcial · não avançou |
-| `status`                             | `ativo` · `pausado` · `alcancado` · `deixado` · `arquivado`   | "Deixado" é abandono consciente, sem punição (5.6)                           |
-| `createdAt`, `updatedAt`, `revision` | datas e número                                                | Concorrência entre abas, como em projetos                                    |
+| Campo                                | Tipo                                                        | Observação                                                                                          |
+| ------------------------------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `id`                                 | string (UUID)                                               | Mesmo padrão de `routines`                                                                          |
+| `name`                               | texto, até 160                                              | Mesmo limite de `REGISTERED_TITLE_LIMIT`                                                            |
+| `kind`                               | `finito` · `continuo`                                       | Contínuo não tem fim ("dormir melhor"); finito pode ser concluído                                   |
+| `areaId`                             | número ou ausente                                           | 0 é Geral                                                                                           |
+| `why`                                | texto opcional                                              | Motivo (autoconcordância)                                                                           |
+| `outcome`                            | texto opcional                                              | Resultado esperado                                                                                  |
+| `successCheck`                       | texto opcional                                              | Como vou saber; critério qualitativo                                                                |
+| `targetDate`                         | data opcional                                               | Nunca obrigatória                                                                                   |
+| `indicators`                         | lista opcional de `{id, name, unit?, target?, direction?}`  | Quantitativos; sem porcentagem obrigatória                                                          |
+| avaliações                           | tabela `objectiveReviews` (§8.2.1)                          | Registro manual de resultado; `assessment` = alcançado · avançou · igual · recuou (prévia aprovada) |
+| `status`                             | `ativo` · `pausado` · `alcancado` · `deixado` · `arquivado` | "Deixado" é abandono consciente, sem punição (5.6)                                                  |
+| `createdAt`, `updatedAt`, `revision` | datas e número                                              | Concorrência entre abas, como em projetos                                                           |
 
 ## 3. Ciclo e fluxos principais
 
@@ -146,7 +146,7 @@ Estas decisões substituem as recomendações preliminares da auditoria e não s
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------ |
 | 0    | Esta especificação, a matriz e a prévia navegável de objetivos, projetos, rotinas e planejamento                                                                                           | Auditoria                              | Não (prévia em `localStorage`, sob flag)                                        | Autor avalia a prévia                      |
 | 1    | Confiabilidade, Desligada cumprida, indicadores de produtividade fora da página de XP, componentes base                                                                                    | —                                      | Só comportamento; nenhuma migração                                              | Prévia das telas alteradas; PR por assunto |
-| 2    | Primeira fatia integrada: objetivo → área → projeto e rotina → semana → Hoje → avanço → avaliação                                                                                          | Fase 0 aprovada; Fase 1 (PRD-004)      | **Sim:** novo armazenamento do Objetivo e `objectiveId` (§8)                    | Prévia; aprovação específica da migração   |
+| 2    | Primeira fatia integrada: objetivo → área → projeto e rotina → semana → Hoje → avanço → avaliação                                                                                          | Fase 0 aprovada; Fase 1 (PRD-004)      | **Sim:** tabelas novas do Objetivo (schema 7, §8.2)                             | Prévia; aprovação específica da migração   |
 | 3    | Rotinas e capacidade: tipos de recorrência, frequência semanal, mensal, disponibilidade por dia, carga, exceções                                                                           | Fase 2 (vínculo rotina → objetivo)     | **Sim:** campos de recorrência e disponibilidade                                | Prévia; aprovação da migração              |
 | 4    | Projetos e prioridades: visão consolidada, comparação, ciclo de vida, marcos opcionais, sugestões explicáveis, excesso de compromisso                                                      | Fase 3 (capacidade, para o "excede")   | Sim: estados de projeto e marcos; bônus e estornos só com especificação própria | Prévia; aprovação técnica                  |
 | 5    | Controle e melhoria: esforço, progresso e resultado; dedicação por área; revisão semanal integrada; revisão estratégica; retomada; destravar                                               | Fases 2–4                              | Pouco (registros de revisão)                                                    | Prévia                                     |
@@ -236,6 +236,41 @@ Grupo 1 da ordem sugerida, mais itens de texto já decididos. Onde a implementa�
 | Achado 08/12 (prévia) | Minutos medidos somados apareciam com casas demais ("18h 43.0999999 min"): a Evolução arredonda o total; a execução mostra até uma casa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | A gravação não muda (décimos de minuto)                                                                                                                                                                                                                                                                                                                                                                                            |
 | Achado 08/12 (prévia) | A "Próxima ação" do projeto pegava a missão recorrente da rotina ligada a ele; agora só missões avulsas pendentes (`evolution.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | A contagem "X de Y missões" do projeto ainda inclui a missão da rotina, que nunca fica concluída. A mesma regra (todas as missões concluídas) decide a conclusão e o bônus do projeto (`completeProjectIfReady`): um projeto com rotina ligada nunca se conclui sozinho. Mudar isso mexe em bônus e pede especificação própria; decidir na Fase 2                                                                                  |
 
+**Verificação final (08/12/2026), antes do PR:**
+
+- **PRD-090, verificação direcionada** (`rawExport.test.ts`, 12 testes). A importação tolera só planejamento inválido de cadastro: os campos de `validatePlanning`, que as projeções deixam de fora e a execução recusa com o motivo. Isso foi conferido em seis variantes:
+  - prazo;
+  - hora;
+  - duração;
+  - importância;
+  - meta sem valor;
+  - etapas sem passos.
+
+  Em todas, o registro volta idêntico, fica fora do plano e listado, e concluir é recusado sem gerar recibo nem mudar saldo. Continuam recusados, sem tocar no banco:
+  - ocorrência com planejamento inválido;
+  - saldo negativo;
+  - recorrência inválida;
+  - área inexistente;
+  - recibo sem missão;
+  - IDs duplicados;
+  - a mesma recusa vindo de uma cópia bruta.
+
+  Uma falha no meio da gravação desfaz a importação inteira, e importar duas vezes dá o mesmo estado. A validação estrutural da missão (título, recorrência, área, projeto, etapa, esforço × recompensa) não mudou. O único trecho flexibilizado foi a chamada de `validatePlanning` para cadastros em `validateProductivityBackup`.
+
+- **PRD-014:** a avulsa com progresso tirada só de hoje fica na lista "Fora de hoje", mantém o progresso, volta por "Devolver a hoje" e reaparece sozinha no dia seguinte (`consolidatedProductivity.test.ts`).
+- **E2E completo (desktop e mobile):** 546 passaram e 4 foram pulados. Os quatro pulos são de propósito, só no mobile:
+  - `day-single-order.spec.ts:251` e `week.spec.ts:167`: sem arrastar no toque;
+  - `today-shell.spec.ts:88` e `visual-integration.spec.ts:296`: navegação lateral só no desktop.
+- **Intermitência conhecida:** `alpha.spec.ts:57`, sob carga, demorou mais de 5 s para mostrar a caixa já marcada depois de recarregar. Falhou uma vez numa rodada parcial e passou 3 de 3 ao repetir. Não foi investigada.
+
+**Encerramento da Fase 1 (decisão do autor, 08/12):** sem nova rodada ampla. Seguem para as fases em que se encaixam, sem PR próprio:
+
+- PRD-069, -039, -064, -023 e -024;
+- textos de PRD-042, -057, -058, -063 e -027;
+- PRD-053 e -054;
+- componentes base: PRD-032, -037, -038 e -034;
+- mm:ss do PRD-013.
+
 **Ordem sugerida:**
 
 1. PRD-090, -004, -091, -014, -015, -016, -051, que são comportamento já determinado, sem migração e sem decisão visual, e por isso podem começar já.
@@ -256,7 +291,7 @@ Hoje o banco é `LevelMeUpDB`, versão 6 (`db.ts:469-560`).
 - **A:** objetivos estruturados dentro do perfil (`profile.objectives`, schema 6).
 - **B:** entidade própria no Dexie (tabela `objectives`, schema 7).
 
-Nas duas, o vínculo fica em `project.objectiveId`, `routine.objectiveId` e `task.objectiveId` (§2.2). A prévia guarda o vínculo do lado do objetivo (`projectIds`, `routineIds`) só por ser descartável; a implementação definitiva segue a §2.2.
+Na comparação, o vínculo ficava em `project.objectiveId`, `routine.objectiveId` e `task.objectiveId`. A decisão (§8.2.1) o põe numa tabela de vínculos do lado do objetivo, como a prévia já fazia (`projectIds`, `routineIds`).
 
 | Critério                | A: dentro do perfil                                                                                                                                                                                                                                                                    | B: entidade própria                                                                                                                                                    |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -271,31 +306,141 @@ Nas duas, o vínculo fica em `project.objectiveId`, `routine.objectiveId` e `tas
 | Desempenho              | Volume pessoal pequeno; o custo é o perfil maior em toda leitura e gravação do app (a leitura da jornada lê o perfil sempre)                                                                                                                                                           | Volume igual; a tabela só é lida onde objetivos aparecem. Diferença desprezível nas duas na escala pessoal                                                             |
 | Evolução futura         | Indicadores, avaliações, revisão estratégica e ligação com áreas aumentam a lista dentro do perfil e o risco da linha "Integridade"                                                                                                                                                    | Novas tabelas ou índices sem tocar no perfil; a revisão estratégica (Fase 5) consulta avaliações por data                                                              |
 
-### 8.2 Recomendação definitiva: B, entidade própria
+### 8.2 Decisão: B, entidade própria (aprovada pelo autor em 08/12/2026)
 
-A favor de B:
+Objetivos não ficam no perfil.
 
-- o risco de integridade de A, gravações concorrentes do perfil apagando objetivos sem erro, é concreto no código atual;
-- o histórico de avaliações é exatamente o tipo de dado que cresce;
-- a migração de B é aditiva e única, enquanto a de A fica adiada para quando houver dados reais.
+Motivos:
 
-O custo real de B é a reversão. A mitigação proposta é separar a mudança de schema da funcionalidade:
+- **Integridade:** gravações concorrentes do perfil apagariam objetivos sem erro.
+- **Histórico:** as avaliações crescem sem limite natural.
+- **Migração:** é aditiva e única.
 
-1. **Release N, só schema.** `this.version(7).stores({ objectives: 'id, status', objectiveReviews: 'id, objectiveId, date' })`. Nenhuma tela usa as tabelas, nenhum dado é transformado. Antes do upgrade, grava `recoverySnapshots` com motivo `migration-v6`, protegido da poda em `saveRecovery` como `migration-v4` e `migration-v5`. Backup no formato 5, com as tabelas vazias.
-2. **Release N+1, a fatia de objetivos.** Reverter N+1 cai em N, que já abre o banco 7: a reversão da funcionalidade fica trivial.
-3. **Reverter N** para uma release de schema 6 continua exigindo exportar, reinstalar e importar, operação sobre dados pessoais com aprovação específica. Por isso N sai sozinha e pequena, observada antes de N+1.
+A migração do banco pessoal ainda não está autorizada.
+
+#### 8.2.1 Estrutura
+
+| Tabela (schema 7)  | Índices                             | Conteúdo                                                                                                                                                                          |
+| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `objectives`       | `id, status, areaId`                | Campos da §2.3, menos `results`; `areaId` fica no próprio objetivo; `status` inclui `arquivado`, com `archivedAt`; `revision`, `createdAt`, `updatedAt`                           |
+| `objectiveLinks`   | `id, objectiveId, &[kind+targetId]` | Um vínculo por linha: `{id, objectiveId, kind: 'project' \| 'routine' \| 'task', targetId, createdAt}`. O índice único `[kind+targetId]` garante a cardinalidade N : 0..1 da §2.2 |
+| `objectiveReviews` | `id, objectiveId, date`             | Uma avaliação por linha: `{id, objectiveId, date, assessment, indicatorId?, value?, note?, adjustment?, recordedAt, revision}`. `assessment` inclui `recuou` (aprovado na prévia) |
+
+**Identificadores estáveis:**
+
+- `crypto.randomUUID()` em todas as tabelas, como `routines`;
+- nunca reaproveitados;
+- iguais no backup, na restauração e entre abas.
+
+**Vínculos do lado do objetivo, e não em `project.objectiveId`.** Isso muda a §2.2.
+
+Motivo verificado no código: `saveRoutine` (`routineService.ts`) reconstrói o registro da rotina do zero. Uma versão que não conheça `routine.objectiveId` apagaria o vínculo ao editar a rotina, sem erro. Com os vínculos numa tabela própria:
+
+- nenhuma versão anterior grava nela, e os vínculos sobrevivem;
+- projetos, rotinas e missões não mudam de formato.
+
+Missão de projeto ou de rotina não recebe vínculo próprio: o objetivo vem do projeto ou da rotina (§2.2).
+
+**Arquivamento:**
+
+- `status = 'arquivado'` com `archivedAt`;
+- sai das listas ativas, mas continua navegável e no backup;
+- vínculos e avaliações ficam.
+
+**Exclusão:**
+
+- só com confirmação;
+- apaga o objetivo, os vínculos e as avaliações dele numa transação;
+- nunca apaga projeto, rotina ou missão.
+
+**Integridade referencial (o IndexedDB não tem chave estrangeira):**
+
+- O serviço de objetivos valida, na mesma transação de cada gravação: o alvo do vínculo existe, a área existe, o objetivo existe.
+- Excluir projeto, rotina ou missão remove os vínculos daquele alvo na mesma transação.
+- Na leitura, um vínculo para alvo inexistente é ignorado e contado, como `invalidTasks`. Esse vínculo pode vir de uma versão anterior que excluiu o alvo sem conhecer `objectiveLinks`.
+- A importação recusa: objetivo inexistente em vínculo ou avaliação, `kind` desconhecido, IDs duplicados e vínculo duplicado para o mesmo alvo.
+- A importação aceita vínculo para alvo inexistente sem reparar, como no PRD-090, e o aviso conta quantos são.
+
+**Concorrência entre abas:**
+
+- Cada objetivo e cada avaliação têm `revision`.
+- A gravação compara a revisão esperada dentro da transação e recusa com "mudou em outra aba", como `changeOccurrence`.
+- Ações repetidas usam `requestId` registrado em `productivityAudit`, para que um duplo clique não crie duas avaliações.
+- **Upgrade com outra aba aberta:** hoje o app não trata `versionchange` (conferido).
+  - A release do schema 7 precisa fechar a conexão e mostrar "Atualize esta aba" nas abas antigas.
+  - Na aba nova, precisa mostrar um aviso se o upgrade ficar bloqueado.
+
+**Evolução futura:**
+
+- indicadores e revisão estratégica (Fase 5) consultam `objectiveReviews` por data;
+- novos tipos de vínculo entram como novo `kind`;
+- nada disso toca no perfil.
+
+#### 8.2.2 Backup e restauração
+
+- **Formato 5:** as três tabelas novas, mais as tabelas atuais.
+- **Formatos 1 a 4:** continuam aceitos, com as tabelas novas vazias.
+- **Versão sem a funcionalidade:**
+  - um app de schema 6 recusa o formato 5 com "versão não reconhecida";
+  - é a proteção certa, porque importar e perder os objetivos em silêncio seria pior;
+  - a mensagem passa a sugerir atualizar o app.
+
+#### 8.2.3 Releases e reversão
+
+A separação em duas releases traz um benefício concreto de recuperação.
+
+- **Sem separar:** reverter a funcionalidade leva a uma release de schema 6, que não abre o banco 7. O app fica parado até sair uma correção à frente.
+- **Separando:** a release N já conhece o schema 7 e preserva os objetivos registrados.
+
+As duas releases:
+
+1. **Release N, compatibilidade e dados.** É uma entrega útil, não vazia.
+   - Schema 7 aditivo, sem transformar nenhum registro.
+   - `recoverySnapshots` com motivo `migration-v6` antes do upgrade, protegido da poda.
+   - Serviços e validação das três tabelas.
+   - Backup formato 5.
+   - Tratamento de `versionchange`.
+   - Nenhuma tela de objetivos.
+2. **Release N+1, a fatia** (§11). Só telas e fluxos, sobre os dados da N.
+
+O que acontece com os objetivos em cada reversão:
+
+| Reverter                | Abre o banco?                     | Objetivos registrados                                                                                                                                              | Backups                                                                                                                                                          |
+| ----------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N+1 → N                 | Sim                               | Ficam nas tabelas, intactos. Sem tela, ninguém os altera; vínculos ficam em `objectiveLinks`, que a N não edita; excluir um projeto na N já limpa os vínculos dele | A N exporta e importa o formato 5 com objetivos, vínculos e avaliações. Backups feitos na N+1 voltam na N sem perda; ao voltar para N+1, tudo reaparece          |
+| N → release de schema 6 | Não (o Dexie recusa versão maior) | Ficam no banco, inacessíveis até reinstalar uma versão ≥ N                                                                                                         | O backup formato 5 feito antes é recusado pelo app antigo, sem importar parcialmente. Reverter N exige exportar, reinstalar e importar, com aprovação específica |
+
+Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai quase sempre no primeiro caso.
 
 **Testes obrigatórios da release N:**
 
 - upgrade de um banco 6 sintético com todas as tabelas, sem perda (contagem e hash por tabela);
-- ida e volta do backup 5;
+- ida e volta do backup 5, inclusive feito com objetivos e restaurado num banco sem eles;
 - importação de backups 3 e 4;
-- recusa de referência quebrada (`objectiveId` inexistente);
-- duas abas: a segunda vê o bloqueio de upgrade e recarrega;
+- recusas da §8.2.1;
+- vínculo para alvo excluído: ignorado na leitura e aceito na importação;
+- duas abas no upgrade: a antiga fecha e pede atualização;
+- revisão concorrente recusada;
+- `requestId` repetido não duplica;
 - seed nativo só depois de o app abrir o banco (aprendizado ff5bf5f8c4d5);
-- exclusão de objetivo deixa os vinculados com `objectiveId` nulo, sem cascata.
+- excluir objetivo não apaga projeto, rotina nem missão.
 
-**Não começa antes de:** aprovação desta arquitetura e da prévia de objetivos pelo autor. Nada disso migra dados pessoais até lá. A prévia continua em `localStorage`, sob flag de build, sem ler nem gravar o IndexedDB pessoal.
+**Não começa antes de:** a avaliação visual da prévia de objetivos pelo autor. Nada migra dados pessoais sem autorização específica. A prévia (commit 07359b1) continua em `localStorage`, sob flag de build.
+
+### 8.3 Projetos e rotinas (decisão do autor, 08/12/2026)
+
+Rotinas recorrentes contribuem de forma contínua para projetos e objetivos. Elas não bloqueiam a conclusão de um projeto.
+
+Na Fase 2:
+
+- **Separação:** atividades finitas (missões avulsas do projeto) ficam separadas das rotinas recorrentes ligadas a ele.
+- **Rotinas contam** no esforço e na frequência ("4 de 12 vezes nas últimas 4 semanas").
+- **Rotinas não contam** no denominador de conclusão das atividades finitas ("5 de 7 missões", sem a rotina).
+- **Etapas e marcos** mantêm indicadores próprios.
+- **Esforço, progresso das atividades e resultado** aparecem separados.
+- **Encerramento explícito:** o projeto pode ser encerrado quando o resultado for alcançado, mesmo com atividades não feitas. As atividades pendentes ficam como estão: não são concluídas nem premiadas.
+
+**Antes de mexer em `completeProjectIfReady` ou em qualquer regra de bônus e estorno:** apresentar especificação direcionada que preserve investimentos, recibos e idempotência. Hoje a conclusão automática e o bônus exigem todas as missões do projeto concluídas, inclusive as de rotina, que nunca concluem. G1–G15 e a Economia 2.0 continuam fora.
 
 ## 9. Decisões técnicas ainda indispensáveis
 
@@ -303,10 +448,10 @@ Só o que falta para começar a Fase 2. As decisões de produto D-01 a D-13 já 
 
 | #    | Pergunta                                           | Opções                                                                 | Recomendação                                                                       | Bloqueia                    |
 | ---- | -------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------- |
-| DT-1 | Onde guardar objetivos na primeira fatia?          | A: `profile.objectives`, schema 6 · B: entidade própria, schema 7      | **B** (§8.2): integridade e histórico; schema em release própria antes da fatia    | Fase 2 (aguarda o autor)    |
+| DT-1 | Onde guardar objetivos na primeira fatia?          | A: `profile.objectives`, schema 6 · B: entidade própria, schema 7      | **Decidido: B** (autor, 08/12; estrutura em §8.2.1)                                | —                           |
 | DT-2 | Vínculo de esforço: atual ou fixado na ocorrência? | Calculado pelo vínculo atual · gravar `objectiveId` na ocorrência      | Vínculo atual, com a tela dizendo isso; fixar só se a revisão estratégica precisar | Fase 2                      |
 | DT-3 | Missão avulsa pode ligar direto a um objetivo?     | Sim, só sem projeto nem rotina · não (exigir projeto)                  | Sim, só sem projeto nem rotina (5.7: "Marcar consulta" serve a "Dormir melhor")    | Fase 2                      |
-| DT-4 | Reversão de publicação depois de mudar o schema    | No-op na release anterior · exportar e importar · só corrigir à frente | Schema 7 sai sozinho na release N (§8.2); reverter N exige exportar e importar     | Primeira migração de schema |
+| DT-4 | Reversão de publicação depois de mudar o schema    | No-op na release anterior · exportar e importar · só corrigir à frente | Release N de compatibilidade e dados antes da fatia (§8.2.3)                       | Primeira migração de schema |
 
 ## 10. Critérios de aceitação de produto e base de regressão
 
@@ -339,13 +484,28 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
 
 ## 11. Sequência de implementação
 
-1. **Fase 0, agora.**
-   - Esta especificação e a matriz, no branch `fix/confiabilidade-fase1`.
-   - A prévia, no branch `proto/previa-objetivos`.
-   - O autor avalia a prévia.
-2. **Fase 1, agora, em paralelo.** Itens do grupo 1 da §7 na worktree `confiabilidade`, com testes por camada, apresentados juntos; depois os grupos 2 a 4.
-3. **Depois da prévia aprovada e de DT-1.** Fase 2, um PR com a primeira fatia completa (os 8 passos do pedido), nunca uma entidade isolada sem uso.
-4. **Fases 3 a 5** em lotes, cada um com prévia; a Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria.
+1. **Fase 0 e Fase 1, concluídas** (08/12). Especificação, matriz e correções no branch `fix/confiabilidade-fase1`. A prévia de objetivos está no branch `proto/previa-objetivos` (07359b1), aprovada no conceito, e a avaliação visual continua com o autor.
+2. **Fase 2, a primeira fatia integrada:** Objetivo → Projeto e rotina → Planejamento → Execução → Resultado → Revisão. Parte da prévia 07359b1, sem repetir auditoria, benchmarking ou especificação. Duas entregas (§8.2.3):
+   - **2a. Release N, compatibilidade e dados.**
+     - Conteúdo: schema 7 aditivo, serviços, validação, backup formato 5 e tratamento de `versionchange`, com os testes da §8.2.3.
+     - Sem tela de objetivos.
+     - **Publicar a N faz o upgrade do banco pessoal:** exige a aprovação específica de migração que ainda não foi dada.
+   - **2b. Release N+1, a fatia.** As telas da prévia passam a gravar nas tabelas da N:
+     1. objetivo dentro da Evolução, com vínculos nos dois sentidos;
+     2. "Pôr na semana" e "Pôr no dia" a partir do objetivo e do projeto;
+     3. execução no Hoje como já é;
+     4. avaliação de resultado, com "Recuou";
+     5. passo de objetivos na revisão semanal.
+
+     Progresso do projeto pela §8.3, só na exibição: atividades finitas separadas de rotinas, etapas próprias, esforço, progresso e resultado separados.
+
+   - **Qualidade visual e de uso** fazem parte do critério de pronto:
+     - prévia com link semeado, em desktop e em 390 px;
+     - tipografia D-12;
+     - nenhum texto operacional abaixo de 12 px nas telas tocadas;
+     - a jornada inteira da fatia feita só com teclado e com a Desligada.
+   - **Encerramento explícito do projeto e conclusão automática sem rotinas:** primeiro a especificação direcionada de `completeProjectIfReady`, que preserve investimentos, recibos e idempotência, para aprovação. Só depois, código.
+3. **Fases 3 a 5** em lotes, cada um com prévia. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

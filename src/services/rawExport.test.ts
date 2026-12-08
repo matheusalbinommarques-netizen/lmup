@@ -11,6 +11,8 @@ import {
 } from './backupDataService';
 import { completeTask } from './taskService';
 import { exportRawDatabase } from './rawExport';
+import { todayView } from '$lib/journey/todayView';
+import { inboxView } from './inbox';
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -138,5 +140,108 @@ it('o backup comum com cadastro inválido também volta; cópia de versão mais 
   await expect(
     restoreJourneyBackup({ ...raw, schema: db.verno + 1 }),
   ).rejects.toThrow('versão mais nova');
+  expect((await createJourneyBackup()).data).toEqual(before.data);
+});
+
+// Verificação final do PRD-090 (08/12). A importação só tolera o que o app
+// isola: campos de planejamento de um cadastro (os de validatePlanning), que
+// as projeções deixam de fora e a execução recusa com o motivo. O resto da
+// validação continua igual.
+const brokenPlanning: Record<string, Record<string, unknown>> = {
+  prazo: { deadline: '02/11/2026' },
+  hora: { plannedTime: '25:00' },
+  duração: { estimatedMinutes: -5 },
+  importância: { importance: 'urgente' },
+  'meta sem valor': { tracking: { method: 'time' } },
+  'etapas sem passos': { tracking: { method: 'steps' }, subtasks: [] },
+};
+async function backupWith(change: (data: Record<string, any[]>) => void) {
+  const backup = JSON.parse(JSON.stringify(await createJourneyBackup()));
+  change(backup.data);
+  return backup;
+}
+it.each(Object.entries(brokenPlanning))(
+  'planejamento inválido (%s): volta igual, fora do plano, sem execução nem recompensa',
+  async (_, broken) => {
+    const id = await saveTaskDefinition({
+      title: 'Alvo',
+      requestId: 'alvo',
+      plannedDate: '2026-11-02',
+    });
+    await db.occurrences.clear();
+    const backup = await backupWith((data) => {
+      Object.assign(
+        data.tasks.find((task) => task.id === id),
+        broken,
+      );
+    });
+    const expected = backup.data.tasks.find(
+      (task: { id: number }) => task.id === id,
+    );
+    await wipeBrowser();
+    await restoreJourneyBackup(backup);
+    expect(await db.tasks.get(id)).toEqual(expected);
+    const data = await readJourneySnapshot();
+    expect(data.invalidTasks.map((task) => task.id)).toEqual([id]);
+    expect(todayView(data, '2026-11-02').planned).toHaveLength(0);
+    expect(() => inboxView(data, '2026-11-02')).not.toThrow();
+    const profile = await db.profile.get(1);
+    await expect(completeTask(id)).rejects.toThrow();
+    expect(await db.activityEvents.count()).toBe(0);
+    expect(await db.profile.get(1)).toEqual(profile);
+    expect(await db.tasks.get(id)).toEqual(expected);
+  },
+);
+it('continua recusando o que não é planejamento de cadastro, sem tocar no banco', async () => {
+  const { invalid } = await withInvalidTask();
+  await completeTask(
+    (await db.tasks.toArray()).find((task) => task.id !== invalid)!.id!,
+  );
+  const before = await createJourneyBackup();
+  const cases: [string, (data: Record<string, any[]>) => void][] = [
+    [
+      'ocorrência com planejamento inválido',
+      (data) => (data.occurrences[0].deadline = '02/11/2026'),
+    ],
+    ['saldo negativo', (data) => ((data as any).profile.gold = -1)],
+    [
+      'recorrência inválida',
+      (data) => (data.tasks[0].recurrence = { kind: 'nunca' }),
+    ],
+    ['área inexistente', (data) => (data.tasks[0].areaId = 999)],
+    ['recibo sem missão', (data) => (data.activityEvents[0].taskId = 999)],
+    ['IDs duplicados', (data) => data.tasks.push({ ...data.tasks[0] })],
+  ];
+  for (const [name, change] of cases) {
+    const backup = await backupWith(change);
+    // A mensagem da ocorrência vem crua de validatePlanning (PRD-064 trata
+    // o texto das recusas); o que importa aqui é recusar sem gravar nada.
+    await expect(restoreJourneyBackup(backup), name).rejects.toThrow();
+    expect((await createJourneyBackup()).data, name).toEqual(before.data);
+  }
+  // A cópia bruta passa pela mesma validação.
+  const raw = JSON.parse(JSON.stringify(await exportRawDatabase()));
+  raw.tables.profile[0].gold = -1;
+  await expect(restoreJourneyBackup(raw)).rejects.toThrow('Backup inválido');
+  expect((await createJourneyBackup()).data).toEqual(before.data);
+});
+it('falha no meio da gravação desfaz a importação inteira', async () => {
+  await withInvalidTask();
+  const backup = JSON.parse(JSON.stringify(await createJourneyBackup()));
+  await saveTaskDefinition({ title: 'Só no banco atual', requestId: 'atual' });
+  const before = await createJourneyBackup();
+  const failure = () => {
+    throw new Error('Falha simulada');
+  };
+  db.occurrences.hook('creating', failure);
+  db.tasks.hook('creating', failure);
+  try {
+    await expect(restoreJourneyBackup(backup)).rejects.toThrow(
+      'Falha simulada',
+    );
+  } finally {
+    db.occurrences.hook('creating').unsubscribe(failure);
+    db.tasks.hook('creating').unsubscribe(failure);
+  }
   expect((await createJourneyBackup()).data).toEqual(before.data);
 });

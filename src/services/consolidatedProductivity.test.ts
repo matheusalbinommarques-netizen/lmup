@@ -504,3 +504,49 @@ it.each([false, true])(
     ).toHaveLength(1);
   },
 );
+
+it('avulsa com progresso tirada só de hoje continua localizável, volta pela lista "Fora de hoje" e reaparece amanhã', async () => {
+  const id = await create('Relatório parcial', day, true),
+    row = await ensureOccurrence(id);
+  await progress(row.id, 10);
+  const current = (await db.occurrences.get(row.id))!;
+  let data = await readJourneySnapshot();
+  expect(todayRemovalKind(current, data.tasks[0])).toBe('today');
+  expect(
+    await changeToday({
+      row: current,
+      action: 'remove',
+      day,
+      requestId: 'today-only',
+      acknowledged: true,
+    }),
+  ).toBe('today');
+  data = await readJourneySnapshot();
+  // Fora do plano de hoje, mas na lista "Fora de hoje" e com o cadastro intacto.
+  expect(todayView(data, day).planned).toHaveLength(0);
+  expect(todayView(data, day).removed.map((item) => item.taskId)).toEqual([id]);
+  expect(data.tasks[0]).toMatchObject({ plannedDate: day });
+  expect(data.occurrences[0]).toMatchObject({ value: 10, status: 'partial' });
+  // "Devolver a hoje" traz de volta com o progresso.
+  await changeToday({
+    row: (await db.occurrences.get(row.id))!,
+    action: 'restore',
+    day,
+    requestId: 'back',
+  });
+  data = await readJourneySnapshot();
+  expect(todayView(data, day).planned.map((item) => item.taskId)).toEqual([id]);
+  // Sem desfazer, ela volta sozinha no dia seguinte, com o progresso.
+  await changeToday({
+    row: (await db.occurrences.get(row.id))!,
+    action: 'remove',
+    day,
+    requestId: 'today-only-2',
+    acknowledged: true,
+  });
+  vi.setSystemTime(new Date('2026-11-03T15:00:00'));
+  const tomorrow = todayView(await readJourneySnapshot(), '2026-11-03');
+  expect(tomorrow.planned.find((item) => item.taskId === id)).toMatchObject({
+    value: 10,
+  });
+});
