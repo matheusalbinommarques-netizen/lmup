@@ -39,13 +39,26 @@ import {
   invalidPlanning,
   PRODUCTIVITY_TABLES,
 } from './productivityBackup';
+import { OBJECTIVE_TABLES } from './objectiveTypes';
+import {
+  orphanObjectiveLinks,
+  validateObjectivesBackup,
+} from './objectiveBackup';
 
 export const BACKUP_LIMIT = 25 * 1024 * 1024;
 const tableNames = [
   ...Object.keys(LEGACY_STORES),
   'activityEvents',
   ...PRODUCTIVITY_TABLES,
+  ...OBJECTIVE_TABLES,
 ];
+const stringIds = [
+  'activityEvents',
+  ...PRODUCTIVITY_TABLES,
+  ...OBJECTIVE_TABLES,
+];
+/** Formato atual: 5 traz as tabelas de objetivos (schema 7). */
+export const BACKUP_FORMAT = 5;
 type Row = Record<string, any>;
 export interface JourneyBackup {
   meta: { app: 'Level Me Up!'; formatVersion: number; exportedAt: string };
@@ -117,8 +130,7 @@ function rows(value: unknown, label: string): Row[] {
   const seen = new Set();
   return value.map((entry) => {
     const row = object(entry, label);
-    if (label === 'activityEvents' || PRODUCTIVITY_TABLES.includes(label))
-      text(row.id, `${label}.id`);
+    if (stringIds.includes(label)) text(row.id, `${label}.id`);
     else integer(row.id, `${label}.id`, 1);
     if (seen.has(row.id)) fail(`${label} tem IDs duplicados.`);
     seen.add(row.id);
@@ -152,7 +164,7 @@ function fromRawCopy(input: unknown): unknown {
   return {
     meta: {
       app: 'Level Me Up!',
-      formatVersion: 4,
+      formatVersion: BACKUP_FORMAT,
       exportedAt: raw.exportedAt,
     },
     data: {
@@ -171,8 +183,13 @@ export function validateBackup(input: unknown): JourneyBackup {
   input = fromRawCopy(input);
   const envelope = object(input, 'arquivo');
   const meta = object(envelope.meta, 'meta');
-  if (meta.app !== 'Level Me Up!' || ![1, 2, 3, 4].includes(meta.formatVersion))
-    fail('aplicativo ou versão não reconhecidos.');
+  if (
+    meta.app !== 'Level Me Up!' ||
+    ![1, 2, 3, 4, 5].includes(meta.formatVersion)
+  )
+    fail(
+      'aplicativo ou versão não reconhecidos. Se o arquivo veio de uma versão mais nova, atualize o app antes de importar.',
+    );
   date(meta.exportedAt, 'meta.exportedAt');
   const data = object(envelope.data, 'data');
   if (!Object.hasOwn(data, 'profile')) fail('perfil ausente.');
@@ -181,7 +198,12 @@ export function validateBackup(input: unknown): JourneyBackup {
   for (const name of tableNames.filter((key) => key !== 'profile')) {
     const needed =
       required.includes(name) ||
-      meta.formatVersion >= (PRODUCTIVITY_TABLES.includes(name) ? 4 : 3);
+      meta.formatVersion >=
+        ((OBJECTIVE_TABLES as readonly string[]).includes(name)
+          ? 5
+          : PRODUCTIVITY_TABLES.includes(name)
+            ? 4
+            : 3);
     lists[name] = rows(data[name] ?? (needed ? undefined : []), name);
   }
   const profile = data.profile == null ? null : object(data.profile, 'profile');
@@ -825,10 +847,11 @@ export function validateBackup(input: unknown): JourneyBackup {
         fail('bônus não corresponde ao projeto.');
     }
   validateProductivityBackup(lists, profile);
+  validateObjectivesBackup(lists);
   return structuredClone({
     meta: {
       app: 'Level Me Up!',
-      formatVersion: 4,
+      formatVersion: BACKUP_FORMAT,
       exportedAt: meta.exportedAt,
     },
     data: { ...lists, profile: profile as Profile | null },
@@ -845,13 +868,16 @@ function envelope(data: Record<string, unknown[]>): JourneyBackup {
   return {
     meta: {
       app: 'Level Me Up!',
-      formatVersion: 4,
+      formatVersion: BACKUP_FORMAT,
       exportedAt: new Date().toISOString(),
     },
     data: {
       ...data,
       ...Object.fromEntries(
-        PRODUCTIVITY_TABLES.map((name) => [name, data[name] ?? []]),
+        [...PRODUCTIVITY_TABLES, ...OBJECTIVE_TABLES].map((name) => [
+          name,
+          data[name] ?? [],
+        ]),
       ),
       activityEvents: data.activityEvents ?? [],
       profile: (data.profile[0] as Profile) ?? null,
@@ -875,7 +901,10 @@ async function saveRecovery(reason: RecoverySnapshot['reason']) {
   const records = await db.recoverySnapshots.orderBy('createdAt').toArray();
   const removable = records
     .filter(
-      (record) => !['migration-v4', 'migration-v5'].includes(record.reason),
+      (record) =>
+        !['migration-v4', 'migration-v5', 'migration-v6'].includes(
+          record.reason,
+        ),
     )
     .slice(0, -5);
   if (removable.length)
@@ -988,6 +1017,11 @@ export function inspectJourneyBackup(input: unknown) {
   if (invalid)
     warnings.push(
       `${invalid === 1 ? '1 missão tem' : `${invalid} missões têm`} um dado de planejamento inválido. Entra${invalid === 1 ? '' : 'm'} como está${invalid === 1 ? '' : 'ão'}, fora do plano, até você abrir e salvar de novo.`,
+    );
+  const orphans = orphanObjectiveLinks(backup.data);
+  if (orphans)
+    warnings.push(
+      `${orphans === 1 ? '1 vínculo de objetivo aponta' : `${orphans} vínculos de objetivo apontam`} para um item que não existe mais. Entra${orphans === 1 ? '' : 'm'} como está${orphans === 1 ? '' : 'ão'} e fica${orphans === 1 ? '' : 'm'} fora das telas.`,
     );
   return {
     tasks: (backup.data.tasks as Task[]).length,
