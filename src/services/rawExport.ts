@@ -4,8 +4,9 @@ import { db } from './db';
  * Cópia bruta de todas as tabelas locais, sem validação nem conversão
  * (PRD-090). Serve para tirar os dados do navegador quando um registro
  * inválido impede abrir o app e, com ele, o backup normal. Só lê: nada é
- * reparado, migrado ou apagado. Não é o formato de backup do app; a
- * recuperação a partir dela é manual.
+ * reparado, migrado ou apagado. A importação do backup a reconhece
+ * (validateBackup › fromRawCopy) e devolve as tabelas como estão; as cópias
+ * locais de recuperação ficam no arquivo, mas não são importadas.
  */
 export type RawExport = {
   format: 'lmup-copia-bruta';

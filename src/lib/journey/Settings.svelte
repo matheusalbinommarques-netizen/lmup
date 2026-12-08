@@ -322,10 +322,11 @@
         />
       {/if}
       <p class="lmu-hint">
-        O arquivo pode conter nome, notas, missões, compras e cuidados dos
-        companheiros. Guarde uma cópia externa em local de sua confiança.
-        Preferências de conforto pertencem a este navegador e não são
-        substituídas pelo backup.
+        O arquivo pode conter nome, notas, missões, {$gameLayer === 'desligada'
+          ? 'projetos e o que é do jogo'
+          : 'compras e cuidados dos companheiros'}. Guarde uma cópia externa em
+        local de sua confiança. Preferências de conforto pertencem a este
+        navegador e não são substituídas pelo backup.
       </p>
       <details>
         <summary>Sobre este espaço de dados</summary>
@@ -458,9 +459,10 @@
         <p class="lmu-eyebrow">Recomeçar</p>
         <h2>Reiniciar a jornada</h2>
         <p>
-          Remove missões, projetos, histórico, itens e evolução dos
-          companheiros. Nome e avatar permanecem. As preferências deste
-          navegador também são mantidas.
+          Remove missões, projetos, histórico{$gameLayer === 'desligada'
+            ? ' e o que é do jogo'
+            : ', itens e evolução dos companheiros'}. Nome e avatar permanecem.
+          As preferências deste navegador também são mantidas.
         </p>
       </div>
       <Button

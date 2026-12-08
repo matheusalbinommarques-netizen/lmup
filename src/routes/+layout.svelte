@@ -113,8 +113,8 @@
           >
           <p>
             A cópia bruta é um arquivo JSON com todos os registros deste
-            navegador, sem conversão. Ela não substitui o backup normal; serve
-            para guardar seus dados enquanto o problema é resolvido.
+            navegador, sem conversão. Ela volta pelo mesmo caminho do backup
+            (Configurações › Importar backup), com os registros como estavam.
           </p>
           {#if rawCopy}<p role="status">{rawCopy}</p>{/if}
         </section>{:else}<p role="status">

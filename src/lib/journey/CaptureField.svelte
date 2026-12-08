@@ -5,6 +5,7 @@
   import {
     destinationLabel,
     rolledToNextYear,
+    keepCurrentYear,
     minutesLabel,
     parseCapture,
     type CaptureFallback,
@@ -33,11 +34,6 @@
   const capture = $derived(parseCapture(text, today, fallback, literal));
   const destination = $derived(destinationLabel(capture, today));
   const nextYear = $derived(rolledToNextYear(capture, today));
-  const sameYearExample = $derived(
-    capture.destination.kind === 'day'
-      ? `${capture.destination.date.slice(8, 10)}/${capture.destination.date.slice(5, 7)}/${today.slice(0, 4)}`
-      : '',
-  );
   $effect(() => {
     if (!text) literal = false;
   });
@@ -101,8 +97,13 @@
     {#if text.trim()}<strong>Vai para: {destination}</strong>{#if nextYear}<span
           class="capture-year"
         >
-          · no ano que vem, porque essa data já passou neste ano. Se era neste
-          ano, escreva o ano junto ({sameYearExample}).</span
+          · no ano que vem, porque essa data já passou neste ano.
+          <button
+            type="button"
+            class="capture-literal"
+            onclick={() => (text = keepCurrentYear(text, capture, today))}
+            >Era este ano</button
+          ></span
         >{/if}{#if capture.title}<span>
           · {capture.title}</span
         >{/if}{#if capture.estimatedMinutes}<span>

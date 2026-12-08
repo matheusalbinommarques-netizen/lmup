@@ -384,7 +384,7 @@ test('plano e fixação são explícitos; navegação secundária preserva acess
   await page.getByRole('tab', { name: 'Todas', exact: true }).click();
   await page.getByText('⋯', { exact: true }).click();
   await page
-    .getByRole('button', { name: 'Tirar de hoje', exact: true })
+    .getByRole('button', { name: 'Mover para Sem dia', exact: true })
     .click();
   await page
     .getByRole('button', { name: 'Ações para Escolher meu dia', exact: true })

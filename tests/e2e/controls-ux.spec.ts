@@ -164,7 +164,7 @@ test('formulário alinha áreas e passos, permite digitar horário e organiza gr
     exact: true,
   });
   await expect(
-    menu.getByRole('button', { name: 'Tirar de hoje', exact: true }),
+    menu.getByRole('button', { name: 'Mover para Sem dia', exact: true }),
   ).toBeVisible();
   await capture(page, 'menu');
   await page.keyboard.press('Escape');

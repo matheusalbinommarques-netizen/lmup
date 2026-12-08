@@ -10,7 +10,9 @@
   import {
     changeToday,
     dayChangeNeedsConfirmation,
+    todayRemovalKind,
   } from '$services/dailyPlanningService';
+  import { removalLabel, removalMessage } from './todayRemoval';
   import { makeOccurrence } from '$services/occurrenceService';
   import type { Occurrence } from '$services/productivityTypes';
   import SessionSelection from './SessionSelection.svelte';
@@ -65,36 +67,36 @@
   import { fraction } from '$services/productivityRules';
   let todayRemovalOpen = $state(false),
     removalRows = $state<Occurrence[]>([]);
+  const todayRowsOf = (task: Task) =>
+    data?.plannedToday.filter(
+      (row) => row.taskId === task.id && row.status !== 'completed',
+    ) ?? [];
+  // Tirar de hoje depende do contexto (PRD-014): repetição pula só hoje,
+  // avulsa sem progresso vai para Sem dia, avulsa com progresso sai só hoje.
+  const removalLabelOf = (task: Task) =>
+    removalLabel(todayRemovalKind(todayRowsOf(task)[0] ?? { value: 0 }, task));
   async function removeToday(task: Task) {
-    const rows =
-      data?.plannedToday.filter(
-        (row) => row.taskId === task.id && row.status !== 'completed',
-      ) ?? [];
+    const rows = todayRowsOf(task);
     const candidates = rows.length ? rows : [makeOccurrence(task, today)];
     if (
       candidates.length === 1 &&
       !(await dayChangeNeedsConfirmation(candidates[0].id))
     ) {
-      await changeToday({
+      const kind = await changeToday({
         row: candidates[0],
         action: 'remove',
         day: today,
         requestId: crypto.randomUUID(),
       });
-      notice = removalNotice(task);
+      notice = removalMessage(kind, false);
       return;
     }
     removalRows = candidates;
     todayRemovalOpen = true;
   }
-  // Tirar de hoje vale só para o dia: diz para onde a missão foi (PRD-014).
-  const removalNotice = (task: Task) =>
-    task.recurrence || task.routineId
-      ? 'Removida de hoje. A próxima ocorrência segue a repetição; para trazê-la de volta hoje, use “Removidas de hoje”, no fim do Hoje.'
-      : 'Removida de hoje. Ela volta ao plano amanhã; para trazê-la de volta hoje, use “Removidas de hoje”, no fim do Hoje.';
   async function confirmTodayRemoval(row: Occurrence) {
     try {
-      await changeToday({
+      const kind = await changeToday({
         row,
         action: 'remove',
         day: today,
@@ -103,10 +105,7 @@
       });
       removalRows = removalRows.filter((item) => item.id !== row.id);
       todayRemovalOpen = removalRows.length > 0;
-      const task = data?.tasks.find((item) => item.id === row.taskId);
-      notice = task
-        ? `${removalNotice(task)} Sessão e progresso preservados.`
-        : 'Removida de hoje; sessão e progresso preservados.';
+      notice = `${removalMessage(kind, false)} Sessão e progresso preservados.`;
     } catch (cause) {
       error =
         cause instanceof Error ? cause.message : 'Não foi possível retirar.';
@@ -1200,7 +1199,7 @@
                           'Plano atualizado.',
                         )}
                       >{scheduledToday(task)
-                        ? 'Tirar de hoje'
+                        ? removalLabelOf(task)
                         : 'Planejar para hoje'}</Button
                     ><Button
                       variant="quiet"
@@ -1257,7 +1256,7 @@
           </div>{/if}
       </section>
     {/if}
-    <Dialog bind:open={todayRemovalOpen} title="Remover de hoje"
+    <Dialog bind:open={todayRemovalOpen} title="Tirar de hoje"
       ><p>
         Escolha a ocorrência. O progresso{$gameLayer === 'desligada'
           ? ''
@@ -1267,7 +1266,9 @@
       {#each removalRows as row (row.id)}<Button
           variant="secondary"
           onclick={() => confirmTodayRemoval(row)}
-          >Remover {row.title} · origem {formatCalendar(row.originDate)}</Button
+          >Tirar {row.title} de hoje · origem {formatCalendar(
+            row.originDate,
+          )}</Button
         >{/each}<Button
         variant="quiet"
         onclick={() => (todayRemovalOpen = false)}>Cancelar</Button

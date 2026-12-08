@@ -128,4 +128,37 @@ test('camada Desligada: indicadores sem nível nem saldos, e a Evolução aponta
   await expect(
     page.getByRole('link', { name: 'Ver indicadores →', exact: true }),
   ).toBeVisible();
+  // Telas do jogo não abrem nem por endereço direto (PRD-006).
+  for (const route of ['/perfil', '/acampamento', '/loja', '/mundo']) {
+    await page.goto(route);
+    await expect(
+      page.getByRole('heading', {
+        name: 'A camada de jogo está desligada',
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(
+      /Nível \d|XP|Ouro|Comida|Herói/,
+      { useInnerText: true },
+    );
+  }
+  await page.getByRole('link', { name: 'Voltar ao Hoje', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('captura com data já passada no ano: "Era este ano" corrige com um clique', async ({
+  page,
+}) => {
+  await open(page);
+  await page.goto('/');
+  const field = page.getByPlaceholder('Ex.: Pagar a conta de luz 15min');
+  await field.fill('Pagar IPVA 05/11');
+  const preview = page.locator('.capture-preview');
+  await expect(preview).toContainText('no ano que vem');
+  await preview
+    .getByRole('button', { name: 'Era este ano', exact: true })
+    .click();
+  await expect(field).toHaveValue('Pagar IPVA 05/11/2026');
+  await expect(preview).not.toContainText('no ano que vem');
+  await expect(preview).toContainText('5 nov.');
 });

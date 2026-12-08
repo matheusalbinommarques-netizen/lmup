@@ -69,8 +69,11 @@
     now === before
       ? 'igual aos 30 dias anteriores'
       : `${now > before ? '+' : '−'}${Math.abs(now - before)} em relação aos 30 dias anteriores`;
-  const hours = (minutes: number) => {
-    const h = Math.floor(minutes / 60),
+  // Tempos medidos vêm em décimos de minuto; a soma deles não pode virar
+  // "43.0999999 min" (auditoria 06/12). Aqui o total aparece em minutos inteiros.
+  const hours = (measured: number) => {
+    const minutes = Math.round(measured),
+      h = Math.floor(minutes / 60),
       m = minutes % 60;
     return h ? `${h}h${m ? ` ${m}min` : ''}` : `${m} min`;
   };

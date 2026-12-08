@@ -36,6 +36,7 @@ import { BUILDINGS, validateCampBuildings } from '$lib/camp/buildings';
 import { effortDefinition, type Effort } from './effort';
 import {
   validateProductivityBackup,
+  invalidPlanning,
   PRODUCTIVITY_TABLES,
 } from './productivityBackup';
 
@@ -125,8 +126,49 @@ function rows(value: unknown, label: string): Row[] {
   });
 }
 
+/**
+ * Cópia bruta (PRD-090, rawExport.ts) lida como backup: as tabelas do
+ * backup saem dela como estão; o resto (cópias locais de recuperação) fica
+ * de fora. A validação é a mesma de um backup comum.
+ */
+function fromRawCopy(input: unknown): unknown {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    (input as { format?: unknown }).format !== 'lmup-copia-bruta'
+  )
+    return input;
+  const raw = input as {
+    schema?: unknown;
+    exportedAt?: unknown;
+    tables?: unknown;
+  };
+  if (!Number.isSafeInteger(raw.schema) || (raw.schema as number) > db.verno)
+    fail('cópia bruta de uma versão mais nova do app.');
+  const tables = object(raw.tables, 'tabelas da cópia bruta');
+  const profiles = tables.profile ?? [];
+  if (!Array.isArray(profiles) || profiles.length > 1)
+    fail('perfil da cópia bruta inválido.');
+  return {
+    meta: {
+      app: 'Level Me Up!',
+      formatVersion: 4,
+      exportedAt: raw.exportedAt,
+    },
+    data: {
+      ...Object.fromEntries(
+        tableNames
+          .filter((name) => name !== 'profile')
+          .map((name) => [name, tables[name] ?? []]),
+      ),
+      profile: profiles[0] ?? null,
+    },
+  };
+}
+
 export function validateBackup(input: unknown): JourneyBackup {
   safeTree(input);
+  input = fromRawCopy(input);
   const envelope = object(input, 'arquivo');
   const meta = object(envelope.meta, 'meta');
   if (meta.app !== 'Level Me Up!' || ![1, 2, 3, 4].includes(meta.formatVersion))
@@ -939,6 +981,13 @@ export function inspectJourneyBackup(input: unknown) {
   if (long)
     warnings.push(
       `${long} título(s) passam de ${REGISTERED_TITLE_LIMIT} caracteres, o limite atual de cadastro. Serão mantidos.`,
+    );
+  const invalid = (backup.data.tasks as Task[]).filter(
+    (task) => task.productivityVersion && invalidPlanning(task),
+  ).length;
+  if (invalid)
+    warnings.push(
+      `${invalid === 1 ? '1 missão tem' : `${invalid} missões têm`} um dado de planejamento inválido. Entra${invalid === 1 ? '' : 'm'} como está${invalid === 1 ? '' : 'ão'}, fora do plano, até você abrir e salvar de novo.`,
     );
   return {
     tasks: (backup.data.tasks as Task[]).length,

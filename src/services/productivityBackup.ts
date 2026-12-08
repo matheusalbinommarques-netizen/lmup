@@ -36,8 +36,11 @@ export function validateProductivityBackup(
   const tasks = new Set(lists.tasks.map((row) => row.id));
   const routines = new Map(lists.routines.map((row) => [row.id, row]));
   const occurrences = new Map(lists.occurrences.map((row) => [row.id, row]));
-  for (const task of lists.tasks)
-    if (task.productivityVersion) validatePlanning(task, task.subtasks ?? []);
+  // PRD-090: cadastro com planejamento inválido (prazo, duração, hora) entra
+  // como está, sem reparo. O app já o deixa fora do plano e o lista para a
+  // pessoa corrigir (invalidPlanningTasks); recusar o arquivo inteiro faria
+  // o backup não voltar. Ocorrências, saldos e recibos seguem estritos; o
+  // aviso da importação conta esses cadastros (inspectJourneyBackup).
   for (const row of lists.occurrences) {
     requireValue(tasks.has(row.taskId), 'ocorrência sem missão');
     if (row.supersededBy !== undefined)
@@ -496,4 +499,14 @@ export function validateProductivityBackup(
         (!row.invalidatedAt || Number.isFinite(Date.parse(row.invalidatedAt))),
       'recibo de conquista inválido',
     );
+}
+
+/** Motivo do planejamento inválido de um cadastro, ou null se está válido. */
+export function invalidPlanning(task: Row): string | null {
+  try {
+    validatePlanning(task, task.subtasks ?? []);
+    return null;
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : 'Planejamento inválido.';
+  }
 }

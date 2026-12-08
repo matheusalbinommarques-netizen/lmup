@@ -9,6 +9,26 @@ import {
   savePlanVersion,
 } from './occurrenceService';
 import { calendarDate } from './calendar';
+import { setTaskDay } from './inbox';
+
+/**
+ * O que "tirar de hoje" faz com cada linha (PRD-014, decisão de 08/12):
+ * - `skip`: repetição, rotina ou revisão pula só a ocorrência de hoje; as
+ *   próximas seguem a regra delas.
+ * - `inbox`: avulsa sem progresso sai do dia e vai para Sem dia, onde espera
+ *   um novo dia (antes ela voltava sozinha no dia seguinte).
+ * - `today`: avulsa com progresso não cabe em Sem dia; sai só de hoje, guarda
+ *   o progresso e volta ao plano no dia seguinte. Remarcar continua possível.
+ */
+export type TodayRemoval = 'skip' | 'inbox' | 'today';
+export function todayRemovalKind(
+  row: Pick<Occurrence, 'value'>,
+  task: Pick<Task, 'recurrence' | 'routineId' | 'reviewEnabled'> | undefined,
+): TodayRemoval {
+  if (!task || task.recurrence || task.routineId || task.reviewEnabled)
+    return 'skip';
+  return row.value > 0 ? 'today' : 'inbox';
+}
 
 export function occurrenceEligibility(
   row: Occurrence,
@@ -56,7 +76,7 @@ export async function changeToday(input: {
   time?: string | null;
   acknowledged?: boolean;
   requestId: string;
-}) {
+}): Promise<TodayRemoval | undefined> {
   if (calendarDate(input.day) !== input.day || input.day !== dateKey())
     throw new Error('O dia mudou. Atualize o planejamento.');
   if (!/^[\w:-]{1,120}$/.test(input.requestId))
@@ -76,7 +96,7 @@ export async function changeToday(input: {
         prior.action !== `today-${input.action}`
       )
         throw new Error('Identificador já utilizado.');
-      return;
+      return (prior.after as { kind?: TodayRemoval } | undefined)?.kind;
     }
     const task = await db.tasks.get(input.row.taskId);
     if (!task || task.archived)
@@ -106,11 +126,40 @@ export async function changeToday(input: {
           taskId: task.id,
           day: input.day,
           targetDate: input.targetDate,
+          ...(input.action === 'remove' ? { kind: 'skip' } : {}),
         },
       });
-      return;
+      return input.action === 'remove' ? 'skip' : undefined;
     }
     const existing = await db.occurrences.get(input.row.id);
+    if (
+      input.action === 'remove' &&
+      todayRemovalKind(existing ?? input.row, task) === 'inbox' &&
+      !(await db.savedMissionSessions
+        .filter(
+          (session) =>
+            isOpenSession(session) &&
+            session.occurrenceIds.includes(input.row.id),
+        )
+        .count())
+    ) {
+      if (existing && existing.revision !== input.row.revision)
+        throw new Error('A ocorrência mudou em outra aba. Reabra a ação.');
+      if (existing?.status === 'completed' || task.completed)
+        throw new Error('Esta ocorrência não pode ser alterada por esta ação.');
+      // Mesmo caminho do Sem dia (setTaskDay): o cadastro perde o dia, a
+      // ocorrência sem progresso sai do plano e nada de recibo é tocado.
+      await setTaskDay(task.id!, 'inbox', `${input.requestId}:inbox`);
+      await db.productivityAudit.add({
+        id: input.requestId,
+        entityId: input.row.id,
+        action: 'today-remove',
+        recordedAt: new Date().toISOString(),
+        before: { taskId: task.id, plannedDate: task.plannedDate ?? null },
+        after: { taskId: task.id, plannedDate: null, kind: 'inbox' },
+      });
+      return 'inbox';
+    }
     if (
       !existing &&
       !task.recurrence &&
@@ -187,13 +236,23 @@ export async function changeToday(input: {
             : (row.removedFromDays ?? []).filter((day) => day !== input.day),
         revision: row.revision + 1,
       });
+    const kind =
+      input.action === 'remove'
+        ? todayRemovalKind(row, task) === 'skip'
+          ? 'skip'
+          : 'today'
+        : undefined;
     await db.productivityAudit.add({
       id: input.requestId,
       entityId: row.id,
       action: `today-${input.action}`,
       recordedAt: new Date().toISOString(),
       before: row,
-      after: await db.occurrences.get(row.id),
+      after: {
+        ...(await db.occurrences.get(row.id))!,
+        ...(kind ? { kind } : {}),
+      },
     });
+    return kind;
   });
 }

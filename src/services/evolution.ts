@@ -91,9 +91,17 @@ function nextTask(project: HeroProject, tasks: Task[]) {
     task.projectStageId && order.has(task.projectStageId)
       ? order.get(task.projectStageId)!
       : order.size;
+  // Próxima ação é uma missão avulsa pendente. Repetições e missões de rotina
+  // ligadas ao projeto são o ritmo dele, não um passo a dar (auditoria 06/12).
   return (
     tasks
-      .filter((task) => !task.completed)
+      .filter(
+        (task) =>
+          !task.completed &&
+          !task.recurrence &&
+          !task.routineId &&
+          !task.reviewEnabled,
+      )
       .sort((a, b) => rank(a) - rank(b) || (a.id ?? 0) - (b.id ?? 0))[0] ?? null
   );
 }

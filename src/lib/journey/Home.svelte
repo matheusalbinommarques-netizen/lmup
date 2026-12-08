@@ -6,7 +6,10 @@
   import {
     changeToday,
     dayChangeNeedsConfirmation,
+    todayRemovalKind,
   } from '$services/dailyPlanningService';
+  import { setTaskDay } from '$services/inbox';
+  import { removalLabel, removalMessage } from './todayRemoval';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import { addCalendarDays } from '$services/calendar';
@@ -160,12 +163,27 @@
     actionOpen = true;
     dayAction = { row, action, requiresConfirmation: confirm };
   }
-  // Tirar de hoje vale só para o dia: diz para onde a missão foi (PRD-014).
-  function removalNotice(row: Occurrence) {
-    const task = data?.tasks.find((item) => item.id === row.taskId);
-    return task?.recurrence || task?.routineId
-      ? 'Removida de hoje. A próxima ocorrência segue a repetição; para trazê-la de volta agora, use “Removidas de hoje”, no fim da página.'
-      : 'Removida de hoje. Ela volta ao plano amanhã; para trazê-la de volta agora, use “Removidas de hoje”, no fim da página.';
+  // Tirar de hoje depende do contexto (PRD-014): repetição pula só hoje,
+  // avulsa sem progresso vai para Sem dia, avulsa com progresso sai só hoje.
+  const removalOf = (row: Occurrence) =>
+    todayRemovalKind(
+      row,
+      data?.tasks.find((item) => item.id === row.taskId),
+    );
+  let undoDay = $state<{ taskId: number } | null>(null);
+  async function backToToday() {
+    if (!undoDay || busy) return;
+    busy = true;
+    try {
+      await setTaskDay(undoDay.taskId, { day: today }, crypto.randomUUID());
+      notice = 'Missão devolvida a hoje.';
+      undoDay = null;
+    } catch (cause) {
+      actionError =
+        cause instanceof Error ? cause.message : 'Não foi possível desfazer.';
+    } finally {
+      busy = false;
+    }
   }
   async function applyAction(
     row: Occurrence,
@@ -175,8 +193,9 @@
     if (busy) return;
     busy = true;
     actionError = '';
+    undoDay = null;
     try {
-      await changeToday({
+      const kind = await changeToday({
         row,
         action,
         day: today,
@@ -186,9 +205,10 @@
       });
       actionOpen = false;
       dayAction = undefined;
+      if (kind === 'inbox') undoDay = { taskId: row.taskId };
       notice =
         action === 'remove'
-          ? removalNotice(row)
+          ? removalMessage(kind, true)
           : action === 'restore'
             ? 'Ocorrência devolvida ao planejamento.'
             : $gameLayer === 'desligada'
@@ -641,7 +661,12 @@
   {#if error}<p class="journey-error" role="alert">
       {error} <a href="/" data-sveltekit-reload>Tentar novamente</a>
     </p>{/if}
-  {#if notice}<p class="journey-banner" role="status">{notice}</p>{/if}
+  {#if notice}<p class="journey-banner" role="status">
+      {notice}{#if undoDay}
+        <Button variant="quiet" disabled={busy} onclick={backToToday}
+          >Desfazer</Button
+        >{/if}
+    </p>{/if}
   <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
@@ -754,7 +779,7 @@
                 variant="quiet"
                 disabled={busy}
                 onclick={() => chooseAction(next!, 'remove')}
-                >Remover de hoje</Button
+                >{removalLabel(removalOf(next))}</Button
               ><Button
                 variant="quiet"
                 disabled={busy}
@@ -894,7 +919,7 @@
                         variant="quiet"
                         disabled={busy}
                         onclick={() => chooseAction(row, 'remove')}
-                        >Remover de hoje</Button
+                        >{removalLabel(removalOf(row))}</Button
                       ><Button
                         variant="quiet"
                         disabled={busy}
@@ -1088,7 +1113,7 @@
         </p>{/if}
     </section>
     {#if view?.removed.length}<details class="rpg-frame today-secondary">
-        <summary>Removidas de hoje ({view.removed.length})</summary>
+        <summary>Fora de hoje ({view.removed.length})</summary>
         <p class="lmu-hint">
           Não são sugeridas novamente hoje. Cadastro e execução permanecem
           preservados.
@@ -1120,7 +1145,7 @@
 <Dialog
   bind:open={actionOpen}
   title={dayAction?.action === 'remove'
-    ? 'Remover somente de hoje?'
+    ? `${removalLabel(removalOf(dayAction.row))}?`
     : 'Reagendar ocorrência'}
 >
   {#if dayAction}<p>{dayAction.row.title}</p>
@@ -1139,7 +1164,7 @@
         disabled={busy}
         onclick={() => applyAction(dayAction!.row, dayAction!.action, true)}
         >{dayAction.action === 'remove'
-          ? 'Remover de hoje'
+          ? removalLabel(removalOf(dayAction.row))
           : 'Confirmar reagendamento'}</Button
       ><Button
         variant="quiet"

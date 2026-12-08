@@ -4,6 +4,7 @@ import {
   destinationLabel,
   minutesLabel,
   parseCapture,
+  keepCurrentYear,
   rolledToNextYear,
   sentence,
 } from './capture';
@@ -116,6 +117,19 @@ describe('parseCapture', () => {
     expect(
       rolledToNextYear(parseCapture('Ler amanhã', '2026-12-31'), '2026-12-31'),
     ).toBe(false);
+  });
+
+  it('"Era este ano" reescreve só a data que virou de ano', () => {
+    const fix = (text: string, day = today) =>
+      keepCurrentYear(text, parseCapture(text, day), day);
+    expect(fix('Renovar CNH 10/11 30min')).toBe('Renovar CNH 10/11/2026 30min');
+    const fixed = parseCapture(fix('Renovar CNH 10/11'), today);
+    expect(fixed.destination).toEqual({ kind: 'day', date: '2026-11-10' });
+    expect(fixed.title).toBe('Renovar CNH');
+    expect(rolledToNextYear(fixed, today)).toBe(false);
+    expect(fix('Aluguel dia 5', '2026-12-14')).toBe('Aluguel 05/12/2026');
+    expect(fix('Renovar CNH 20/11')).toBe('Renovar CNH 20/11');
+    expect(fix('Ler amanhã', '2026-12-31')).toBe('Ler amanhã');
   });
 
   it('reads times and durations without confusing them', () => {

@@ -115,11 +115,13 @@
  * D03 sizes. The class is repeated on purpose: it outranks the theme and
  * screen overrides (specificity 0,3,0) without !important. Only size and
  * family live here; color and borders stay with the variant (D05).
+ * Family is the interface font: every button is below 22 px, and Cormorant
+ * stays for titles and ornaments (D-12, auditoria 06/12, PRD-033).
  */
 .lmu-button.lmu-button--s.lmu-button--s.lmu-button--s,
 .lmu-button.lmu-button--m.lmu-button--m.lmu-button--m,
 .lmu-button.lmu-button--l.lmu-button--l.lmu-button--l {
-  font-family: var(--lmu-display);
+  font-family: var(--lmu-font);
   line-height: 1.2;
   border-radius: 6px;
 }
