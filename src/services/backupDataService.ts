@@ -885,6 +885,47 @@ function envelope(data: Record<string, unknown[]>): JourneyBackup {
   };
 }
 
+/**
+ * Formato 4, o que o app de schema 6 importa: as mesmas tabelas, sem as de
+ * objetivos. Serve só para voltar à versão anterior (§8.2.3).
+ */
+function previousFormat(data: Record<string, unknown[]>): JourneyBackup {
+  const backup = envelope(data);
+  for (const name of OBJECTIVE_TABLES) delete backup.data[name];
+  backup.meta.formatVersion = 4;
+  return backup;
+}
+const hasObjectiveTables = (data: Record<string, unknown[]>) =>
+  OBJECTIVE_TABLES.some((name) => Object.hasOwn(data, name));
+
+/**
+ * Os dados exatamente como estavam antes do upgrade para o schema 7 (cópia
+ * migration-v6), em formato 4. Não contém nada feito depois do upgrade.
+ */
+export async function preMigrationBackup(): Promise<JourneyBackup | null> {
+  const record = await db.recoverySnapshots.get('migration-v6');
+  return record ? previousFormat(record.data) : null;
+}
+
+/**
+ * Os dados atuais em formato 4, para o app de schema 6. Objetivos, vínculos e
+ * avaliações não cabem nesse formato: ficam de fora e são contados, para a
+ * tela avisar e pedir também um backup normal (formato 5).
+ */
+export async function createPreviousVersionBackup() {
+  return db.transaction('r', db.tables, async () => {
+    const data = await readTables();
+    return {
+      backup: previousFormat(data),
+      omitted: {
+        objectives: data.objectives.length,
+        links: data.objectiveLinks.length,
+        reviews: data.objectiveReviews.length,
+      },
+    };
+  });
+}
+
 export async function createJourneyBackup(): Promise<JourneyBackup> {
   return db.transaction('r', db.tables, async () =>
     envelope(await readTables()),
@@ -984,7 +1025,11 @@ export async function resetJourney(): Promise<void> {
 
 export async function latestRecoveryBackup(): Promise<JourneyBackup | null> {
   const record = await db.recoverySnapshots.orderBy('createdAt').last();
-  return record ? envelope(record.data) : null;
+  if (!record) return null;
+  // Cópia feita antes do schema 7: sai no formato que ela tinha (4).
+  return hasObjectiveTables(record.data)
+    ? envelope(record.data)
+    : previousFormat(record.data);
 }
 
 export function inspectJourneyBackup(input: unknown) {

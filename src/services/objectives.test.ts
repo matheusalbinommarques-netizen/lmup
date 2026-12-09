@@ -18,6 +18,9 @@ import {
   inspectJourneyBackup,
   restoreJourneyBackup,
   validateBackup,
+  preMigrationBackup,
+  createPreviousVersionBackup,
+  latestRecoveryBackup,
 } from './backupDataService';
 import {
   addObjectiveReview,
@@ -470,5 +473,72 @@ describe('backup formato 5', () => {
     await initializeJourney();
     await restoreJourneyBackup(raw);
     expect(await fingerprint()).toBe(before);
+  });
+});
+
+describe('volta para o schema 6 (arquivos em formato 4)', () => {
+  const objectiveKeys = ['objectives', 'objectiveLinks', 'objectiveReviews'];
+
+  it('a cópia de antes da atualização sai em formato 4, idêntica à cópia migration-v6', async () => {
+    await saveTaskDefinition({ title: 'Antes', requestId: 'antes' });
+    const before = await createJourneyBackup();
+    const data = Object.fromEntries(
+      Object.entries(before.data)
+        .filter(([name]) => !objectiveKeys.includes(name))
+        .map(([name, rows]) => [name, name === 'profile' ? [rows] : rows]),
+    ) as Record<string, unknown[]>;
+    await db.recoverySnapshots.add({
+      id: 'migration-v6',
+      reason: 'migration-v6',
+      createdAt: '2026-11-02T10:00:00.000Z',
+      data,
+    });
+    // Depois do upgrade, o usuário continua usando o app.
+    await saveTaskDefinition({ title: 'Depois', requestId: 'depois' });
+    await world();
+    const copy = (await preMigrationBackup())!;
+    expect(copy.meta.formatVersion).toBe(4);
+    for (const key of objectiveKeys) expect(copy.data).not.toHaveProperty(key);
+    const titles = (copy.data.tasks as { title: string }[]).map((t) => t.title);
+    expect(titles).toEqual(['Antes']);
+    expect(() => validateBackup(copy)).not.toThrow();
+    // A recuperação mais recente que é cópia pré-schema 7 também sai em formato 4.
+    expect((await latestRecoveryBackup())!.meta.formatVersion).toBe(4);
+  });
+
+  it('os dados atuais para a versão anterior saem em formato 4, sem objetivos e com a contagem do que ficou de fora', async () => {
+    await world();
+    const { backup, omitted } = await createPreviousVersionBackup();
+    expect(omitted).toEqual({ objectives: 1, links: 3, reviews: 1 });
+    expect(backup.meta.formatVersion).toBe(4);
+    for (const key of objectiveKeys)
+      expect(backup.data).not.toHaveProperty(key);
+    const before = JSON.stringify(
+      await Promise.all(
+        db.tables
+          .filter(
+            (t) =>
+              t.name !== 'recoverySnapshots' && !objectiveKeys.includes(t.name),
+          )
+          .map(async (t) => [t.name, await t.toArray()]),
+      ),
+    );
+    await db.transaction('rw', db.tables, async () => {
+      for (const t of db.tables) await t.clear();
+    });
+    await initializeJourney();
+    await restoreJourneyBackup(backup);
+    const after = JSON.stringify(
+      await Promise.all(
+        db.tables
+          .filter(
+            (t) =>
+              t.name !== 'recoverySnapshots' && !objectiveKeys.includes(t.name),
+          )
+          .map(async (t) => [t.name, await t.toArray()]),
+      ),
+    );
+    expect(after).toBe(before);
+    expect(await db.objectives.count()).toBe(0);
   });
 });
