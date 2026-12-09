@@ -21,6 +21,7 @@
   import { saveTaskDefinition } from '$services/taskDefinitionService';
   import type { HeroProjectStatus } from '$services/db';
   import ProjectForm from './ProjectForm.svelte';
+  import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   import QuickCreate from './QuickCreate.svelte';
   import Button from '$lib/ui/Button.svelte';
   import Card from '$lib/ui/Card.svelte';
@@ -251,6 +252,10 @@
       </p>
       <h1>{project.name}</h1>
       <p>{formatCalendar(project.targetDate)}</p>
+      {#if project.id !== undefined}<ObjectiveLink
+          kind="project"
+          target={project.id}
+        />{/if}
     </div>
     <Button
       variant="secondary"

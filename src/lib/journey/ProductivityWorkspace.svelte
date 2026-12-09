@@ -16,6 +16,7 @@
   import { page } from '$app/state';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import OccurrenceRow from '$lib/ui/OccurrenceRow.svelte';
+  import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   import DayProgress from '$lib/ui/DayProgress.svelte';
   import { guardUpdates } from './guardUpdates';
   import { liveQuery } from 'dexie';
@@ -543,6 +544,7 @@
                 )
                 .join(' · ')}
             </p>
+            <ObjectiveLink kind="routine" target={routine.id} />
             <div class="routine-actions">
               <Button variant="secondary" onclick={() => editRoutine(routine)}
                 >Editar rotina</Button
