@@ -291,7 +291,10 @@ describe('organizador e recorrência cotidiana', () => {
     expect(() => validateBackup(copy)).toThrow('duplicadas');
   });
 
-  it('rotina associada a projeto não repete seu bônus a cada novo dia', async () => {
+  // §8.4 (P1, P2, P6): antes, a primeira ocorrência da rotina liberava o bônus
+  // sozinha e desfazer a última o estornava. Agora a rotina não conclui o
+  // projeto, fica fora da base e nunca dispara estorno.
+  it('rotina associada a projeto não conclui, não entra no bônus nem o estorna', async () => {
     const projectId = await db.projects.add({
       name: 'Uma entrega',
       status: 'em_andamento',
@@ -299,19 +302,32 @@ describe('organizador e recorrência cotidiana', () => {
     });
     const id = await routine({ projectId });
     const first = (await completeTask(id))!;
-    day('2026-11-03');
-    const second = (await completeTask(id))!;
-    expect(
+    const projectReceipts = async () =>
       (
         await db.activityEvents.where('kind').equals('project').toArray()
-      ).filter((event) => !event.reversedAt),
-    ).toHaveLength(1);
+      ).filter((event) => !event.reversedAt);
+    expect(await projectReceipts()).toHaveLength(0);
+    expect((await db.projects.get(projectId))?.rewardGranted).toBeFalsy();
+    const mission = await saveTaskDefinition({
+      title: 'Entregar a primeira versão',
+      requestId: crypto.randomUUID(),
+      projectId,
+      plannedDate: '2026-11-02',
+      effort: 'small',
+    });
+    await completeTask(mission);
+    day('2026-11-03');
+    const second = (await completeTask(id))!;
+    const receipts = await projectReceipts();
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0].baseXp).toBe(5);
     await undoTask(id, first.id);
-    expect((await db.projects.get(projectId))?.rewardGranted).toBe(true);
     await undoTask(id, second.id);
-    expect((await db.projects.get(projectId))?.rewardGranted).toBe(false);
-    const finalProfile = (await db.profile.get(1))!;
-    expect(finalProfile.totalXpEarned).toBe(111);
-    expect(finalProfile.rewardDebt?.xp).toBe(111);
+    expect(await db.projects.get(projectId)).toMatchObject({
+      status: 'concluido',
+      rewardGranted: true,
+      rewardEventId: receipts[0].id,
+    });
+    expect(await projectReceipts()).toHaveLength(1);
   });
 });

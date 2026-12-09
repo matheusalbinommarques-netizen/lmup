@@ -470,9 +470,9 @@ Na Fase 2:
 
 **Antes de mexer em `completeProjectIfReady` ou em qualquer regra de bônus e estorno:** apresentar especificação direcionada que preserve investimentos, recibos e idempotência (§8.4). Hoje a conclusão automática exige todas as missões do projeto concluídas. Uma rotina conta como concluída depois da primeira ocorrência feita, então bloqueia enquanto nunca foi feita e pode liberar o bônus sozinha (correção de 08/12: a versão anterior desta frase dizia que ela nunca conclui). G1–G15 e a Economia 2.0 continuam fora.
 
-### 8.4 Especificação direcionada: conclusão de projeto, bônus e estorno (para aprovação)
+### 8.4 Especificação direcionada: conclusão de projeto, bônus e estorno (aprovada e implementada, §8.4.8)
 
-Esta seção atende à exigência da §8.3. Nada dela vira código antes da aprovação do autor. G1–G15, a Economia 2.0, a fração do bônus (10% + equipamento) e o valor das recompensas por missão continuam como estão.
+Esta seção atende à exigência da §8.3. O autor aprovou as regras e as decisões E1–E3; o que foi implementado está na §8.4.8. G1–G15, a Economia 2.0, a fração do bônus (10% + equipamento) e o valor das recompensas por missão continuam como estão.
 
 #### 8.4.1 Como funciona hoje (conferido no código e nos testes)
 
@@ -559,6 +559,15 @@ Reversão para uma versão sem a regra:
 - `backupDataService.ts`: validação dos campos novos.
 
 Entra na release N+1 (2b), com a exibição da §8.3. Não depende do schema 7.
+
+#### 8.4.8 Implementado (09/12/2026, branch `feat/projeto-conclusao`)
+
+Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e estas precisões:
+
+- **E1, rotinas no encerramento:** rotinas e recorrentes do projeto não são encerradas automaticamente. O diálogo pergunta, para cada rotina ativa ou missão contínua avulsa, "Manter ativa" (padrão) ou "Encerrar junto" (pausa a rotina inteira; a missão contínua avulsa é arquivada, sem a marca). A escolha fica no `productivityAudit`. Reabrir não reativa o que foi encerrado por escolha explícita.
+- **P8, reabertura:** só as missões com `archivedByClosure` da revisão estornada voltam, pela mesma regra de "Restaurar": data planejada vencida vira "sem dia". Restaurar uma delas à mão limpa a marca e não reabre o projeto. Desfazer uma finita de projeto encerrado por resultado também devolve as pendentes, porque reabre o projeto.
+- **P5:** projeto "concluído" (inclusive por resultado, sem recibo) não recebe bônus depois.
+- **Onde:** `finiteActivities`, `projectBonusBaseXp`, `closureLinks` e `projectClosurePlan` em `projectRules.ts`; `closeProjectWithResult` em `projectService.ts`; `reopenClosedProject` em `projectLifecycle.ts`; botão e diálogo em `ProjectDetail.svelte`, sem termos de recompensa na camada Desligada. Testes em `projectClosure.test.ts`; `organizer.test.ts` passou a esperar que a rotina não conclua nem estorne.
 
 ## 9. Decisões técnicas ainda indispensáveis
 

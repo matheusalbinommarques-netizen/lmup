@@ -1,7 +1,12 @@
 import { db, type HeroProjectStatus } from './db';
 import { completeProjectIfReady } from './taskService';
-import { reopenProjectForWork } from './projectLifecycle';
+import { closureMark, reopenProjectForWork } from './projectLifecycle';
 import { calendarDate } from './calendar';
+import { finiteActivities, projectClosurePlan } from './projectRules';
+import { grantReward, progressTransaction } from './rewardService';
+import { buildHeroModifiersFromOwned } from './gearService';
+import { setRoutineStatus } from './routineService';
+import { previewTaskRemoval, removeTask } from './taskRemoval';
 export {
   getProjectBaseXp,
   getProjectDifficultyInfoForTasks,
@@ -124,13 +129,12 @@ export async function changeProjectStatus(
     if (!project) throw new Error('O projeto não está mais disponível.');
     if (status === 'concluido') {
       if (project.rewardGranted) return;
-      const tasks = await db.tasks.where('projectId').equals(id).toArray();
+      const finite = finiteActivities(
+        await db.tasks.where('projectId').equals(id).toArray(),
+      );
       if (
         project.stages?.some(
-          (stage) =>
-            !tasks.some(
-              (task) => !task.archived && task.projectStageId === stage.id,
-            ),
+          (stage) => !finite.some((task) => task.projectStageId === stage.id),
         )
       )
         throw new Error(
@@ -146,7 +150,7 @@ export async function changeProjectStatus(
     if (
       project.status === 'arquivado' &&
       status === 'em_andamento' &&
-      project.rewardGranted
+      (project.rewardGranted || project.closure)
     ) {
       await db.projects.update(id, {
         status: 'concluido',
@@ -154,9 +158,10 @@ export async function changeProjectStatus(
       });
       return;
     }
+    // Reabrir estorna o recibo exato e devolve as pendentes daquela revisão (P8).
     if (
       (status === 'em_andamento' || status === 'planejando') &&
-      project.rewardGranted
+      (project.rewardGranted || project.status === 'concluido')
     )
       await reopenProjectForWork(id);
     await db.projects.update(id, {
@@ -164,6 +169,138 @@ export async function changeProjectStatus(
       updatedAt: new Date(),
       revision: (project.revision ?? 0) + 1,
     });
+  });
+}
+export type ClosureChoice = 'keep' | 'close';
+type ClosureAudit = {
+  closure: 'result';
+  rewardRevision: number;
+  rewardEventId: string | null;
+  archived: number[];
+  choices: { key: string; choice: ClosureChoice }[];
+};
+async function archiveForClosure(taskId: number, requestId: string) {
+  const preview = await previewTaskRemoval(taskId);
+  await removeTask(taskId, preview.token, requestId, 'archive');
+}
+/**
+ * "Encerrar com resultado alcançado" (§8.4, P3–P5). Vale para projeto
+ * planejando, em andamento ou pausado, mesmo com pendentes ou etapas vazias.
+ * As finitas pendentes são arquivadas com a marca da revisão, sem conclusão
+ * nem recompensa; o bônus usa a mesma fórmula, só sobre as finitas feitas.
+ * Rotinas e recorrentes seguem a escolha do usuário (padrão: manter ativa).
+ * Idempotente por `requestId`; outra aba encontra o projeto já encerrado.
+ */
+export async function closeProjectWithResult(
+  id: number,
+  input: { requestId: string; choices?: Record<string, ClosureChoice> },
+): Promise<{ rewardEventId: string | null; archived: number[] }> {
+  if (!/^[\w:-]{1,80}$/.test(input.requestId))
+    throw new Error('Reabra a confirmação para tentar novamente.');
+  const choices = input.choices ?? {};
+  if (
+    Object.values(choices).some((value) => !['keep', 'close'].includes(value))
+  )
+    throw new Error('Escolha manter ativa ou encerrar junto cada rotina.');
+  return progressTransaction(async () => {
+    const prior = await db.productivityAudit.get(input.requestId);
+    if (prior) {
+      if (
+        prior.action !== 'project-closure' ||
+        prior.entityId !== `project:${id}`
+      )
+        throw new Error('Identificador de operação já utilizado.');
+      const after = prior.after as ClosureAudit;
+      return { rewardEventId: after.rewardEventId, archived: after.archived };
+    }
+    const project = await db.projects.get(id);
+    if (!project) throw new Error('O projeto não está mais disponível.');
+    if (project.status === 'concluido')
+      return { rewardEventId: project.rewardEventId ?? null, archived: [] };
+    if (project.status === 'arquivado')
+      throw new Error('Restaure o projeto antes de encerrá-lo.');
+    if (project.rewardGranted && !project.rewardEventId)
+      throw new Error(
+        'Este bônus é antigo e não permite estorno exato. Preserve o projeto e crie um novo para continuar.',
+      );
+    const tasks = await db.tasks.where('projectId').equals(id).toArray();
+    const mods = await buildHeroModifiersFromOwned();
+    const plan = projectClosurePlan(
+      tasks,
+      await db.routines.toArray(),
+      await db.activityEvents.toArray(),
+      mods.projectBonusExtraFraction,
+    );
+    if (
+      Object.keys(choices).some(
+        (key) => !plan.links.some((link) => link.key === key),
+      )
+    )
+      throw new Error(
+        'As rotinas do projeto mudaram. Reabra a confirmação para revisar.',
+      );
+    const rewardRevision = project.rewardRevision ?? 0;
+    const mark = closureMark(id, rewardRevision);
+    for (const task of plan.pending) {
+      await archiveForClosure(
+        task.id!,
+        `closure:${input.requestId}:${task.id}`,
+      );
+      await db.tasks.update(task.id!, { archivedByClosure: mark });
+    }
+    for (const link of plan.links) {
+      if (choices[link.key] !== 'close') continue;
+      if (link.routineId) {
+        const routine = await db.routines.get(link.routineId);
+        if (routine?.status === 'active')
+          await setRoutineStatus(routine.id, 'paused', routine.revision);
+      } else
+        await archiveForClosure(
+          link.taskId!,
+          `closure:${input.requestId}:${link.taskId}`,
+        );
+    }
+    let rewardEventId = project.rewardGranted
+      ? (project.rewardEventId ?? null)
+      : null;
+    if (!project.rewardGranted && plan.bonusBaseXp > 0)
+      rewardEventId = (
+        await grantReward({
+          id: `project:${id}:${rewardRevision}`,
+          kind: 'project',
+          projectId: id,
+          baseXp: plan.bonusBaseXp,
+        })
+      ).event.id;
+    const now = new Date();
+    await db.projects.update(id, {
+      status: 'concluido',
+      closure: 'result',
+      closedAt: now.toISOString(),
+      rewardGranted: !!rewardEventId,
+      rewardEventId,
+      updatedAt: now,
+      revision: (project.revision ?? 0) + 1,
+    });
+    const archived = plan.pending.map((task) => task.id!);
+    await db.productivityAudit.add({
+      id: input.requestId,
+      entityId: `project:${id}`,
+      action: 'project-closure',
+      recordedAt: now.toISOString(),
+      before: project,
+      after: {
+        closure: 'result',
+        rewardRevision,
+        rewardEventId,
+        archived,
+        choices: plan.links.map((link) => ({
+          key: link.key,
+          choice: choices[link.key] ?? 'keep',
+        })),
+      } satisfies ClosureAudit,
+    });
+    return { rewardEventId, archived };
   });
 }
 // Kept for older callers; archiving preserves task links and reward provenance.
