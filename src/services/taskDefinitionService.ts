@@ -1,6 +1,7 @@
 import { db, type Task, type TaskRecurrence } from './db';
 import { effortDefinition, type Effort } from './effort';
 import { reopenProjectForWork } from './projectLifecycle';
+import { isContinuousContribution } from './projectRules';
 import { dateKey } from './rewardService';
 import { calendarDate } from './calendar';
 import { validateRecurrence } from './recurrence';
@@ -111,15 +112,23 @@ export async function saveTaskDefinition(
       throw new Error(
         'Desfaça a conclusão antes de mover esta missão para outro projeto.',
       );
+    // P6/P7: associar ou editar contribuição contínua (rotina, recorrência,
+    // revisão) não reabre o projeto; atividade finita pendente reabre.
+    const continuous = isContinuousContribution({
+      ...current,
+      recurrence,
+    } as Task);
     if (
       projectId &&
+      !continuous &&
       (!current?.completed || (current.projectId ?? null) !== projectId)
     )
       await reopenProjectForWork(projectId);
     if (
       current?.projectId &&
       current.projectId !== projectId &&
-      !current.completed
+      !current.completed &&
+      !isContinuousContribution(current)
     )
       await reopenProjectForWork(current.projectId);
     const definition = input.effort

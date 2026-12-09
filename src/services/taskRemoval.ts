@@ -294,6 +294,8 @@ export async function restoreArchivedTask(taskId: number, requestId: string) {
         : (task.plannedDate ?? null);
     await db.tasks.update(taskId, {
       archived: false,
+      // A marca do encerramento por resultado só vale para missão arquivada.
+      archivedByClosure: undefined,
       planningPaused: false,
       plannedDate,
       definitionRevision: (task.definitionRevision ?? 0) + 1,

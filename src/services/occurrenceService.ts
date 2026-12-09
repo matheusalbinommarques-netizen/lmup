@@ -31,6 +31,7 @@ import {
 } from './productivityTypes';
 import { completeProjectIfReady } from './taskService';
 import { reopenProjectForWork } from './projectLifecycle';
+import { isContinuousContribution } from './projectRules';
 import { refreshAchievementReceipts } from './productivityAchievements';
 import { EFFORTS } from './effort';
 
@@ -551,8 +552,11 @@ export async function previewProgress(input: ProgressInput) {
       ? await db.projects.get(current.projectId)
       : undefined;
     let projectDebt = { ...ZERO_RESOURCES };
+    // Contribuição contínua nunca estorna o bônus do projeto (P6).
     if (
       project?.rewardGranted &&
+      definition &&
+      !isContinuousContribution(definition) &&
       input.value < progressTarget(candidate) &&
       !(await completedParticipation(current.taskId, current.id))
     ) {
@@ -870,7 +874,8 @@ async function applyProgress(
     if (candidate.projectId) {
       if (!remainsCompleted) {
         const project = await db.projects.get(candidate.projectId);
-        if (project?.rewardGranted) {
+        // P6/P7: só desfazer uma atividade finita reabre e estorna.
+        if (project?.rewardGranted && !isContinuousContribution(definition)) {
           await reopenProjectForWork(candidate.projectId);
         }
       } else await completeProjectIfReady(candidate.projectId);

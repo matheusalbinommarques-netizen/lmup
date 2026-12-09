@@ -4,14 +4,20 @@
   import { onMount } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { formatCalendar } from '$services/calendar';
-  import { changeProjectStatus } from '$services/projectService';
   import {
-    getProjectBaseXp,
-    getProjectDifficultyInfoForTasks,
-    projectRewardTasks,
+    changeProjectStatus,
+    closeProjectWithResult,
+    type ClosureChoice,
+  } from '$services/projectService';
+  import {
+    finiteActivities,
+    isActivityDone,
+    isContinuousContribution,
+    projectBonusBaseXp,
+    projectClosurePlan,
     projectProgress,
   } from '$services/projectRules';
-  import { calculateReward } from '$services/rewardService';
+  import { calculateReward, dateKey } from '$services/rewardService';
   import { saveTaskDefinition } from '$services/taskDefinitionService';
   import type { HeroProjectStatus } from '$services/db';
   import ProjectForm from './ProjectForm.svelte';
@@ -29,7 +35,10 @@
     notice = $state(''),
     busy = $state(false),
     stageId = $state(''),
-    taskId = $state('');
+    taskId = $state(''),
+    closing = $state(false),
+    closeRequest = $state(''),
+    choices = $state<Record<string, ClosureChoice>>({});
   guardUpdates(() => !data || busy);
   onMount(() => {
     const sub = journeyQuery().subscribe({
@@ -46,14 +55,17 @@
   const tasks = $derived(
     data?.tasks.filter((task) => task.projectId === id && !task.archived) ?? [],
   );
-  const done = $derived(tasks.filter((task) => task.completed).length);
+  // §8.4: só atividades finitas contam para concluir; rotinas contribuem à parte.
+  const finite = $derived(finiteActivities(tasks));
+  const continuous = $derived(tasks.filter(isContinuousContribution));
+  const done = $derived(finite.filter(isActivityDone).length);
   const groups = $derived([
     ...(project?.stages ?? []),
     { id: '', title: 'Sem etapa' },
   ]);
   const progress = $derived(
     project
-      ? projectProgress(project, tasks)
+      ? projectProgress(project, finite)
       : { value: 0, max: 1, label: 'Missões concluídas' },
   );
   const bonusEvent = $derived(
@@ -69,17 +81,109 @@
       .find((task) => !task.completed),
   );
   const bonus = $derived.by(() => {
-    if (!data?.profile || !tasks.length) return null;
-    const budget = projectRewardTasks(tasks, data.events);
-    const base = Math.floor(
-      getProjectBaseXp(budget) *
-        (getProjectDifficultyInfoForTasks(budget).bonusXpFraction +
-          data.mods.projectBonusExtraFraction),
+    if (!data?.profile || !finite.length) return null;
+    const base = projectBonusBaseXp(
+      finite,
+      data.events,
+      data.mods.projectBonusExtraFraction,
     );
     return base
       ? calculateReward(base, data.profile, data.mods, data.buffs, 'project')
       : null;
   });
+  const canClose = $derived(
+    !!project &&
+      !project.rewardGranted &&
+      ['planejando', 'em_andamento', 'pausado'].includes(project.status),
+  );
+  const closurePlan = $derived(
+    data && project
+      ? projectClosurePlan(
+          data.tasks.filter((task) => task.projectId === project.id),
+          data.routines,
+          data.events,
+          data.mods.projectBonusExtraFraction,
+        )
+      : null,
+  );
+  const closureReward = $derived(
+    data?.profile && closurePlan?.bonusBaseXp
+      ? calculateReward(
+          closurePlan.bonusBaseXp,
+          data.profile,
+          data.mods,
+          data.buffs,
+          'project',
+        )
+      : null,
+  );
+  const closureArchived = $derived(
+    project
+      ? (data?.tasks.filter(
+          (task) =>
+            task.archived &&
+            task.projectId === project.id &&
+            task.archivedByClosure ===
+              `${project.id}:${project.rewardRevision ?? 0}`,
+        ).length ?? 0)
+      : 0,
+  );
+  const plural = (count: number, one: string, many: string) =>
+    `${count} ${count === 1 ? one : many}`;
+  const progressText = $derived(
+    `${done} de ${plural(finite.length, 'atividade concluída', 'atividades concluídas')}.` +
+      (continuous.length
+        ? ` ${plural(continuous.length, 'rotina contribui', 'rotinas contribuem')} de forma contínua, sem contar aqui nem bloquear a conclusão.`
+        : ''),
+  );
+  const closedText = $derived.by(() => {
+    if (project?.status !== 'concluido' || project.closure !== 'result')
+      return '';
+    const when = project.closedAt
+      ? ` em ${formatCalendar(dateKey(new Date(project.closedAt)))}`
+      : '';
+    const archived = !closureArchived
+      ? ''
+      : closureArchived === 1
+        ? ' 1 atividade pendente foi arquivada e volta se você reabrir o projeto.'
+        : ` ${closureArchived} atividades pendentes foram arquivadas e voltam se você reabrir o projeto.`;
+    return `Encerrado com resultado alcançado${when}.${archived} Reabrir não reativa rotinas encerradas junto com o projeto.`;
+  });
+  const pendingText = $derived.by(() => {
+    const count = closurePlan?.pending.length ?? 0;
+    if (!count) return 'Não há atividades pendentes para arquivar.';
+    const reward = $gameLayer === 'desligada' ? '' : ' nem premiada';
+    return count === 1
+      ? `1 atividade pendente será arquivada sem ser concluída${reward}. Ela volta se você reabrir o projeto.`
+      : `${count} atividades pendentes serão arquivadas sem ser concluídas${reward ? `${reward}s` : ''}. Elas voltam se você reabrir o projeto.`;
+  });
+  function openClosure() {
+    closeRequest = crypto.randomUUID();
+    choices = Object.fromEntries(
+      (closurePlan?.links ?? []).map((link) => [link.key, 'keep' as const]),
+    );
+    error = '';
+    closing = true;
+  }
+  async function closeWithResult(event: SubmitEvent) {
+    event.preventDefault();
+    if (!id || busy) return;
+    busy = true;
+    error = '';
+    try {
+      await closeProjectWithResult(id, {
+        requestId: closeRequest,
+        choices: $state.snapshot(choices),
+      });
+      closing = false;
+      notice = 'Projeto encerrado com resultado alcançado.';
+    } catch (cause) {
+      error =
+        cause instanceof Error ? cause.message : 'Não foi possível encerrar.';
+    } finally {
+      busy = false;
+    }
+  }
   async function status(value: HeroProjectStatus) {
     if (!id || busy) return;
     busy = true;
@@ -162,8 +266,7 @@
         'Acrescente um objetivo para reconhecer sua próxima conquista.'}
     </p>
     <p class="lmu-muted">
-      {done} de {tasks.length} missões concluídas. Revisões repetidas não criam novas
-      missões.
+      {progressText}
     </p>
     <progress
       value={progress.value}
@@ -183,11 +286,11 @@
           variant="secondary"
           disabled={busy}
           onclick={() => status('em_andamento')}>Restaurar projeto</Button
-        >{:else if project.rewardGranted}<Button
+        >{:else if project.rewardGranted || project.status === 'concluido'}<Button
           variant="secondary"
           disabled={busy}
           onclick={() => status('em_andamento')}
-          >{$gameLayer === 'desligada'
+          >{$gameLayer === 'desligada' || !project.rewardGranted
             ? 'Reabrir projeto'
             : 'Reabrir e estornar bônus'}</Button
         >{:else}<Button
@@ -198,11 +301,16 @@
           >{project.status === 'pausado'
             ? 'Retomar projeto'
             : 'Pausar projeto'}</Button
-        >{#if tasks.length && done === tasks.length && progress.value === progress.max}<Button
+        >{#if finite.length && done === finite.length && progress.value === progress.max}<Button
             disabled={busy}
             onclick={() => status('concluido')}>Concluir projeto</Button
+          >{/if}{#if canClose}<Button
+            variant="secondary"
+            disabled={busy}
+            onclick={openClosure}>Encerrar com resultado alcançado</Button
           >{/if}{/if}
     </div>
+    {#if closedText}<p class="lmu-hint">{closedText}</p>{/if}
     {#if bonusEvent}<p class="journey-status" data-game="xp">
         Recibo do projeto: +{bonusEvent.reward.xp} XP · +{bonusEvent.reward
           .gold} Ouro · +{bonusEvent.reward.food} Comida.
@@ -212,8 +320,9 @@
           ? 'Bônus já registrado.'
           : 'Prévia do próximo bônus:'}
         {#if !project.rewardGranted}+{bonus.xp} XP · +{bonus.gold} Ouro · +{bonus.food}
-          Comida.{/if} Base de 10% do XP das missões, acrescida do equipamento de
-        projeto. Dividir em mais tarefas não aumenta esse percentual.
+          Comida.{/if} Base de 10% do XP das atividades, acrescida do equipamento
+        de projeto. Rotinas ficam fora, pois já rendem a cada vez. Dividir em mais
+        tarefas não aumenta esse percentual.
       </p>{/if}{#if project.rewardGranted}<p class="lmu-hint" data-game="xp">
         Reabrir estorna somente o bônus do projeto; o que dele já foi gasto vira
         débito, compensado pelos próximos ganhos. Recompensas das missões e suas
@@ -246,7 +355,8 @@
                 {task.completed
                   ? 'Primeira conclusão registrada'
                   : 'Próximo passo disponível'}{#if task.reviewEnabled}
-                  · revisão recorrente{/if}
+                  · revisão recorrente{:else if task.recurrence || task.routineId}
+                  · rotina, contribui sem bloquear a conclusão{/if}
               </p>
             </li>{/each}
         </ul>
@@ -308,4 +418,87 @@
         ><Button type="submit" loading={busy}>Associar missão</Button>
       </footer>
     </form></Dialog
+  ><Dialog
+    bind:open={closing}
+    dismissible={!busy}
+    title="Encerrar com resultado alcançado"
+    ><form onsubmit={closeWithResult} class="journey-stack">
+      <p>
+        Use quando o resultado que você buscava já foi alcançado, mesmo com
+        atividades por fazer. O projeto passa a concluído.
+      </p>
+      <p>{pendingText}</p>
+      <p class="lmu-hint" data-game="xp">
+        {#if closureReward}Bônus previsto, só sobre {plural(
+            closurePlan?.done.length ?? 0,
+            'atividade feita',
+            'atividades feitas',
+          )}: +{closureReward.xp} XP<span data-game="loot">
+            · +{closureReward.gold} Ouro · +{closureReward.food} Comida</span
+          >.{:else}Sem bônus: nenhuma atividade foi concluída.{/if}
+      </p>
+      {#if closurePlan?.links.length}<fieldset class="project-closure-links">
+          <legend>Rotinas e recorrências ligadas</legend>
+          {#each closurePlan.links as link (link.key)}<div
+              class="project-closure-link"
+              role="radiogroup"
+              aria-label={link.title}
+            >
+              <strong>{link.title}</strong><label
+                ><input
+                  type="radio"
+                  name={link.key}
+                  value="keep"
+                  bind:group={choices[link.key]}
+                />Manter ativa</label
+              ><label
+                ><input
+                  type="radio"
+                  name={link.key}
+                  value="close"
+                  bind:group={choices[link.key]}
+                />Encerrar junto</label
+              >
+            </div>{/each}
+          <p class="lmu-hint">
+            Encerrar junto pausa a rotina inteira, ou arquiva a missão
+            recorrente. Reabrir o projeto não reativa o que for encerrado aqui.
+          </p>
+        </fieldset>{/if}
+      {#if error}<p role="alert">{error}</p>{/if}
+      <footer>
+        <Button
+          variant="quiet"
+          onclick={() => {
+            closing = false;
+          }}>Cancelar</Button
+        ><Button type="submit" loading={busy}>Encerrar projeto</Button>
+      </footer>
+    </form></Dialog
   >{/if}
+
+<style>
+  .project-closure-links {
+    border: 1px solid var(--lmu-line);
+    border-radius: 10px;
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+  }
+  .project-closure-link {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+  .project-closure-link strong {
+    flex: 1 1 100%;
+  }
+  .project-closure-link label {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.35rem;
+    min-height: 44px;
+  }
+</style>

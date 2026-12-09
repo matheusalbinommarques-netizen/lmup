@@ -168,6 +168,8 @@ export interface Task extends Planning {
 
   // FASE 2 – projetos
   projectId?: number | null;
+  /** `{projectId}:{rewardRevision}` quando arquivada pelo encerramento por resultado (§8.4, P4). */
+  archivedByClosure?: string;
 
   xp: number;
   rarity: TaskRarity;
@@ -368,6 +370,9 @@ export interface HeroProject {
   revision?: number;
   creationKey?: string;
   rewardPolicy?: 'effort-v1';
+  /** Como foi encerrado (§8.4): conclusão automática ou resultado alcançado. */
+  closure?: 'auto' | 'result';
+  closedAt?: string;
 }
 
 export type ActivityKind =

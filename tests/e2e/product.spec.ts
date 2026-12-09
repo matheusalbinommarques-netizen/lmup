@@ -225,6 +225,63 @@ test('associação, reabertura e arquivamento preservam missões e recibos', asy
   expect(result.data.tasks[0].projectId).toBe(result.data.projects[0].id);
   expect(result.data.profile.totalXpEarned).toBe(58);
 });
+test('encerrar com resultado alcançado arquiva a pendente e reabrir a devolve', async ({
+  page,
+}) => {
+  const href = await createProject(page, 'Resultado antes do plano');
+  await createTask(page, 'Atividade feita', {
+    project: 'Resultado antes do plano',
+  });
+  await createTask(page, 'Atividade que ficou', {
+    project: 'Resultado antes do plano',
+  });
+  await page.goto('/missoes');
+  await page.getByRole('tab', { name: 'Todas', exact: true }).click();
+  await page
+    .getByRole('link', { name: 'Atividade feita', exact: true })
+    .click();
+  await concludeFromDetail(page);
+  await page.goto(href);
+  await page
+    .getByRole('button', {
+      name: 'Encerrar com resultado alcançado',
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Encerrar com resultado alcançado',
+    exact: true,
+  });
+  await expect(
+    dialog.getByText(/1 atividade pendente será arquivada/),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(/Bônus previsto, só sobre 1 atividade feita/),
+  ).toBeVisible();
+  await dialog
+    .getByRole('button', { name: 'Encerrar projeto', exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  await expect(
+    page.getByText(/Encerrado com resultado alcançado/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Atividade que ficou', exact: true }),
+  ).not.toBeVisible();
+  await page
+    .getByRole('button', { name: 'Reabrir e estornar bônus', exact: true })
+    .click();
+  await expect(
+    page.getByRole('link', { name: 'Atividade que ficou', exact: true }),
+  ).toBeVisible();
+  const result = await backup(page);
+  expect(result.data.projects[0]).toMatchObject({
+    status: 'em_andamento',
+    rewardGranted: false,
+    rewardRevision: 1,
+  });
+  expect(result.data.tasks.every((task: any) => !task.archived)).toBe(true);
+});
 test('missão concluída preserva notas e não oferece novas revisões no dia seguinte', async ({
   page,
 }) => {

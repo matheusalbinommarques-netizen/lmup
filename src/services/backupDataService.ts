@@ -510,6 +510,15 @@ export function validateBackup(input: unknown): JourneyBackup {
       fail('progresso de passos inválido.');
     if (task.reviewIntervalDays != null)
       integer(task.reviewIntervalDays, 'tasks.reviewIntervalDays', 1);
+    // §8.4: marca do encerramento por resultado, só em missão arquivada.
+    if (
+      task.archivedByClosure != null &&
+      (task.archived !== true ||
+        typeof task.archivedByClosure !== 'string' ||
+        !/^\d+:\d+$/.test(task.archivedByClosure) ||
+        task.archivedByClosure.split(':')[0] !== String(task.projectId))
+    )
+      fail('marca de encerramento de projeto inválida.');
     for (const key of ['completedAt', 'updatedAt', 'reviewStartedAt'])
       date(task[key], `tasks.${key}`, true);
   }
@@ -560,6 +569,12 @@ export function validateBackup(input: unknown): JourneyBackup {
       fail('recompensa de projeto inválida.');
     if (project.rewardRevision != null)
       integer(project.rewardRevision, 'projects.rewardRevision');
+    if (
+      project.closure != null &&
+      !['auto', 'result'].includes(project.closure)
+    )
+      fail('encerramento de projeto inválido.');
+    date(project.closedAt, 'projects.closedAt', true);
   }
   for (const pet of lists.companions) {
     text(pet.name, 'companions.name');
