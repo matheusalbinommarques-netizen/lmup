@@ -51,7 +51,7 @@ it('inicia Mundo separadamente e não muda recursos, identidade, piloto ou schem
   expect(world).toEqual(w);
   expect(profile).toEqual(before.profile);
   expect(after.tasks).toEqual(before.tasks);
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
 });
 it('bloqueia viagem e decisão sem condições e não registra pistas fora da cena', async () => {
   await expect(act({ type: 'enter', scene: 'outskirts' })).rejects.toThrow(
@@ -151,7 +151,7 @@ it('backup e restauração preservam decisões, renovam a época e invalidam ras
   await expect(
     actInWorld({ type: 'talk' }, solved, 'old-epoch'),
   ).rejects.toThrow('restaurado');
-  expect(backup.meta.formatVersion).toBe(4);
+  expect(backup.meta.formatVersion).toBe(5);
 });
 it('backup antigo sem Mundo continua válido e não inventa exploração', async () => {
   const old = await createJourneyBackup();

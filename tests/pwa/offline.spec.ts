@@ -99,7 +99,7 @@ test('agenda e progresso proporcional persistem offline e entram no backup', asy
   await page.reload();
   await expect(page.getByText(/38% registrado/)).toBeVisible();
   const copy = await backup(page);
-  expect(copy.meta.formatVersion).toBe(4);
+  expect(copy.meta.formatVersion).toBe(5);
   expect(copy.data.occurrences[0]).toMatchObject({
     value: 15,
     status: 'partial',

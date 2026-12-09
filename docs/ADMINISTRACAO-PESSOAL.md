@@ -301,7 +301,7 @@ Na comparação, o vínculo ficava em `project.objectiveId`, `routine.objectiveI
 | Integridade referencial | Validada pelo app nas duas (o IndexedDB não tem chave estrangeira). **Risco próprio de A:** 51 pontos de gravação do perfil em 20 serviços (recompensas, sequência, acampamento, Roda…). Uma gravação com leitura velha do perfil, de outra aba, apaga uma edição de objetivo sem erro | Só o serviço de objetivos grava na tabela. As gravações do perfil não tocam em objetivos                                                                               |
 | Exclusão e arquivamento | Filtrar a lista e limpar `objectiveId` dos vinculados na mesma transação                                                                                                                                                                                                               | Igual, com `status` indexado para arquivados. Nada apagado em cascata nas duas                                                                                         |
 | Backup e restauração    | Formato 4 continua. Uma versão antiga do app importa o perfil inteiro sem validar `objectives` (o validador confere só campos conhecidos), então pode aceitar objetivos inconsistentes                                                                                                 | Formato 5 com a tabela; o formato 4 importa com `objectives = []`. Uma versão antiga recusa o formato 5 com "versão não reconhecida", sem perda nem importação parcial |
-| Compatibilidade         | Nenhuma mudança de banco; a release anterior abre o banco                                                                                                                                                                                                                              | Upgrade 6 → 7. Uma release de schema 6 não abre um banco 7 (o Dexie recusa versão maior). Ver reversão em 8.2                                                          |
+| Compatibilidade         | Nenhuma mudança de banco; a release anterior abre o banco                                                                                                                                                                                                                              | Upgrade 6 → 7. Uma release de schema 6 abre o banco 7 e ignora as tabelas novas (medido em 09/12). Ver reversão em 8.2.3                                               |
 | Migração                | Nenhuma agora. Passar para tabela depois é uma segunda migração, que transforma dados reais acumulados                                                                                                                                                                                 | Uma só, aditiva: cria a tabela vazia, não transforma nenhum registro existente. É o tipo de migração de menor risco                                                    |
 | Desempenho              | Volume pessoal pequeno; o custo é o perfil maior em toda leitura e gravação do app (a leitura da jornada lê o perfil sempre)                                                                                                                                                           | Volume igual; a tabela só é lida onde objetivos aparecem. Diferença desprezível nas duas na escala pessoal                                                             |
 | Evolução futura         | Indicadores, avaliações, revisão estratégica e ligação com áreas aumentam a lista dentro do perfil e o risco da linha "Integridade"                                                                                                                                                    | Novas tabelas ou índices sem tocar no perfil; a revisão estratégica (Fase 5) consulta avaliações por data                                                              |
@@ -389,7 +389,7 @@ Missão de projeto ou de rotina não recebe vínculo próprio: o objetivo vem do
 
 A separação em duas releases traz um benefício concreto de recuperação.
 
-- **Sem separar:** reverter a funcionalidade leva a uma release de schema 6, que não abre o banco 7. O app fica parado até sair uma correção à frente.
+- **Sem separar:** reverter a funcionalidade leva a uma release de schema 6, que abre o banco 7 mas não conhece objetivos nem importa o formato 5. Objetivos ficam invisíveis até sair uma correção à frente.
 - **Separando:** a release N já conhece o schema 7 e preserva os objetivos registrados.
 
 As duas releases:
@@ -405,12 +405,19 @@ As duas releases:
 
 O que acontece com os objetivos em cada reversão:
 
-| Reverter                | Abre o banco?                     | Objetivos registrados                                                                                                                                              | Backups                                                                                                                                                          |
-| ----------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| N+1 → N                 | Sim                               | Ficam nas tabelas, intactos. Sem tela, ninguém os altera; vínculos ficam em `objectiveLinks`, que a N não edita; excluir um projeto na N já limpa os vínculos dele | A N exporta e importa o formato 5 com objetivos, vínculos e avaliações. Backups feitos na N+1 voltam na N sem perda; ao voltar para N+1, tudo reaparece          |
-| N → release de schema 6 | Não (o Dexie recusa versão maior) | Ficam no banco, inacessíveis até reinstalar uma versão ≥ N                                                                                                         | O backup formato 5 feito antes é recusado pelo app antigo, sem importar parcialmente. Reverter N exige exportar, reinstalar e importar, com aprovação específica |
+| Reverter                | Abre o banco?                             | Objetivos registrados                                                                                                                                              | Backups                                                                                                                                                                                                       |
+| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N+1 → N                 | Sim                                       | Ficam nas tabelas, intactos. Sem tela, ninguém os altera; vínculos ficam em `objectiveLinks`, que a N não edita; excluir um projeto na N já limpa os vínculos dele | A N exporta e importa o formato 5 com objetivos, vínculos e avaliações. Backups feitos na N+1 voltam na N sem perda; ao voltar para N+1, tudo reaparece                                                       |
+| N → release de schema 6 | Sim (medido em 09/12 com os builds reais) | Ficam no banco, invisíveis; voltam ao reabrir uma versão ≥ N. A 6 pode apagar área ou item de um objetivo sem atualizar o vínculo: a N aceita e avisa, sem reparar | O formato 5 é recusado pela 6 sem importar nada. Para levar dados à 6 em outro banco, a N gera dois arquivos em formato 4 (abaixo). Publicar uma release 6 depois da N continua exigindo aprovação específica |
 
 Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai quase sempre no primeiro caso.
+
+**Volta para o schema 6, medida em 09/12** (builds reais da `main` e da N na mesma origem, dados sintéticos; roteiro fora do repositório, em `.claude/evidencias-release-n`):
+
+- A 6 abre o banco 7 sem erro, grava nele e não toca nas tabelas de objetivos; a N, reaberta, vê a missão criada na 6 e os objetivos intactos. Uma aba da 6 aberta durante o upgrade continua funcionando.
+- Recuperação da **cópia anterior à migração**: em Configurações › Recuperação local › "Voltar para a versão anterior do app", a N exporta o `migration-v6` em formato 4. A 6 importa e o banco fica igual ao de antes do upgrade; nada feito depois entra.
+- Recuperação de **dados produzidos depois**: a N exporta os dados atuais em formato 4, sem objetivos, vínculos e avaliações (contados no aviso). A 6 importa e as demais tabelas ficam iguais às da N.
+- Não é reversão garantida: objetivos só voltam por um backup formato 5 numa versão ≥ N, e substituir ou apagar o banco continua sendo decisão do autor.
 
 **Testes obrigatórios da release N:**
 
@@ -427,6 +434,27 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
 
 **Não começa antes de:** a avaliação visual da prévia de objetivos pelo autor. Nada migra dados pessoais sem autorização específica. A prévia (commit 07359b1) continua em `localStorage`, sob flag de build.
 
+**Estado da release N (08/12/2026, branch `feat/objetivos-dados`, sem PR e sem publicação):**
+
+- **Código:**
+  - `db.ts`: schema 7, cópia `migration-v6` e `versionchange`/`blocked`;
+  - `objectiveTypes.ts`, `objectiveService.ts` e `objectiveBackup.ts`;
+  - backup formato 5;
+  - a exclusão de área leva os objetivos para a área de destino;
+  - a exclusão definitiva de missão pessoal remove o vínculo direto;
+  - avisos "Atualize esta aba" e "Feche as outras abas" no layout.
+- **Ajustes em relação à §2.3, vindos da prévia:**
+  - avaliação sem nota (`assessment: null`) quando há anotação ou valor medido ("Só anotação");
+  - indicador com valor inicial (`start`);
+  - `archivedFrom` guarda o estado anterior ao arquivo.
+- **Testes:** `objectives.test.ts` cobre a lista acima, menos o seed nativo, que só se aplica quando houver E2E de objetivos (N+1).
+- **Trava de publicação, mantida de propósito:**
+  - `pwaService.ts` e `pwa/worker.js` anunciam o schema 7;
+  - `local-release-store.mjs` e `package-release.mjs` só aceitam os schemas 5 e 6 ("Esta publicação requer uma migração explícita");
+  - um teste garante que os dois anúncios acompanham `db.verno`, então um build que migra o banco nunca passa pela trava sem querer;
+  - incluir o 7 nesses dois scripts (e no agente instalado) **é** a autorização de migração do banco pessoal e fica para o autor.
+- **PWA instalado:** uma instalação no schema 6 vê "Há uma nova versão com mudança de dados" (`compatible = false`) e não aplica a atualização sozinha. O caminho de atualização entra junto com a autorização.
+
 ### 8.3 Projetos e rotinas (decisão do autor, 08/12/2026)
 
 Rotinas recorrentes contribuem de forma contínua para projetos e objetivos. Elas não bloqueiam a conclusão de um projeto.
@@ -440,7 +468,97 @@ Na Fase 2:
 - **Esforço, progresso das atividades e resultado** aparecem separados.
 - **Encerramento explícito:** o projeto pode ser encerrado quando o resultado for alcançado, mesmo com atividades não feitas. As atividades pendentes ficam como estão: não são concluídas nem premiadas.
 
-**Antes de mexer em `completeProjectIfReady` ou em qualquer regra de bônus e estorno:** apresentar especificação direcionada que preserve investimentos, recibos e idempotência. Hoje a conclusão automática e o bônus exigem todas as missões do projeto concluídas, inclusive as de rotina, que nunca concluem. G1–G15 e a Economia 2.0 continuam fora.
+**Antes de mexer em `completeProjectIfReady` ou em qualquer regra de bônus e estorno:** apresentar especificação direcionada que preserve investimentos, recibos e idempotência (§8.4). Hoje a conclusão automática exige todas as missões do projeto concluídas. Uma rotina conta como concluída depois da primeira ocorrência feita, então bloqueia enquanto nunca foi feita e pode liberar o bônus sozinha (correção de 08/12: a versão anterior desta frase dizia que ela nunca conclui). G1–G15 e a Economia 2.0 continuam fora.
+
+### 8.4 Especificação direcionada: conclusão de projeto, bônus e estorno (para aprovação)
+
+Esta seção atende à exigência da §8.3. Nada dela vira código antes da aprovação do autor. G1–G15, a Economia 2.0, a fração do bônus (10% + equipamento) e o valor das recompensas por missão continuam como estão.
+
+#### 8.4.1 Como funciona hoje (conferido no código e nos testes)
+
+- **Conclusão automática** (`completeProjectIfReady`, `taskService.ts`): exige pelo menos uma missão ativa, todas concluídas, cada etapa com pelo menos uma missão e o projeto fora de "pausado" ou "arquivado".
+- **Rotinas no projeto:** uma missão recorrente ou de rotina conta como "concluída" depois da primeira ocorrência feita (`completedParticipation`). Portanto, a rotina não bloqueia para sempre. Mas ela bloqueia enquanto nunca tiver sido feita, e a primeira vez que for feita pode liberar o bônus sozinha (`organizer.test.ts:294`).
+- **Base do bônus:** a soma do XP base das missões do projeto. Uma missão concluída entra com o valor do primeiro recibo (`projectRewardTasks`), então a rotina entra na base uma vez.
+- **Bônus:** `floor(base × (0,10 + equipamento))`, num recibo com id `project:{id}:{rewardRevision}`. O projeto passa a "concluído", com `rewardGranted` e `rewardEventId`.
+- **Estorno** (o recibo exato do bônus, `revokeRewards`), em quatro situações:
+  1. desfazer ou corrigir uma conclusão que deixa a missão sem nenhuma participação concluída (`undoTask`, `undoOccurrence`, correção em `recordProgress`);
+  2. associar ao projeto, ou editar nele, uma missão não concluída (`reopenProjectForWork`, em `taskDefinitionService`);
+  3. reabrir o projeto para "em andamento" ou "planejando" (`changeProjectStatus`);
+  4. em qualquer estorno, `rewardRevision` sobe, e uma nova conclusão gera um recibo novo.
+- **Bônus antigo sem `rewardEventId`:** bloqueia o estorno com mensagem e não altera nada.
+- **Encerrar manualmente** (`changeProjectStatus('concluido')`): exige o mesmo que a conclusão automática. Não existe encerramento por resultado alcançado.
+
+#### 8.4.2 Definições
+
+- **Atividade finita:** missão ativa (não arquivada) do projeto sem `recurrence`, sem `routineId` e sem revisão (`reviewEnabled`).
+- **Contribuição contínua:** missão ativa do projeto com `recurrence`, `routineId` ou revisão.
+
+Uma função pura em `projectRules.ts` (`finiteActivities(tasks)`) passa a ser a única fonte dessa separação para a exibição (§8.3), a conclusão, o bônus e o estorno.
+
+#### 8.4.3 Regras propostas
+
+| #   | Regra                                                                                                                                                                                                                                                                                                                                                  | Muda em relação a hoje                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| P1  | **Conclusão automática** só olha atividades finitas: exige pelo menos uma, todas concluídas e cada etapa com pelo menos uma atividade finita. Projeto só com rotinas nunca conclui sozinho                                                                                                                                                             | Rotina nunca feita deixa de bloquear; rotina feita uma vez deixa de liberar o bônus sozinha |
+| P2  | **Base do bônus** = XP base (do primeiro recibo) das atividades finitas concluídas. Rotinas ficam fora, porque já recebem recompensa a cada ocorrência                                                                                                                                                                                                 | Projetos com rotina passam a ter bônus menor (sem o XP de uma ocorrência da rotina)         |
+| P3  | **Encerrar com resultado alcançado** (ação nova, explícita, com confirmação): vale para projeto ativo, planejando ou pausado, mesmo com atividades pendentes ou etapas sem atividade. Grava `closure: 'result'` e `closedAt`. O bônus segue P2, só sobre o que foi feito; com nenhuma atividade finita concluída, encerra sem bônus e sem recibo       | Novo. A conclusão automática passa a gravar `closure: 'auto'`                               |
+| P4  | **Atividades pendentes no encerramento por resultado:** são arquivadas com a marca `archivedByClosure = {projeto}:{rewardRevision}`. Saem do Hoje, da Semana e de Sem dia, continuam visíveis no histórico do projeto e voltam se o projeto for reaberto. Não são concluídas nem premiadas                                                             | Novo (ver decisão E1)                                                                       |
+| P5  | **Idempotência:** um único recibo `project:{id}:{rewardRevision}` serve aos dois caminhos. Repetir a ação, duplo clique ou outra aba não cria segundo recibo (`grantReward` já garante); o encerramento por resultado registra `requestId` em `productivityAudit`. Concluir depois uma atividade de projeto já encerrado não gera complemento de bônus | Mantém                                                                                      |
+| P6  | **Contribuição contínua nunca dispara estorno:** desfazer ou corrigir ocorrência de rotina, associar uma rotina ao projeto, editar uma missão recorrente dele ou transformar uma atividade em rotina não estornam o bônus nem reabrem o projeto                                                                                                        | Hoje, desfazer a única ocorrência feita de uma rotina estorna o bônus                       |
+| P7  | **Atividade finita continua disparando estorno**, como hoje: desfazer a conclusão de uma atividade finita, associar ou editar uma atividade finita não concluída num projeto concluído. Depois de um encerramento por resultado, as pendentes estão arquivadas, então editá-las exige reabrir o projeto antes                                          | Mantém para finitas                                                                         |
+| P8  | **Reabrir** um projeto encerrado: estorna o recibo exato (se houver), sobe `rewardRevision`, volta a "em andamento" e restaura só as atividades com `archivedByClosure` da revisão estornada. Nada mais é restaurado ou apagado                                                                                                                        | Restauração das arquivadas é nova                                                           |
+| P9  | **O valor do estorno é sempre o do recibo** (`ordinaryReward(event)`), nunca recalculado. Mudar a regra da base não altera recibos já emitidos nem os estornos deles                                                                                                                                                                                   | Mantém                                                                                      |
+| P10 | **Sem efeito retroativo:** projetos já concluídos e seus recibos ficam como estão. Projetos abertos que passariam a cumprir P1 só são avaliados no próximo gatilho (progresso, edição ou "Concluir"). Não há varredura na abertura nem migração                                                                                                        | Novo                                                                                        |
+| P11 | **Bônus antigo sem `rewardEventId`:** continua sem estorno; reabrir ou encerrar por resultado mostra a mensagem atual e não altera nada                                                                                                                                                                                                                | Mantém                                                                                      |
+
+#### 8.4.4 Decisões para o autor
+
+| #   | Pergunta                                                           | Opções                                                                                                        | Recomendação                                                                                                                            |
+| --- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| E1  | O que acontece com atividades pendentes ao encerrar por resultado? | (a) ficam como estão, no plano · (b) saem do plano sem arquivar · (c) arquivadas com marca, voltam ao reabrir | **(c).** (a) deixa missões de projeto encerrado no Hoje, e editá-las estornaria o bônus (P7). (b) não tem estado próprio no app hoje    |
+| E2  | Encerrar por resultado dá bônus?                                   | (a) não · (b) sim, só sobre as atividades finitas concluídas (P2) · (c) sim, sobre todas                      | **(b).** Não premia o que não foi feito, e o caminho fica igual ao da conclusão automática                                              |
+| E3  | Rotinas entram na base do bônus?                                   | (a) não (P2) · (b) uma vez, como hoje                                                                         | **(a).** Cada ocorrência já é recompensada; manter (b) exige que a rotina seja feita uma vez para o bônus valer, o que contraria a §8.3 |
+
+#### 8.4.5 Dados
+
+Todos os campos são opcionais e aditivos, sem índice novo, então não exigem schema novo:
+
+- `HeroProject.closure?: 'auto' | 'result'`;
+- `HeroProject.closedAt?: string`;
+- `Task.archivedByClosure?: string`.
+
+Backup: os três campos entram e saem como estão. A validação recusa `closure` fora dos dois valores e `archivedByClosure` em missão não arquivada.
+
+Reversão para uma versão sem a regra:
+
+- o projeto encerrado por resultado aparece como "concluído", com o recibo íntegro;
+- as pendentes continuam arquivadas (recuperáveis por "Restaurar");
+- o estorno continua exato, pelo `rewardEventId`;
+- nada se perde.
+
+#### 8.4.6 Testes obrigatórios
+
+- P1: projeto com atividade finita concluída e rotina nunca feita conclui; projeto só com rotina não conclui.
+- P2: o bônus exclui o XP da rotina e usa o primeiro recibo de cada finita.
+- P3 e E2: encerrar por resultado com pendentes concede bônus só sobre as concluídas; com zero concluídas, encerra sem recibo.
+- P4 e P8: as pendentes são arquivadas com a marca; reabrir estorna o recibo exato e restaura só as pendentes daquela revisão, sem tocar em missão arquivada antes.
+- P5: duplo encerramento, `requestId` repetido e outra aba geram um único recibo; concluir uma pendente restaurada depois de reabrir gera recibo com revisão nova.
+- P6: desfazer a única ocorrência de rotina num projeto concluído não estorna; P7: desfazer uma finita estorna exatamente o recibo.
+- P9: o estorno devolve o valor do recibo mesmo depois de mudar a base.
+- P10: um projeto concluído antes da mudança mantém recibo e estado ao abrir o app.
+- Saldos: em todos os casos acima, saldo final = soma dos recibos ativos (consistência), sem duplicação depois de recarregar.
+- Backup: ida e volta com `closure` e `archivedByClosure`; recusa dos valores inválidos.
+
+#### 8.4.7 Onde muda o código
+
+- `projectRules.ts` (`finiteActivities`, base do bônus);
+- `taskService.ts`: `completeProjectIfReady`, `previewTaskUndo`, `undoTask`, `undoOccurrence`;
+- `occurrenceService.ts`: a prévia do estorno e o fechamento de `recordProgress`;
+- `taskDefinitionService.ts`: gatilhos de reabertura;
+- `projectService.ts` e `projectLifecycle.ts`: encerramento por resultado e reabertura com restauração;
+- `backupDataService.ts`: validação dos campos novos.
+
+Entra na release N+1 (2b), com a exibição da §8.3. Não depende do schema 7.
 
 ## 9. Decisões técnicas ainda indispensáveis
 
@@ -490,6 +608,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - Conteúdo: schema 7 aditivo, serviços, validação, backup formato 5 e tratamento de `versionchange`, com os testes da §8.2.3.
      - Sem tela de objetivos.
      - **Publicar a N faz o upgrade do banco pessoal:** exige a aprovação específica de migração que ainda não foi dada.
+     - **Implementada** no branch `feat/objetivos-dados` (estado e trava de publicação na §8.2.3).
    - **2b. Release N+1, a fatia.** As telas da prévia passam a gravar nas tabelas da N:
      1. objetivo dentro da Evolução, com vínculos nos dois sentidos;
      2. "Pôr na semana" e "Pôr no dia" a partir do objetivo e do projeto;
@@ -504,7 +623,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - tipografia D-12;
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
-   - **Encerramento explícito do projeto e conclusão automática sem rotinas:** primeiro a especificação direcionada de `completeProjectIfReady`, que preserve investimentos, recibos e idempotência, para aprovação. Só depois, código.
+   - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fases 3 a 5** em lotes, cada um com prévia. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica

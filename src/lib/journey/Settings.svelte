@@ -17,6 +17,8 @@
   import {
     exportData,
     exportRecoveryData,
+    exportPreMigrationData,
+    exportForPreviousVersion,
     prepareBackup,
   } from '$services/backupService';
   import {
@@ -166,6 +168,33 @@
         cause instanceof Error
           ? cause.message
           : 'Não foi possível exportar. Seus dados continuam aqui.';
+    } finally {
+      busy = false;
+    }
+  }
+  // Voltar à versão anterior (schema 6): dois arquivos com papéis diferentes.
+  async function exportPrevious(kind: 'before' | 'current') {
+    if (busy) return;
+    busy = true;
+    error = '';
+    notice = '';
+    try {
+      if (kind === 'before') {
+        await exportPreMigrationData();
+        notice =
+          'Cópia de antes da atualização gerada. Ela não tem o que foi feito depois.';
+      } else {
+        const omitted = await exportForPreviousVersion();
+        const left = omitted.objectives + omitted.reviews;
+        notice = left
+          ? `Arquivo para a versão anterior gerado. Ficaram de fora ${omitted.objectives} objetivo(s), ${omitted.links} vínculo(s) e ${omitted.reviews} avaliação(ões): guarde também um backup normal.`
+          : 'Arquivo para a versão anterior gerado.';
+      }
+    } catch (cause) {
+      error =
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível gerar o arquivo. Seus dados continuam aqui.';
     } finally {
       busy = false;
     }
@@ -439,7 +468,9 @@
                   ? 'Antes de importar'
                   : recovery.reason === 'before-reset'
                     ? 'Antes de reiniciar'
-                    : 'Migração do banco antigo'}</strong
+                    : recovery.reason === 'migration-v6'
+                      ? 'Antes da atualização dos dados (objetivos)'
+                      : 'Migração do banco antigo'}</strong
               ><span>{date(recovery.createdAt)} · {recovery.tasks} missões</span
               >
             </li>{/each}
@@ -451,6 +482,45 @@
         </p>{:else}<p>
           Nenhuma cópia local de recuperação foi registrada.
         </p>{/if}
+      <details class="settings-previous">
+        <summary>Voltar para a versão anterior do app</summary>
+        <p>
+          A versão anterior continua abrindo os dados deste navegador, mas não
+          mostra objetivos nem importa o backup normal (formato 5). Para levar
+          seus dados para ela em outro lugar, ou para recomeçar dela, use um
+          destes arquivos, gerados aqui:
+        </p>
+        <ul class="lmu-list">
+          <li>
+            <strong>Cópia de antes da atualização:</strong> seus dados exatamente
+            como estavam quando esta versão atualizou o banco. Não tem nada do que
+            foi feito depois.
+          </li>
+          <li>
+            <strong>Dados atuais para a versão anterior:</strong> tudo o que existe
+            hoje, menos objetivos, vínculos e avaliações, que não cabem no formato
+            antigo. Guarde também um backup normal para não perdê-los.
+          </li>
+        </ul>
+        <div class="settings-previous-actions">
+          {#if data?.recoveries.some((row) => row.reason === 'migration-v6')}<Button
+              variant="secondary"
+              disabled={busy}
+              onclick={() => exportPrevious('before')}
+              >Baixar cópia de antes da atualização</Button
+            >{/if}<Button
+            variant="secondary"
+            disabled={busy}
+            onclick={() => exportPrevious('current')}
+            >Exportar dados atuais para a versão anterior</Button
+          >
+        </div>
+        <p class="lmu-hint">
+          Importar um destes arquivos substitui os dados da versão anterior.
+          Objetivos guardados neste navegador continuam aqui e voltam a aparecer
+          quando esta versão for aberta de novo.
+        </p>
+      </details>
     </div></Card
   >
   <Card
@@ -564,5 +634,18 @@
   }
   .settings-layer legend h2 {
     margin: 0;
+  }
+  .settings-previous {
+    border-top: 1px solid var(--lmu-border, rgba(0, 0, 0, 0.12));
+    padding-top: var(--lmu-space-3, 12px);
+  }
+  .settings-previous summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .settings-previous-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lmu-space-2, 8px);
   }
 </style>

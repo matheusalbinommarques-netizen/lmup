@@ -71,11 +71,11 @@ it('inicia uma única vez, sem importar ouro/XP fictícios nem criar schema novo
   expect(after).toEqual(before);
   expect(after!.gold).toBe(0);
   expect(after!.totalXpEarned).toBe(0);
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
   expect(after!.camp!.inventory).not.toHaveProperty('gold');
   expect(after!.camp!.inventory).not.toHaveProperty('xp');
   expect(await db.productivityAudit.count()).toBe(1);
-  expect((await createJourneyBackup()).meta.formatVersion).toBe(4);
+  expect((await createJourneyBackup()).meta.formatVersion).toBe(5);
 });
 it('cobra construção uma vez; replay idêntico é seguro e colisão/ID repetido não cobram', async () => {
   const command: CampCommand = {

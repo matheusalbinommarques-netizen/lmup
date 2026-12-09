@@ -12,6 +12,7 @@ const contentTables = [
   'activityEvents',
   'xpLogs',
   'productivityAudit',
+  'objectiveLinks',
 ] as const;
 
 // Narrative objectives are profile.world / profile.rpgPilot records, never tasks.
@@ -105,6 +106,11 @@ export function redactPersonalTasks(
   });
   data.tasks = tasks.filter((task) => !taskIds.has(task.id));
   data.occurrences = occurrences.filter((row) => !occurrenceIds.has(row.id));
+  // Vínculo direto de objetivo com a missão excluída (schema 7) sai junto.
+  if (Array.isArray(data.objectiveLinks))
+    data.objectiveLinks = (data.objectiveLinks as Row[]).filter(
+      (link) => !(link.kind === 'task' && taskIds.has(link.targetId)),
+    );
   data.executionRecords = ((data.executionRecords ?? []) as Row[]).filter(
     (row) => !occurrenceIds.has(row.occurrenceId),
   );
