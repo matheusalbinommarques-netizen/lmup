@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { guardUpdates } from './guardUpdates';
   import { onMount } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
@@ -68,8 +69,11 @@
     now === before
       ? 'igual aos 30 dias anteriores'
       : `${now > before ? '+' : '−'}${Math.abs(now - before)} em relação aos 30 dias anteriores`;
-  const hours = (minutes: number) => {
-    const h = Math.floor(minutes / 60),
+  // Tempos medidos vêm em décimos de minuto; a soma deles não pode virar
+  // "43.0999999 min" (auditoria 06/12). Aqui o total aparece em minutos inteiros.
+  const hours = (measured: number) => {
+    const minutes = Math.round(measured),
+      h = Math.floor(minutes / 60),
       m = minutes % 60;
     return h ? `${h}h${m ? ` ${m}min` : ''}` : `${m} min`;
   };
@@ -300,7 +304,11 @@
         <div class="evolution-section-head">
           <h2 id="evolution-progress">Meu progresso</h2>
           <span class="evolution-muted">últimos 30 dias</span>
-          <a href="/progresso">Ver extrato de XP →</a>
+          <a href="/progresso"
+            >{$gameLayer === 'desligada'
+              ? 'Ver indicadores →'
+              : 'Ver extrato de XP →'}</a
+          >
         </div>
         {#if !view.progress.missions && !view.progress.finished.length}<div>
             <strong>Ainda pouco registrado</strong>

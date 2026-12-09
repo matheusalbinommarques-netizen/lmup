@@ -262,3 +262,64 @@ export async function discardDraftMissions(ids: number[]): Promise<number[]> {
   }
   return kept;
 }
+
+/**
+ * Restaura uma missão arquivada (PRD-015). Não mexe em progresso, recibos nem
+ * histórico; só devolve o cadastro ao planejamento. A rotina de onde ela saiu
+ * não é religada (o arquivamento a retirou de lá). Avulsa ainda pendente cuja
+ * data já passou volta sem dia, em vez de reaparecer como atrasada.
+ * Idempotente por `requestId`.
+ */
+export async function restoreArchivedTask(taskId: number, requestId: string) {
+  if (!/^[\w:-]{1,120}$/.test(requestId))
+    throw Error('Reabra a ação para tentar novamente.');
+  await db.transaction('rw', db.tables, async () => {
+    const prior = await db.productivityAudit.get(requestId);
+    if (prior) {
+      if (
+        prior.entityId !== `task:${taskId}` ||
+        prior.action !== 'task-restore'
+      )
+        throw Error('Identificador de operação já utilizado.');
+      return;
+    }
+    const task = await db.tasks.get(taskId);
+    if (!task) throw Error('Esta missão não está mais disponível.');
+    if (!task.archived) return;
+    const pending = !task.completed && task.status !== 'completed';
+    const once = !task.recurrence;
+    const plannedDate =
+      once && pending && task.plannedDate && task.plannedDate < dateKey()
+        ? null
+        : (task.plannedDate ?? null);
+    await db.tasks.update(taskId, {
+      archived: false,
+      planningPaused: false,
+      plannedDate,
+      definitionRevision: (task.definitionRevision ?? 0) + 1,
+      updatedAt: new Date().toISOString(),
+    });
+    await savePlanVersion((await db.tasks.get(taskId))!);
+    // A ocorrência única aberta num dia passado fica fora do savePlanVersion;
+    // sem isso ela continuaria suspensa e sumiria do plano ao ganhar um dia.
+    if (once)
+      for (const row of await db.occurrences
+        .where('taskId')
+        .equals(taskId)
+        .toArray())
+        if (row.planningSuspended && row.status !== 'completed')
+          await db.occurrences.put({
+            ...row,
+            planningSuspended: false,
+            revision: row.revision + 1,
+          });
+    await db.productivityAudit.add({
+      id: requestId,
+      entityId: `task:${taskId}`,
+      action: 'task-restore',
+      recordedAt: new Date().toISOString(),
+      before: { archived: true, plannedDate: task.plannedDate ?? null },
+      after: { archived: false, plannedDate },
+    });
+  });
+}

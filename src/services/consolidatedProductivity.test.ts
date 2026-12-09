@@ -6,10 +6,14 @@ import { saveTaskDefinition } from './taskDefinitionService';
 import {
   ensureOccurrence,
   recordProgress,
-  plannedOccurrences,
   makeOccurrence,
 } from './occurrenceService';
-import { changeToday, occurrenceEligibility } from './dailyPlanningService';
+import {
+  changeToday,
+  occurrenceEligibility,
+  todayRemovalKind,
+} from './dailyPlanningService';
+import { inboxView, setTaskDay } from './inbox';
 import {
   startOrResumeSession,
   startSelectedSession,
@@ -65,29 +69,39 @@ async function progress(
     executedAt: new Date().toISOString(),
   });
 }
-it('retira de hoje sem arquivar, descartar, apagar ou movimentar recursos e restaura após backup', async () => {
+// PRD-014 (decisão de 08/12): antes, "Remover de hoje" valia só para o dia e
+// a avulsa voltava sozinha amanhã. Agora a avulsa sem progresso vai para Sem
+// dia e espera um novo dia; repetições e rotinas continuam pulando só hoje.
+it('avulsa sem progresso sai de hoje para Sem dia sem arquivar, apagar ou movimentar recursos e sobrevive ao backup', async () => {
   const id = await create(),
     row = await ensureOccurrence(id),
     before = await readJourneySnapshot();
-  await changeToday({ row, action: 'remove', day, requestId: 'remove-one' });
+  expect(todayRemovalKind(row, before.tasks[0])).toBe('inbox');
+  expect(
+    await changeToday({ row, action: 'remove', day, requestId: 'remove-one' }),
+  ).toBe('inbox');
+  // Repetir o mesmo pedido não faz nada de novo.
+  expect(
+    await changeToday({ row, action: 'remove', day, requestId: 'remove-one' }),
+  ).toBe('inbox');
   let data = await readJourneySnapshot();
-  expect(data.tasks).toEqual(before.tasks);
+  expect(data.tasks[0]).toMatchObject({ id, plannedDate: null });
+  expect(data.tasks[0].archived).not.toBe(true);
   expect(data.events).toEqual(before.events);
   expect(data.profile).toEqual(before.profile);
-  expect(data.occurrences[0].status).toBe(row.status);
+  expect(data.executionRecords).toEqual(before.executionRecords);
   expect(todayView(data, day).planned).toHaveLength(0);
-  expect(todayView(data, day).removed).toHaveLength(1);
+  expect(todayView(data, day).removed).toHaveLength(0);
+  expect(inboxView(data, day).inbox.map((item) => item.task.id)).toContain(id);
   const copy = JSON.parse(JSON.stringify(await createJourneyBackup()));
   await restoreJourneyBackup(copy);
   data = await readJourneySnapshot();
-  expect(todayView(data, day).pending).toHaveLength(0);
-  await changeToday({
-    row: data.occurrences[0],
-    action: 'restore',
-    day,
-    requestId: 'restore-one',
-  });
-  expect(await plannedOccurrences(day, day)).toHaveLength(1);
+  expect(inboxView(data, day).inbox.map((item) => item.task.id)).toContain(id);
+  // Desfazer = dar o dia de volta pelo mesmo caminho do Sem dia.
+  await setTaskDay(id, { day }, 'back-to-today');
+  data = await readJourneySnapshot();
+  expect(todayView(data, day).planned.map((item) => item.taskId)).toEqual([id]);
+  expect(data.events).toEqual(before.events);
 });
 it('progresso parcial exige confirmação e permanece intacto inclusive dentro da sessão', async () => {
   const id = await create('Tempo', day, true),
@@ -124,13 +138,39 @@ it('progresso parcial exige confirmação e permanece intacto inclusive dentro d
   ).toHaveLength(1);
   expect(todayView(await readJourneySnapshot(), day).planned).toHaveLength(0);
 });
-it('retirada é diária e pontuais antigas entram automaticamente no plano seguinte', async () => {
-  const id = await create(),
-    row = await ensureOccurrence(id);
-  await changeToday({ row, action: 'remove', day, requestId: 'remove' });
+it('repetição pula só a ocorrência de hoje; avulsa tirada de hoje não volta sozinha amanhã', async () => {
+  const daily = await saveTaskDefinition({
+    title: 'Alongar',
+    requestId: 'daily-skip',
+    recurrence: { kind: 'daily', startDate: day },
+  });
+  const once = await create('Pagar conta');
+  let data = await readJourneySnapshot();
+  const rows = todayView(data, day).planned;
+  const dailyRow = rows.find((row) => row.taskId === daily)!;
+  const onceRow = rows.find((row) => row.taskId === once)!;
+  expect(
+    todayRemovalKind(
+      dailyRow,
+      data.tasks.find((task) => task.id === daily),
+    ),
+  ).toBe('skip');
+  expect(
+    await changeToday({
+      row: dailyRow,
+      action: 'remove',
+      day,
+      requestId: 'skip',
+    }),
+  ).toBe('skip');
+  await changeToday({ row: onceRow, action: 'remove', day, requestId: 'out' });
+  data = await readJourneySnapshot();
+  expect(todayView(data, day).removed.map((row) => row.taskId)).toEqual([
+    daily,
+  ]);
   vi.setSystemTime(new Date('2026-11-03T15:00:00'));
   const view = todayView(await readJourneySnapshot(), '2026-11-03');
-  expect(view.planned.map((item) => item.id)).toContain(row.id);
+  expect(view.planned.map((item) => item.taskId)).toEqual([daily]);
   expect(view.old).toEqual([]);
   expect(view.removed).toHaveLength(0);
 });
@@ -464,3 +504,49 @@ it.each([false, true])(
     ).toHaveLength(1);
   },
 );
+
+it('avulsa com progresso tirada só de hoje continua localizável, volta pela lista "Fora de hoje" e reaparece amanhã', async () => {
+  const id = await create('Relatório parcial', day, true),
+    row = await ensureOccurrence(id);
+  await progress(row.id, 10);
+  const current = (await db.occurrences.get(row.id))!;
+  let data = await readJourneySnapshot();
+  expect(todayRemovalKind(current, data.tasks[0])).toBe('today');
+  expect(
+    await changeToday({
+      row: current,
+      action: 'remove',
+      day,
+      requestId: 'today-only',
+      acknowledged: true,
+    }),
+  ).toBe('today');
+  data = await readJourneySnapshot();
+  // Fora do plano de hoje, mas na lista "Fora de hoje" e com o cadastro intacto.
+  expect(todayView(data, day).planned).toHaveLength(0);
+  expect(todayView(data, day).removed.map((item) => item.taskId)).toEqual([id]);
+  expect(data.tasks[0]).toMatchObject({ plannedDate: day });
+  expect(data.occurrences[0]).toMatchObject({ value: 10, status: 'partial' });
+  // "Devolver a hoje" traz de volta com o progresso.
+  await changeToday({
+    row: (await db.occurrences.get(row.id))!,
+    action: 'restore',
+    day,
+    requestId: 'back',
+  });
+  data = await readJourneySnapshot();
+  expect(todayView(data, day).planned.map((item) => item.taskId)).toEqual([id]);
+  // Sem desfazer, ela volta sozinha no dia seguinte, com o progresso.
+  await changeToday({
+    row: (await db.occurrences.get(row.id))!,
+    action: 'remove',
+    day,
+    requestId: 'today-only-2',
+    acknowledged: true,
+  });
+  vi.setSystemTime(new Date('2026-11-03T15:00:00'));
+  const tomorrow = todayView(await readJourneySnapshot(), '2026-11-03');
+  expect(tomorrow.planned.find((item) => item.taskId === id)).toMatchObject({
+    value: 10,
+  });
+});

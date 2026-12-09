@@ -7,6 +7,7 @@ import { getActiveCompanionBuffs } from './companionService';
 import { calculateReward } from './rewardService';
 import { readAchievementStats } from './productivityAchievements';
 import {
+  invalidPlanningTasks,
   projectCurrentOccurrences,
   readPlanningData,
 } from './occurrenceService';
@@ -79,6 +80,8 @@ export async function readJourneySnapshot() {
       plannedToday,
       achievementReceipts,
       achievementStats,
+      // Cadastros fora das regras ficam fora do plano e são avisados (PRD-090).
+      invalidTasks: invalidPlanningTasks(tasks),
       companion,
       rewards,
       mods,

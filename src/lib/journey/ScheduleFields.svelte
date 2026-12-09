@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { dateKey } from '$services/rewardService';
   import { addCalendarDays } from '$services/calendar';
   import { WEEKDAYS } from '$services/recurrence';
@@ -85,8 +86,10 @@
   {#if kind !== 'none'}<p class="lmu-hint">
       Repetir a partir de {plannedDate
         ? `em ${plannedDate.split('-').reverse().join('/')}`
-        : 'hoje'}. Cada dia previsto tem uma única recompensa. Dias não
-      realizados não acumulam pendências.
+        : 'hoje'}.{$gameLayer === 'desligada'
+        ? ''
+        : ' Cada dia previsto tem uma única recompensa.'} Dias não realizados não
+      acumulam pendências.
     </p>{/if}
   {#if review}<p class="lmu-hint">
       Esta missão usa revisão espaçada. Desative a revisão para transformá-la em

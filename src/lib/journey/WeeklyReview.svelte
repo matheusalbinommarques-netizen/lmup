@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { onMount } from 'svelte';
   import { liveQuery } from 'dexie';
   import { goto } from '$app/navigation';
@@ -153,7 +154,7 @@
           ? idea.current
             ? `“${title}” passa de ${idea.current} para ${idea.suggested} de hoje em diante. Os dias passados ficam como estão.`
             : `“${title}” passa a ter hora fixa às ${idea.suggested} de hoje em diante. Os dias passados ficam como estão.`
-          : `“${title}” passa a ter duração de ${idea.suggested} min de hoje em diante, para planejar o dia. XP e histórico não mudam.`,
+          : `“${title}” passa a ter duração de ${idea.suggested} min de hoje em diante, para planejar o dia. ${$gameLayer === 'desligada' ? 'O histórico não muda.' : 'XP e histórico não mudam.'}`,
       run: () =>
         run(
           () =>
@@ -514,8 +515,10 @@
                 : `“${idea.task.title}” não tem duração (conta 15 min*), e as últimas ${idea.samples.length} conclusões medidas levaram ${minutesText(idea.samples)}.`}
             </p>
             <p class="muted small">
-              É uma estimativa para planejar o dia, não uma meta: levar mais ou
-              menos tempo não muda XP.
+              É uma estimativa para planejar o dia, não uma meta{$gameLayer ===
+              'desligada'
+                ? '.'
+                : ': levar mais ou menos tempo não muda XP.'}
             </p>{/if}
           <div class="choices">
             <Button

@@ -107,3 +107,21 @@ export function saveTimer(id: string, state: TimerState | null): void {
     // A blocked storage only loses the timer after a reload.
   }
 }
+
+/**
+ * Medição pendente do cronômetro de uma ocorrência, para concluir fora da
+ * tela de execução (linha do Hoje, Lista) sem descartar o tempo (PRD-091).
+ * Vazio quando o cronômetro está desligado.
+ */
+export function pendingMeasurement(
+  id: string,
+  now: Date,
+): { minutes?: number | null; startedAt?: string } {
+  const state = readTimer(id);
+  if (!state) return {};
+  const measured = measurement(state, now);
+  return {
+    minutes: measured.minutes,
+    ...(measured.startedAt ? { startedAt: measured.startedAt } : {}),
+  };
+}

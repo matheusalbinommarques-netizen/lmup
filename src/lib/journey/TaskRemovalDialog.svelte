@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import type { Task } from '$services/db';
   import {
     previewTaskRemoval,
@@ -93,9 +94,9 @@
           atividades serão preservadas.
         </p>
         <p>
-          {preview.receipts} recibos contábeis serão mantidos sem título, notas ou
-          vínculo com a missão para preservar XP, ouro, comida, níveis e saldos. Não
-          haverá recompensa nem estorno.
+          {$gameLayer === 'desligada'
+            ? `${preview.receipts} registros de conclusão serão mantidos sem título, notas ou vínculo com a missão, para os totais continuarem certos.`
+            : `${preview.receipts} recibos contábeis serão mantidos sem título, notas ou vínculo com a missão para preservar XP, ouro, comida, níveis e saldos. Não haverá recompensa nem estorno.`}
         </p>
         <p>
           As cópias locais de recuperação também serão limpas. Um registro de
@@ -109,8 +110,11 @@
         </p>{/if}
     {:else}
       <p>
-        Esta missão será arquivada e sairá das atividades ativas. Seu histórico,
-        notas, XP e recompensas serão preservados.
+        Esta missão será arquivada e sairá das atividades ativas. Seu histórico{$gameLayer ===
+        'desligada'
+          ? ' e as notas serão preservados'
+          : ', notas, XP e recompensas serão preservados'}. Dá para restaurar
+        depois em Missões (menu ⋯ › Arquivadas).
       </p>
       <ul>
         {#each preview.reasons as reason (reason)}<li>{reason}</li>{/each}

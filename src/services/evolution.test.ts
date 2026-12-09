@@ -141,6 +141,38 @@ describe('Evolução: projetos ativos', () => {
     expect(view.completedProjects).toBe(1);
   });
 
+  it('próxima ação ignora repetições e missões de rotina ligadas ao projeto', () => {
+    const view = evolutionView(
+      base({
+        projects: [project(1, { stages: [{ id: 'a', title: 'A' }] })],
+        tasks: [
+          task(5, {
+            projectId: 1,
+            projectStageId: 'a',
+            routineId: 'manha',
+            recurrence: { kind: 'daily', startDate: TODAY },
+          }),
+          task(6, {
+            projectId: 1,
+            recurrence: { kind: 'daily', startDate: TODAY },
+          }),
+          task(7, { projectId: 1, reviewEnabled: true }),
+          task(9, { projectId: 1 }),
+        ],
+      }),
+      TODAY,
+    );
+    expect(view.projects[0].next).toEqual({ taskId: 9, title: 'Missão 9' });
+    const onlyRoutine = evolutionView(
+      base({
+        projects: [project(1)],
+        tasks: [task(5, { projectId: 1, routineId: 'manha' })],
+      }),
+      TODAY,
+    );
+    expect(onlyRoutine.projects[0].next).toBeNull();
+  });
+
   it('marca "no dia de hoje" e data futura da próxima ação', () => {
     const tasks = [
       task(10, { projectId: 1 }),

@@ -4,6 +4,7 @@ import {
   formatElapsed,
   measurement,
   pauseTimer,
+  pendingMeasurement,
   readTimer,
   resumeTimer,
   saveTimer,
@@ -60,4 +61,16 @@ it('sobrevive a recarregar e ignora estado adulterado', () => {
   expect(readTimer('occ-2')).toBeNull();
   saveTimer('occ-1', null);
   expect(readTimer('occ-1')).toBeNull();
+});
+
+it('concluir fora da execução leva o tempo medido; sem cronômetro não inventa tempo', () => {
+  expect(pendingMeasurement('mission:1:once', at('15:00:00'))).toEqual({});
+  saveTimer(
+    'mission:1:once',
+    pauseTimer(startTimer(at('14:30:00')), at('14:42:30')),
+  );
+  expect(pendingMeasurement('mission:1:once', at('15:00:00'))).toEqual({
+    minutes: 12.5,
+    startedAt: at('14:30:00').toISOString(),
+  });
 });

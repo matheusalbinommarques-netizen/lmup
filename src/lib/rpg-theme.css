@@ -141,7 +141,8 @@
     var(--rpg-bevel),
     0 3px 8px #0008,
     0 0 12px #bc853017;
-  font-family: var(--lmu-display);
+  /* Ações na fonte de interface (D-12); Cormorant fica nos títulos. */
+  font-family: var(--lmu-font);
   font-size: 1.05rem;
   font-weight: 600;
   text-shadow: 0 2px 2px #000;

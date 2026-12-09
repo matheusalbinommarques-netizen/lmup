@@ -113,23 +113,33 @@ test('Hoje separa atividades antigas, conclusões realizadas e retirada persiste
   await other.clock.setFixedTime(new Date(today + 'T15:00:00-03:00'));
   await other.goto('/');
   const before = await state(page);
-  await homeAction(page, 'Plano atual', 'Remover de hoje');
-  await expect(
-    page.getByRole('dialog', { name: 'Remover somente de hoje?', exact: true }),
-  ).toHaveCount(0);
+  // PRD-014 (08/12): avulsa sem progresso sai de hoje para Sem dia (antes
+  // voltava sozinha amanhã, pela lista "Removidas de hoje").
+  await homeAction(page, 'Plano atual', 'Mover para Sem dia');
+  await expect(page.getByRole('dialog', { name: /Sem dia\?/ })).toHaveCount(0);
+  await expect(page.locator('.journey-banner')).toContainText(
+    'Movida para Sem dia',
+  );
+  await expect(page.locator('.next-mission')).not.toContainText('Plano atual');
+  await page
+    .locator('.journey-banner')
+    .getByRole('button', { name: 'Desfazer', exact: true })
+    .click();
+  await expect(page.locator('.next-mission')).toContainText('Plano atual');
+  await homeAction(page, 'Plano atual', 'Mover para Sem dia');
   await expect(page.locator('.next-mission')).not.toContainText('Plano atual');
   await expect(other.locator('.next-mission')).not.toContainText('Plano atual');
   await page.reload();
   await expect(page.locator('.next-mission')).not.toContainText('Plano atual');
+  await expect(page.getByText(/Fora de hoje \(/)).toHaveCount(0);
   const after = await state(page);
   expect(after.profile).toEqual(before.profile);
   expect(after.activityEvents).toEqual(before.activityEvents);
-  expect(after.tasks).toEqual(before.tasks);
-  await page.getByText('Removidas de hoje (1)', { exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Devolver a hoje', exact: true })
-    .click();
-  await expect(page.locator('.next-mission')).toContainText('Plano atual');
+  const moved = after.tasks.find((task) => task.title === 'Plano atual');
+  expect(moved).toMatchObject({ plannedDate: null });
+  expect(moved.archived).not.toBe(true);
+  await page.goto('/missoes?view=semdia');
+  await expect(page.getByText('Plano atual').first()).toBeVisible();
   await other.close();
 });
 test('reagendar atividade parcial preserva recursos e a seleção explica indisponibilidade', async ({

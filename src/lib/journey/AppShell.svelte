@@ -42,7 +42,17 @@
   const path = $derived(page.url.pathname);
   const current = $derived(activeDestination(path));
   const tab = $derived(journeyTab(path));
+  // Camada Desligada (PRD-006): as telas do jogo não abrem nem por endereço
+  // direto. Nada é apagado; ligar a camada traz tudo de volta.
+  const gameOff = $derived(
+    $gameLayer === 'desligada' && (!!tab || path === '/cla'),
+  );
 </script>
+
+<svelte:head
+  >{#if gameOff}<title>Camada de jogo desligada · Level Me Up</title
+    >{/if}</svelte:head
+>
 
 <div
   class="lmu-design journey-shell rpg-theme visual-shell"
@@ -115,17 +125,32 @@
       >
     </header>
     <main id="journey-main" tabindex="-1">
-      {#if tab}<nav class="journey-tabs" aria-label="Jornada">
-          {#each journeyTabs as item (item.href)}<a
-              href={item.href}
-              aria-current={tab === item.href ? 'page' : undefined}
-              >{item.label}</a
-            >{/each}
-        </nav>{/if}
-      {#if path === '/cla'}<p class="journey-banner">
-          Esta tela demonstra uma ideia de Clã. Os participantes e dados são
-          exemplos; não há conexão social ativa.
-        </p>{/if}{@render children()}
+      {#if gameOff}<section class="journey-game-off rpg-frame">
+          <h1>A camada de jogo está desligada</h1>
+          <p>
+            Esta tela é do jogo e fica escondida na camada Desligada. Nada foi
+            apagado: o que é do jogo continua guardado e volta se você mudar a
+            camada.
+          </p>
+          <p class="journey-game-off-actions">
+            <a class="lmu-button lmu-button--primary lmu-button--m" href="/"
+              >Voltar ao Hoje</a
+            ><a class="journey-link" href="/config"
+              >Mudar a camada em Configurações</a
+            >
+          </p>
+        </section>{:else}
+        {#if tab}<nav class="journey-tabs" aria-label="Jornada">
+            {#each journeyTabs as item (item.href)}<a
+                href={item.href}
+                aria-current={tab === item.href ? 'page' : undefined}
+                >{item.label}</a
+              >{/each}
+          </nav>{/if}
+        {#if path === '/cla'}<p class="journey-banner">
+            Esta tela demonstra uma ideia de Clã. Os participantes e dados são
+            exemplos; não há conexão social ativa.
+          </p>{/if}{@render children()}{/if}
     </main>
   </div>
   <nav

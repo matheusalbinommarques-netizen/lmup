@@ -406,3 +406,16 @@
   .rpg-trim {
   display: none !important;
 }
+
+/* Tela do jogo com a camada Desligada (PRD-006). */
+.visual-shell .journey-game-off {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 1.5rem;
+}
+.visual-shell .journey-game-off-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}

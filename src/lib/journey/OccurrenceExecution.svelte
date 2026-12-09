@@ -474,7 +474,9 @@
     <details>
       <summary>Histórico desta ocorrência</summary>
       <p>
-        {row.actualMinutes ?? 0} minutos realizados registrados · {changes.filter(
+        {(row.actualMinutes ?? 0).toLocaleString('pt-BR', {
+          maximumFractionDigits: 1,
+        })} minutos realizados registrados · {changes.filter(
           (entry) => entry.action === 'reschedule',
         ).length} reagendamentos.
       </p>

@@ -6,7 +6,10 @@
   import {
     changeToday,
     dayChangeNeedsConfirmation,
+    todayRemovalKind,
   } from '$services/dailyPlanningService';
+  import { setTaskDay } from '$services/inbox';
+  import { removalLabel, removalMessage } from './todayRemoval';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import { addCalendarDays } from '$services/calendar';
@@ -32,8 +35,11 @@
   import { getLevelStateFromTotalXp } from '$services/progression';
   import { guardUpdates } from './guardUpdates';
   import DayRow from '$lib/ui/DayRow.svelte';
+  import InvalidTasksNotice from './InvalidTasksNotice.svelte';
+  import { dayLabel } from '$services/capture';
   import { canCompleteInline, inFocus, staleDays } from '$services/dayRow';
   import { completeTask, undoTask } from '$services/taskService';
+  import { pendingMeasurement, readTimer, saveTimer } from './executionTimer';
   import {
     clock,
     dayTimeline,
@@ -157,6 +163,28 @@
     actionOpen = true;
     dayAction = { row, action, requiresConfirmation: confirm };
   }
+  // Tirar de hoje depende do contexto (PRD-014): repetição pula só hoje,
+  // avulsa sem progresso vai para Sem dia, avulsa com progresso sai só hoje.
+  const removalOf = (row: Occurrence) =>
+    todayRemovalKind(
+      row,
+      data?.tasks.find((item) => item.id === row.taskId),
+    );
+  let undoDay = $state<{ taskId: number } | null>(null);
+  async function backToToday() {
+    if (!undoDay || busy) return;
+    busy = true;
+    try {
+      await setTaskDay(undoDay.taskId, { day: today }, crypto.randomUUID());
+      notice = 'Missão devolvida a hoje.';
+      undoDay = null;
+    } catch (cause) {
+      actionError =
+        cause instanceof Error ? cause.message : 'Não foi possível desfazer.';
+    } finally {
+      busy = false;
+    }
+  }
   async function applyAction(
     row: Occurrence,
     action: 'remove' | 'restore' | 'reschedule',
@@ -165,8 +193,9 @@
     if (busy) return;
     busy = true;
     actionError = '';
+    undoDay = null;
     try {
-      await changeToday({
+      const kind = await changeToday({
         row,
         action,
         day: today,
@@ -176,12 +205,15 @@
       });
       actionOpen = false;
       dayAction = undefined;
+      if (kind === 'inbox') undoDay = { taskId: row.taskId };
       notice =
         action === 'remove'
-          ? 'Removida de hoje. Cadastro, progresso e recompensas preservados.'
+          ? removalMessage(kind, true)
           : action === 'restore'
             ? 'Ocorrência devolvida ao planejamento.'
-            : 'Ocorrência reagendada. Progresso e recompensas preservados.';
+            : $gameLayer === 'desligada'
+              ? 'Ocorrência reagendada. Progresso preservado.'
+              : 'Ocorrência reagendada. Progresso e recompensas preservados.';
     } catch (cause) {
       actionError =
         cause instanceof Error
@@ -255,7 +287,14 @@
       important: (row.importance ?? task?.importance) === 'high',
       recurring: !!task?.recurrence,
       canComplete: canCompleteInline(task, row, today),
-      support: [row.estimatedMinutes ? `${row.estimatedMinutes} min` : '', area]
+      support: [
+        // Repetição de outro dia que segue aberta: diz de quando é (PRD-025).
+        task?.recurrence && row.originDate < today && row.status !== 'completed'
+          ? `de ${dayLabel(row.originDate, today).toLocaleLowerCase('pt-BR')}`
+          : '',
+        row.estimatedMinutes ? `${row.estimatedMinutes} min` : '',
+        area,
+      ]
         .filter(Boolean)
         .join(' · '),
     };
@@ -505,21 +544,35 @@
     showAllStalled ? stalled : stalled.slice(0, 3),
   );
   let lastDone = $state<{ title: string; taskId: number; eventId: string }>();
+  // O cronômetro vive no navegador; `at` só faz a linha reler a cada minuto.
+  function timerOf(id: string, at: Date) {
+    void at;
+    const state = typeof window === 'undefined' ? null : readTimer(id);
+    return state ? (state.runningSince ? 'running' : 'paused') : null;
+  }
   async function quickComplete(row: Occurrence) {
     if (busy) return;
     busy = true;
     error = '';
     try {
       const task = data?.tasks.find((item) => item.id === row.taskId);
+      // O cronômetro ligado na execução vai junto (PRD-091).
+      const measured = pendingMeasurement(row.id, new Date());
       const event = await completeTask(row.taskId, {
         occurrenceDate: task?.recurrence ? today : undefined,
+        ...measured,
       });
+      if (event) saveTimer(row.id, null);
       lastDone = event
         ? { title: row.title, taskId: row.taskId, eventId: event.id }
         : undefined;
       notice = event
-        ? ''
-        : 'Esta missão já estava concluída. Sua recompensa foi preservada.';
+        ? measured.minutes
+          ? `Tempo do cronômetro registrado: ${String(measured.minutes).replace('.', ',')} min.`
+          : ''
+        : $gameLayer === 'desligada'
+          ? 'Esta missão já estava concluída.'
+          : 'Esta missão já estava concluída. Sua recompensa foi preservada.';
     } catch (cause) {
       error =
         cause instanceof Error ? cause.message : 'Não foi possível concluir.';
@@ -608,7 +661,13 @@
   {#if error}<p class="journey-error" role="alert">
       {error} <a href="/" data-sveltekit-reload>Tentar novamente</a>
     </p>{/if}
-  {#if notice}<p class="journey-banner" role="status">{notice}</p>{/if}
+  {#if notice}<p class="journey-banner" role="status">
+      {notice}{#if undoDay}
+        <Button variant="quiet" disabled={busy} onclick={backToToday}
+          >Desfazer</Button
+        >{/if}
+    </p>{/if}
+  <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
       <span class="undo-text"
@@ -720,7 +779,7 @@
                 variant="quiet"
                 disabled={busy}
                 onclick={() => chooseAction(next!, 'remove')}
-                >Remover de hoje</Button
+                >{removalLabel(removalOf(next))}</Button
               ><Button
                 variant="quiet"
                 disabled={busy}
@@ -814,6 +873,7 @@
                 important={info?.important}
                 staleDays={info?.stale}
                 focus={info?.focus}
+                timer={timerOf(row.id, now)}
                 recurring={info?.recurring}
                 state={isDone
                   ? 'done'
@@ -859,7 +919,7 @@
                         variant="quiet"
                         disabled={busy}
                         onclick={() => chooseAction(row, 'remove')}
-                        >Remover de hoje</Button
+                        >{removalLabel(removalOf(row))}</Button
                       ><Button
                         variant="quiet"
                         disabled={busy}
@@ -1053,7 +1113,7 @@
         </p>{/if}
     </section>
     {#if view?.removed.length}<details class="rpg-frame today-secondary">
-        <summary>Removidas de hoje ({view.removed.length})</summary>
+        <summary>Fora de hoje ({view.removed.length})</summary>
         <p class="lmu-hint">
           Não são sugeridas novamente hoje. Cadastro e execução permanecem
           preservados.
@@ -1085,7 +1145,7 @@
 <Dialog
   bind:open={actionOpen}
   title={dayAction?.action === 'remove'
-    ? 'Remover somente de hoje?'
+    ? `${removalLabel(removalOf(dayAction.row))}?`
     : 'Reagendar ocorrência'}
 >
   {#if dayAction}<p>{dayAction.row.title}</p>
@@ -1104,7 +1164,7 @@
         disabled={busy}
         onclick={() => applyAction(dayAction!.row, dayAction!.action, true)}
         >{dayAction.action === 'remove'
-          ? 'Remover de hoje'
+          ? removalLabel(removalOf(dayAction.row))
           : 'Confirmar reagendamento'}</Button
       ><Button
         variant="quiet"

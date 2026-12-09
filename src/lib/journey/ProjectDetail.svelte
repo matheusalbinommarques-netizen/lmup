@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { guardUpdates } from './guardUpdates';
   import { onMount } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
@@ -186,7 +187,9 @@
           variant="secondary"
           disabled={busy}
           onclick={() => status('em_andamento')}
-          >Reabrir e estornar bônus</Button
+          >{$gameLayer === 'desligada'
+            ? 'Reabrir projeto'
+            : 'Reabrir e estornar bônus'}</Button
         >{:else}<Button
           variant="secondary"
           disabled={busy}
@@ -211,10 +214,10 @@
         {#if !project.rewardGranted}+{bonus.xp} XP · +{bonus.gold} Ouro · +{bonus.food}
           Comida.{/if} Base de 10% do XP das missões, acrescida do equipamento de
         projeto. Dividir em mais tarefas não aumenta esse percentual.
-      </p>{/if}{#if project.rewardGranted}<p class="lmu-hint">
-        Reabrir estorna somente o bônus do projeto. Recompensas das missões e
-        suas notas são preservadas. Se o bônus já foi gasto, a operação será
-        recusada.
+      </p>{/if}{#if project.rewardGranted}<p class="lmu-hint" data-game="xp">
+        Reabrir estorna somente o bônus do projeto; o que dele já foi gasto vira
+        débito, compensado pelos próximos ganhos. Recompensas das missões e suas
+        notas são preservadas.
       </p>{/if}</Card
   >
   <div class="journey-section-heading">
@@ -272,6 +275,8 @@
     snapshot={data}
     defaultProjectId={project.id}
     defaultStageId={stageId || null}
+    defaultAreaId={project.areaId ?? undefined}
+    defaultPlannedDate=""
   /><Dialog bind:open={associate} dismissible={!busy} title="Associar missão"
     ><form onsubmit={link}>
       <label class="journey-label"

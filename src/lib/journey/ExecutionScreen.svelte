@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { dayHoursOf } from '$services/firstUse';
   /**
    * Uma tela de execução (lote 3, design "LMUP Fluxos" E1–E4). Serves a
@@ -449,7 +450,9 @@
       await undoTask(row.taskId, event.id);
       done = undefined;
       notice =
-        'Conclusão desfeita. O que já foi ganho vira débito, compensado pelos próximos ganhos.';
+        $gameLayer === 'desligada'
+          ? 'Conclusão desfeita. O registro anterior fica no histórico.'
+          : 'Conclusão desfeita. O que já foi ganho vira débito, compensado pelos próximos ganhos.';
     });
   }
 
@@ -622,7 +625,9 @@
         {#if closed}
           <p class="banner">
             {row.status === 'completed'
-              ? 'Esta missão já está concluída. A recompensa foi preservada.'
+              ? $gameLayer === 'desligada'
+                ? 'Esta missão já está concluída.'
+                : 'Esta missão já está concluída. A recompensa foi preservada.'
               : 'Esta missão está fora do planejamento ativo.'}
           </p>
           <div class="actions">
@@ -759,7 +764,7 @@
               </p>{/if}
             <Button
               class="big conclude"
-              disabled={busy || !stepsReady || notesSaving}
+              disabled={busy || !stepsReady}
               onclick={conclude}>Concluir</Button
             >
             {#if canPart}<Button

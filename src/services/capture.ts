@@ -294,6 +294,47 @@ export function dayLabel(date: string, today: string): string {
     : `${label} ${date.slice(0, 4)}`;
 }
 
+/**
+ * Data escrita sem ano que caiu no ano seguinte porque a deste ano já
+ * passou (D-10). A regra fica; a prévia avisa antes de confirmar.
+ */
+export function rolledToNextYear(capture: Capture, today: string): boolean {
+  return (
+    capture.destination.kind === 'day' &&
+    capture.destination.date.slice(0, 4) > today.slice(0, 4) &&
+    capture.tokens.some(
+      (token) =>
+        token.kind === 'date' &&
+        /\d/.test(token.text) &&
+        !/\d{4}/.test(token.text),
+    )
+  );
+}
+
+/**
+ * "Era este ano" (D-10): reescreve a data sem ano que foi para o ano seguinte
+ * com o ano corrente, no próprio texto ("05/12" → "05/12/2026"; "dia 5" em
+ * dezembro → "05/12/2026"). A data pode ficar no passado: foi o que a pessoa
+ * pediu. Sem data que tenha virado de ano, devolve o texto como está.
+ */
+export function keepCurrentYear(
+  text: string,
+  capture: Capture,
+  today: string,
+): string {
+  if (!rolledToNextYear(capture, today)) return text;
+  const token = capture.tokens.find(
+    (item) =>
+      item.kind === 'date' && /\d/.test(item.text) && !/\d{4}/.test(item.text),
+  );
+  if (!token) return text;
+  const full = /(\d{1,2})\/(\d{1,2})/.exec(token.text);
+  const day = full ? full[1] : /\d{1,2}/.exec(token.text)![0];
+  const month = full ? full[2] : today.slice(5, 7);
+  const date = `${day.padStart(2, '0')}/${month.padStart(2, '0')}/${today.slice(0, 4)}`;
+  return text.slice(0, token.start) + date + text.slice(token.end);
+}
+
 export function destinationLabel(capture: Capture, today: string): string {
   const { destination } = capture;
   if (destination.kind === 'someday') return 'Algum dia';

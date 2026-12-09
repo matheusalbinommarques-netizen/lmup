@@ -30,10 +30,13 @@
     defaultStageId,
     starter,
     defaultAreaId,
+    defaultPlannedDate,
     routineContext,
     allowSaveAnother = true,
   }: {
     defaultAreaId?: number;
+    /** Data inicial de uma missão nova; '' deixa a missão sem dia. Padrão: hoje. */
+    defaultPlannedDate?: string;
     routineContext?: { name: string; startDate: string; days: number[] };
     allowSaveAnother?: boolean;
     starter?: MissionStarter;
@@ -173,7 +176,7 @@
         area = String(editTask?.areaId ?? defaultAreaId ?? 0);
         plannedDate = editTask
           ? (editTask.plannedDate ?? editTask.recurrence?.startDate ?? '')
-          : dateKey();
+          : (defaultPlannedDate ?? dateKey());
         recurrenceKind = editTask?.recurrence?.kind ?? 'none';
         recurrenceDays = [...(editTask?.recurrence?.days ?? [1])];
         pinned = editTask?.pinned ?? false;

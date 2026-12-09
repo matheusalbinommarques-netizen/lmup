@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { operationalRow } from '$services/operationalPlanning';
   import { todayView } from './todayView';
   import { countLabel } from '$lib/plural';
@@ -9,7 +10,9 @@
   import {
     changeToday,
     dayChangeNeedsConfirmation,
+    todayRemovalKind,
   } from '$services/dailyPlanningService';
+  import { removalLabel, removalMessage } from './todayRemoval';
   import { makeOccurrence } from '$services/occurrenceService';
   import type { Occurrence } from '$services/productivityTypes';
   import SessionSelection from './SessionSelection.svelte';
@@ -35,6 +38,8 @@
   import type { Resources } from '$services/productivityTypes';
   import { isPersonalTask } from '$services/personalTaskDeletion';
   import type { RemovalMode } from '$services/taskRemoval';
+  import { restoreArchivedTask } from '$services/taskRemoval';
+  import InvalidTasksNotice from './InvalidTasksNotice.svelte';
   import type { ActivityEvent } from '$services/db';
   import {
     MISSION_SESSION_KEY,
@@ -58,26 +63,32 @@
   import RpgTrim from '$lib/ui/RpgTrim.svelte';
   import ProductivityWorkspace from './ProductivityWorkspace.svelte';
   import { ensureOccurrence } from '$services/occurrenceService';
+  import { pendingMeasurement, saveTimer } from './executionTimer';
   import { fraction } from '$services/productivityRules';
   let todayRemovalOpen = $state(false),
     removalRows = $state<Occurrence[]>([]);
+  const todayRowsOf = (task: Task) =>
+    data?.plannedToday.filter(
+      (row) => row.taskId === task.id && row.status !== 'completed',
+    ) ?? [];
+  // Tirar de hoje depende do contexto (PRD-014): repetição pula só hoje,
+  // avulsa sem progresso vai para Sem dia, avulsa com progresso sai só hoje.
+  const removalLabelOf = (task: Task) =>
+    removalLabel(todayRemovalKind(todayRowsOf(task)[0] ?? { value: 0 }, task));
   async function removeToday(task: Task) {
-    const rows =
-      data?.plannedToday.filter(
-        (row) => row.taskId === task.id && row.status !== 'completed',
-      ) ?? [];
+    const rows = todayRowsOf(task);
     const candidates = rows.length ? rows : [makeOccurrence(task, today)];
     if (
       candidates.length === 1 &&
       !(await dayChangeNeedsConfirmation(candidates[0].id))
     ) {
-      await changeToday({
+      const kind = await changeToday({
         row: candidates[0],
         action: 'remove',
         day: today,
         requestId: crypto.randomUUID(),
       });
-      notice = 'Removida de hoje; cadastro e progresso preservados.';
+      notice = removalMessage(kind, false);
       return;
     }
     removalRows = candidates;
@@ -85,7 +96,7 @@
   }
   async function confirmTodayRemoval(row: Occurrence) {
     try {
-      await changeToday({
+      const kind = await changeToday({
         row,
         action: 'remove',
         day: today,
@@ -94,7 +105,7 @@
       });
       removalRows = removalRows.filter((item) => item.id !== row.id);
       todayRemovalOpen = removalRows.length > 0;
-      notice = 'Removida de hoje; sessão, progresso e recompensas preservados.';
+      notice = `${removalMessage(kind, false)} Sessão e progresso preservados.`;
     } catch (cause) {
       error =
         cause instanceof Error ? cause.message : 'Não foi possível retirar.';
@@ -270,6 +281,9 @@
   const scheduledToday = (task: Task) =>
     !!data &&
     todayView(data, today).planned.some((row) => row.taskId === task.id);
+  const removedToday = (task: Task) =>
+    !!data &&
+    todayView(data, today).removed.some((row) => row.taskId === task.id);
   const completedToday = (task: Task) =>
     !!data?.events.some(
       (event) =>
@@ -495,7 +509,8 @@
     notice = '';
     try {
       await work();
-      notice = message;
+      // Um aviso mais específico dado pela própria ação prevalece.
+      if (message && !notice) notice = message;
     } catch (cause) {
       error =
         cause instanceof Error
@@ -508,17 +523,28 @@
   async function complete(task: Task) {
     const scroll = window.scrollY;
     await act(String(task.id), async () => {
+      // O cronômetro ligado na execução vai junto (PRD-091).
+      const timed = data?.plannedToday.find(
+        (row) => row.taskId === task.id && row.status !== 'completed',
+      )?.id;
       const event = await completeTask(task.id!, {
         occurrenceDate: task.recurrence ? today : undefined,
+        ...(timed ? pendingMeasurement(timed, new Date()) : {}),
       });
+      if (event && timed) saveTimer(timed, null);
       if (event) {
         completion = { title: task.title, event };
         await tick();
         window.scrollTo({ top: scroll });
-        notice = 'Missão concluída. Sua recompensa foi registrada.';
+        notice =
+          $gameLayer === 'desligada'
+            ? 'Missão concluída.'
+            : 'Missão concluída. Sua recompensa foi registrada.';
       } else
         notice =
-          'Esta ocorrência já foi registrada. Sua recompensa foi preservada.';
+          $gameLayer === 'desligada'
+            ? 'Esta ocorrência já foi registrada.'
+            : 'Esta ocorrência já foi registrada. Sua recompensa foi preservada.';
     });
   }
   function create() {
@@ -613,11 +639,14 @@
     >
   </header>
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
+  <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
   <p role="status" class="journey-save-status">{notice}</p>
   {#if completion}<aside
       class="completion-feedback"
       role="status"
-      aria-label="Recompensa da conclusão"
+      aria-label={$gameLayer === 'desligada'
+        ? 'Conclusão registrada'
+        : 'Recompensa da conclusão'}
     >
       <ApprovedIcon name="concluida" size={28} />
       <div>
@@ -1080,7 +1109,9 @@
                         ? `${todayRows.length ? 'Hoje' : formatCalendar(nextPlannedDate(task, today) ?? task.recurrence.startDate)} · ${recurrenceLabel(task)}`
                         : task.plannedDate
                           ? task.plannedDate <= today
-                            ? 'Planejada para hoje'
+                            ? removedToday(task)
+                              ? 'Fora de hoje · volta ao plano amanhã'
+                              : 'Planejada para hoje'
                             : formatCalendar(task.plannedDate)
                           : recurrenceLabel(task)}</small
                   >
@@ -1127,9 +1158,25 @@
                       recurring={!!task.recurrence}
                       disabled={pending.length > 0}
                     />{/if}
-                  {#if task.archived}<a
-                      class="journey-link"
-                      href={`/missao/${task.id}`}>Ver registros</a
+                  {#if task.archived}<Button
+                      variant="quiet"
+                      disabled={pending.includes(String(task.id))}
+                      onclick={() =>
+                        act(
+                          String(task.id),
+                          () =>
+                            restoreArchivedTask(
+                              task.id!,
+                              `restore:${task.id}:${crypto.randomUUID()}`,
+                            ),
+                          task.completed || task.recurrence || !task.plannedDate
+                            ? 'Missão restaurada.'
+                            : task.plannedDate < today
+                              ? 'Missão restaurada sem dia: a data dela já passou.'
+                              : 'Missão restaurada no plano.',
+                        )}>Restaurar</Button
+                    ><a class="journey-link" href={`/missao/${task.id}`}
+                      >Ver registros</a
                     >{:else}
                     <Button
                       variant="quiet"
@@ -1152,7 +1199,7 @@
                           'Plano atualizado.',
                         )}
                       >{scheduledToday(task)
-                        ? 'Tirar de hoje'
+                        ? removalLabelOf(task)
                         : 'Planejar para hoje'}</Button
                     ><Button
                       variant="quiet"
@@ -1209,15 +1256,19 @@
           </div>{/if}
       </section>
     {/if}
-    <Dialog bind:open={todayRemovalOpen} title="Remover de hoje"
+    <Dialog bind:open={todayRemovalOpen} title="Tirar de hoje"
       ><p>
-        Escolha a ocorrência. O progresso, as recompensas e as sessões iniciadas
-        serão preservados. Esta ação não arquiva nem exclui a missão.
+        Escolha a ocorrência. O progresso{$gameLayer === 'desligada'
+          ? ''
+          : ', as recompensas'} e as sessões iniciadas serão preservados. Esta ação
+        não arquiva nem exclui a missão.
       </p>
       {#each removalRows as row (row.id)}<Button
           variant="secondary"
           onclick={() => confirmTodayRemoval(row)}
-          >Remover {row.title} · origem {formatCalendar(row.originDate)}</Button
+          >Tirar {row.title} de hoje · origem {formatCalendar(
+            row.originDate,
+          )}</Button
         >{/each}<Button
         variant="quiet"
         onclick={() => (todayRemovalOpen = false)}>Cancelar</Button
@@ -1245,18 +1296,22 @@
     notice =
       mode === 'delete'
         ? 'Missão excluída definitivamente.'
-        : 'Missão arquivada. Histórico e recompensas preservados.';
+        : $gameLayer === 'desligada'
+          ? 'Missão arquivada. Histórico preservado.'
+          : 'Missão arquivada. Histórico e recompensas preservados.';
   }}
 />
 <Dialog bind:open={undoOpen} title="Revisar correção">
-  {#if undoSelection}<p>
-      Débito a compensar: {undoSelection.impact.xp} XP · {undoSelection.impact
-        .gold} Ouro · {undoSelection.impact.food} Comida.
-    </p>
-    <p>
-      Ganhos futuros compensarão o débito. Níveis, compras, construções e
-      prêmios de estágio já alcançados serão preservados.
-    </p>
+  {#if undoSelection}{#if $gameLayer === 'desligada'}<p>
+        A conclusão será desfeita. O histórico continua registrado.
+      </p>{:else}<p>
+        Débito a compensar: {undoSelection.impact.xp} XP · {undoSelection.impact
+          .gold} Ouro · {undoSelection.impact.food} Comida.
+      </p>
+      <p>
+        Ganhos futuros compensarão o débito. Níveis, compras, construções e
+        prêmios de estágio já alcançados serão preservados.
+      </p>{/if}
     <Button disabled={pending.length > 0} onclick={confirmUndo}
       >Confirmar correção</Button
     >{/if}
