@@ -485,9 +485,10 @@
       <details class="settings-previous">
         <summary>Voltar para a versão anterior do app</summary>
         <p>
-          A versão anterior não abre os dados desta versão nem importa o backup
-          normal (formato 5). Para voltar, você precisa de um destes arquivos,
-          gerados aqui antes da troca:
+          A versão anterior continua abrindo os dados deste navegador, mas não
+          mostra objetivos nem importa o backup normal (formato 5). Para levar
+          seus dados para ela em outro lugar, ou para recomeçar dela, use um
+          destes arquivos, gerados aqui:
         </p>
         <ul class="lmu-list">
           <li>
@@ -515,9 +516,9 @@
           >
         </div>
         <p class="lmu-hint">
-          Trocar de versão também exige apagar os dados deste navegador antes de
-          importar o arquivo na versão anterior. Faça isso só com os arquivos
-          conferidos.
+          Importar um destes arquivos substitui os dados da versão anterior.
+          Objetivos guardados neste navegador continuam aqui e voltam a aparecer
+          quando esta versão for aberta de novo.
         </p>
       </details>
     </div></Card

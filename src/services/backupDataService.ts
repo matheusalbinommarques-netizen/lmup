@@ -41,6 +41,7 @@ import {
 } from './productivityBackup';
 import { OBJECTIVE_TABLES } from './objectiveTypes';
 import {
+  objectivesWithMissingArea,
   orphanObjectiveLinks,
   validateObjectivesBackup,
 } from './objectiveBackup';
@@ -1067,6 +1068,11 @@ export function inspectJourneyBackup(input: unknown) {
   if (orphans)
     warnings.push(
       `${orphans === 1 ? '1 vínculo de objetivo aponta' : `${orphans} vínculos de objetivo apontam`} para um item que não existe mais. Entra${orphans === 1 ? '' : 'm'} como está${orphans === 1 ? '' : 'ão'} e fica${orphans === 1 ? '' : 'm'} fora das telas.`,
+    );
+  const arealess = objectivesWithMissingArea(backup.data);
+  if (arealess)
+    warnings.push(
+      `${arealess === 1 ? '1 objetivo aponta' : `${arealess} objetivos apontam`} para uma área que não existe mais. Entra${arealess === 1 ? '' : 'm'} como está${arealess === 1 ? '' : 'ão'} e aparece${arealess === 1 ? '' : 'm'} sem área.`,
     );
   return {
     tasks: (backup.data.tasks as Task[]).length,

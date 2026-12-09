@@ -427,7 +427,7 @@ describe('backup formato 5', () => {
       (d) => (d.objectiveReviews[0].assessment = 'piorou'),
     ],
     ['estado de objetivo inválido', (d) => (d.objectives[0].status = 'feito')],
-    ['área inexistente', (d) => (d.objectives[0].areaId = 999)],
+    ['área de objetivo inválida', (d) => (d.objectives[0].areaId = 'Saúde')],
     [
       'arquivamento inconsistente',
       (d) => (d.objectives[0].archivedAt = '2026-11-02T10:00:00.000Z'),
@@ -460,6 +460,30 @@ describe('backup formato 5', () => {
     await restoreJourneyBackup(backup);
     expect(await db.objectiveLinks.count()).toBe(3);
     expect((await objectivesSnapshot()).orphanLinks).toBe(1);
+  });
+
+  it('área apagada pela versão 6 (que não conhece objetivos) não bloqueia backup nem edição', async () => {
+    const w = await world();
+    const area = await saveArea('Saúde');
+    await saveObjective(
+      { name: 'Correr 10 km', areaId: area },
+      { id: w.objectiveId, expectedRevision: 1 },
+    );
+    // A versão 6 abre o banco 7 e apaga a área sem atualizar o objetivo.
+    await db.areas.delete(area);
+    const backup = await createJourneyBackup();
+    expect(inspectJourneyBackup(backup).warnings.join(' ')).toContain(
+      '1 objetivo aponta para uma área que não existe mais',
+    );
+    const before = await fingerprint();
+    await restoreJourneyBackup(backup);
+    expect(await fingerprint()).toBe(before);
+    expect((await db.objectives.get(w.objectiveId))?.areaId).toBe(area);
+    await saveObjective(
+      { name: 'Correr 12 km', areaId: area },
+      { id: w.objectiveId, expectedRevision: 2 },
+    );
+    expect((await db.objectives.get(w.objectiveId))?.name).toBe('Correr 12 km');
   });
 
   it('a cópia bruta do schema 7 volta com os objetivos', async () => {

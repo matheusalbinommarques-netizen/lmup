@@ -1,6 +1,8 @@
 // Validação das tabelas de objetivos no backup formato 5 (§8.2.1 e §8.2.2).
 // Recusa o que é estrutural; aceita, sem reparar, vínculo para alvo que não
-// existe mais (como o PRD-090) e o conta no aviso.
+// existe mais e objetivo cuja área sumiu (como o PRD-090) e os conta no aviso.
+// A versão de schema 6 abre o banco 7 e não conhece objetivos: pode apagar a
+// área ou o item de um objetivo sem atualizar o vínculo.
 import { calendarDate } from './calendar';
 import {
   ASSESSMENTS,
@@ -39,7 +41,6 @@ const optionalNumber = (value: unknown) =>
   value == null || (typeof value === 'number' && Number.isFinite(value));
 
 export function validateObjectivesBackup(lists: Record<string, Row[]>) {
-  const areaIds = new Set(lists.areas.map((row) => row.id));
   const objectiveIds = new Set<string>();
   for (const row of lists.objectives) {
     requireThat(
@@ -56,10 +57,8 @@ export function validateObjectivesBackup(lists: Record<string, Row[]>) {
       'tipo de objetivo inválido.',
     );
     requireThat(
-      row.areaId == null ||
-        row.areaId === 0 ||
-        (Number.isSafeInteger(row.areaId) && areaIds.has(row.areaId)),
-      'objetivo ligado a área inexistente.',
+      row.areaId == null || Number.isSafeInteger(row.areaId),
+      'área de objetivo inválida.',
     );
     requireThat(
       optionalText(row.why) &&
@@ -162,6 +161,14 @@ export function validateObjectivesBackup(lists: Record<string, Row[]>) {
       'registro de avaliação inválido.',
     );
   }
+}
+
+/** Objetivos cuja área não está no backup: aceitos como estão, contados no aviso. */
+export function objectivesWithMissingArea(data: Record<string, unknown>) {
+  const areas = new Set(((data.areas as Row[]) ?? []).map((row) => row.id));
+  return ((data.objectives as Row[]) ?? []).filter(
+    (row) => row.areaId != null && row.areaId !== 0 && !areas.has(row.areaId),
+  ).length;
 }
 
 /** Vínculos cujo alvo não está no backup: aceitos como estão, contados no aviso. */
