@@ -36,6 +36,7 @@
   } from '$services/gameLayer';
   import Card from '$lib/ui/Card.svelte';
   import DayHoursForm from './DayHoursForm.svelte';
+  import CapacityForm from './CapacityForm.svelte';
   import { goto } from '$app/navigation';
   import {
     dayHoursOf,
@@ -61,7 +62,18 @@
           : 'Não foi possível mudar a camada de jogo.';
     }
   }
-  let hoursNotice = $state('');
+  let hoursNotice = $state(''),
+    capacityNotice = $state('');
+  // Chegar por /config#capacidade: o cartão cresce depois de ler os dados.
+  let anchored = false;
+  $effect(() => {
+    if (!data || anchored) return;
+    anchored = true;
+    if (location.hash === '#capacidade')
+      requestAnimationFrame(() =>
+        document.getElementById('capacidade')?.scrollIntoView(),
+      );
+  });
   // Primeiro uso adiado (lote 7): continuar só quando a pessoa quiser.
   const firstUse = $derived(data?.profile?.firstUse);
   const stepsLeft = $derived(
@@ -416,6 +428,24 @@
                   : 'Horários do dia removidos. As horas ≈ voltam a partir de agora.')}
           />{/key}{/if}
       <p role="status" class="journey-save-status">{hoursNotice}</p>
+    </div></Card
+  >
+  <Card
+    ><div class="journey-stack" id="capacidade">
+      <div>
+        <h2>Tempo disponível por dia</h2>
+        <p class="lmu-muted">
+          Opcional. Quanto tempo você tem para as atividades do plano em cada
+          dia. Hoje, Semana e os seletores de dia comparam com isso; nada é
+          bloqueado. Não é calculado pelo início e fim do dia. Use 0 para um dia
+          sem tempo e deixe vazio para não comparar.
+        </p>
+      </div>
+      {#if data}{#key JSON.stringify(data.profile?.dayCapacity?.dates)}<CapacityForm
+            profile={data.profile}
+            onsaved={(text) => (capacityNotice = text)}
+          />{/key}{/if}
+      <p role="status" class="journey-save-status">{capacityNotice}</p>
     </div></Card
   >
   <Card
