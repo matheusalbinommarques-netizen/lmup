@@ -21,6 +21,11 @@
   import { inboxView } from '$services/inbox';
   import { areaIconKey } from '$services/areaIcons';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
+  import { replanTask } from '$services/replan';
+  import DayOptions from './DayOptions.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import { newPlanId, type PlanUndo } from './planUndo';
+  import { dayLabel } from '$services/capture';
   import TaskRemovalDialog from './TaskRemovalDialog.svelte';
   import '$lib/rpg-theme.css';
   import { onMount, tick } from 'svelte';
@@ -82,13 +87,15 @@
       candidates.length === 1 &&
       !(await dayChangeNeedsConfirmation(candidates[0].id))
     ) {
+      const id = newPlanId();
       const kind = await changeToday({
         row: candidates[0],
         action: 'remove',
         day: today,
-        requestId: crypto.randomUUID(),
+        requestId: id,
       });
       notice = removalMessage(kind, false);
+      planUndo = { id, text: notice };
       return;
     }
     removalRows = candidates;
@@ -192,6 +199,21 @@
   let error = $state(''),
     notice = $state('');
   let open = $state(false);
+  let planUndo = $state<PlanUndo | null>(null);
+  // "Escolher dia": o mesmo seletor das outras telas.
+  let dayTask = $state<Task>(),
+    dayOpen = $state(false);
+  async function placeTask(task: Task, day: string) {
+    const id = newPlanId();
+    dayOpen = false;
+    await act(String(task.id), async () => {
+      const changed = await replanTask(task.id!, day, id);
+      notice = changed
+        ? `“${task.title}” foi para ${dayLabel(day, today)}.`
+        : `“${task.title}” já está neste dia.`;
+      planUndo = changed ? { id, text: notice } : null;
+    });
+  }
   let editTask = $state<Task>();
   let removalMode = $state<RemovalMode>('delete');
   let completion = $state<{ title: string; event: ActivityEvent }>();
@@ -640,7 +662,12 @@
   </header>
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
-  <p role="status" class="journey-save-status">{notice}</p>
+  <UndoNotice
+    bind:notice
+    bind:undo={planUndo}
+    onerror={(text) => (error = text)}
+    onundone={() => (error = '')}
+  />
   {#if completion}<aside
       class="completion-feedback"
       role="status"
@@ -1201,7 +1228,13 @@
                       >{scheduledToday(task)
                         ? removalLabelOf(task)
                         : 'Planejar para hoje'}</Button
-                    ><Button
+                    >{#if !done && !task.recurrence && !task.routineId && !task.reviewEnabled}<Button
+                        variant="quiet"
+                        onclick={() => {
+                          dayTask = task;
+                          dayOpen = true;
+                        }}>Escolher dia</Button
+                      >{/if}<Button
                       variant="quiet"
                       aria-pressed={!!task.pinned}
                       disabled={pending.includes(String(task.id))}
@@ -1301,6 +1334,16 @@
           : 'Missão arquivada. Histórico e recompensas preservados.';
   }}
 />
+<Dialog bind:open={dayOpen} title="Escolher dia">
+  {#if dayTask}{@const task = dayTask}
+    <p>{task.title}</p>
+    <DayOptions
+      active={dayOpen}
+      {task}
+      current={task.plannedDate}
+      onchoose={(day) => placeTask(task, day)}
+    />{/if}
+</Dialog>
 <Dialog bind:open={undoOpen} title="Revisar correção">
   {#if undoSelection}{#if $gameLayer === 'desligada'}<p>
         A conclusão será desfeita. O histórico continua registrado.
@@ -1360,9 +1403,6 @@
     font-size: 0.75rem;
     color: var(--d05-label);
     letter-spacing: 0.04em;
-  }
-  .journey-save-status:empty {
-    display: none;
   }
   .organizer-toolbar {
     display: grid;

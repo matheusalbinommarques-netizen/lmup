@@ -7,6 +7,8 @@
   import Button from '$lib/ui/Button.svelte';
   import AssessmentForm from './AssessmentForm.svelte';
   import PlaceTask from './PlaceTask.svelte';
+  import UndoNotice from '$lib/journey/UndoNotice.svelte';
+  import type { PlanUndo } from '$lib/journey/planUndo';
   import { objectives } from './store';
   import {
     assessmentLabel,
@@ -19,6 +21,7 @@
     $props();
   let assessing = $state<string | null>(null),
     notice = $state(''),
+    undo = $state<PlanUndo | null>(null),
     error = $state('');
   const plannedTodayTaskIds = $derived(
     new Set(snapshot.plannedToday.map((row) => row.taskId)),
@@ -78,7 +81,12 @@
       resultado e ajuste o próximo passo.
     </p>
     {#if error}<p class="review-objectives-error" role="alert">{error}</p>{/if}
-    <p class="review-objectives-notice" role="status">{notice}</p>
+    <UndoNotice
+      class="review-objectives-notice"
+      bind:notice
+      bind:undo
+      onerror={(text) => (error = text)}
+    />
     <ul>
       {#each rows as { objective, view, next } (objective.id)}<li>
           <div class="review-objective-head">
@@ -134,9 +142,10 @@
                     tasks={snapshot.tasks}
                     {today}
                     when={next.when}
-                    onplaced={(text) => {
+                    onplaced={(text, id) => {
                       error = '';
                       notice = text;
+                      undo = { id, text };
                     }}
                     onfail={(text) => {
                       notice = '';
@@ -177,9 +186,6 @@
   }
   .review-objectives-hint {
     color: var(--lmu-muted);
-  }
-  .review-objectives-notice:empty {
-    display: none;
   }
   .review-objectives-error {
     color: var(--lmu-danger, #f2a7a7);

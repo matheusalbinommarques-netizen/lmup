@@ -3,17 +3,24 @@
   import { dateKey } from '$services/rewardService';
   import { addCalendarDays } from '$services/calendar';
   import { WEEKDAYS } from '$services/recurrence';
+  import { plannedMinutes } from '$services/dayLoad';
   import Button from '$lib/ui/Button.svelte';
+  import DayHint from './DayHint.svelte';
   let {
     plannedDate = $bindable(''),
     kind = $bindable('none'),
     days = $bindable<number[]>([1]),
     review = false,
+    minutes,
+    taskId,
   }: {
     plannedDate?: string;
     kind?: string;
     days?: number[];
     review?: boolean;
+    /** Duração da missão, para dizer como o dia fica. */
+    minutes?: number | null;
+    taskId?: number;
   } = $props();
   let other = $state(false);
   const today = dateKey();
@@ -43,6 +50,13 @@
       class="journey-label lmu-field"
       >Data planejada<input type="date" bind:value={plannedDate} /></label
     >{/if}
+  {#if plannedDate && kind === 'none' && !review}<p class="lmu-hint day-fit">
+      <DayHint
+        date={plannedDate}
+        minutes={plannedMinutes({ estimatedMinutes: minutes })}
+        {taskId}
+      />
+    </p>{/if}
   <label class="journey-label"
     >Recorrência<select
       bind:value={kind}

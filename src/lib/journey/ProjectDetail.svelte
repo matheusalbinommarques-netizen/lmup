@@ -19,11 +19,19 @@
   } from '$services/projectRules';
   import { calculateReward, dateKey } from '$services/rewardService';
   import { saveTaskDefinition } from '$services/taskDefinitionService';
-  import type { HeroProjectStatus } from '$services/db';
+  import type { HeroProjectStatus, Task } from '$services/db';
   import ProjectForm from './ProjectForm.svelte';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   import PlaceTask from '$lib/objectives/PlaceTask.svelte';
   import QuickCreate from './QuickCreate.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import type { PlanUndo } from './planUndo';
+  import {
+    hasDuration,
+    noDurationLabel,
+    remainingWork,
+  } from '$services/dayLoad';
+  import { minutesLabel } from '$services/capture';
   import Button from '$lib/ui/Button.svelte';
   import Card from '$lib/ui/Card.svelte';
   import Icon from '$lib/ui/Icon.svelte';
@@ -35,6 +43,7 @@
     associate = $state(false),
     error = $state(''),
     notice = $state(''),
+    undo = $state<PlanUndo | null>(null),
     busy = $state(false),
     stageId = $state(''),
     taskId = $state(''),
@@ -88,6 +97,35 @@
     ),
   );
   const next = $derived(nextFinite ?? ordered.find((task) => !task.completed));
+  // O que falta, em tempo, e quanto disso já tem dia.
+  const work = $derived(
+    remainingWork(
+      finite.filter((task) => !isActivityDone(task)),
+      data?.occurrences ?? [],
+    ),
+  );
+  const onToday = (task: Task) =>
+    !!data?.plannedToday.some((row) => row.taskId === task.id);
+  const openProject = $derived(
+    !!project && !['arquivado', 'concluido'].includes(project.status),
+  );
+  const whenText = (task: Task) =>
+    onToday(task)
+      ? 'no dia de hoje'
+      : task.plannedDate
+        ? `em ${formatCalendar(task.plannedDate)}`
+        : task.someday
+          ? 'em Algum dia'
+          : 'sem dia';
+  function placed(text: string, id: string) {
+    error = '';
+    notice = text;
+    undo = { id, text };
+  }
+  function placeFailed(text: string) {
+    notice = '';
+    error = text;
+  }
   const bonus = $derived.by(() => {
     if (!data?.profile || !finite.length) return null;
     const base = projectBonusBaseXp(
@@ -242,7 +280,7 @@
 ><a class="journey-link" href="/projetos"
   ><Icon name="back" size={18} />Voltar para projetos</a
 >{#if error}<p role="alert" class="journey-error">{error}</p>{/if}
-<p class="journey-save-status" role="status">{notice}</p>
+<UndoNotice bind:notice bind:undo onerror={(text) => (error = text)} />
 {#if !data}<p>Abrindo projeto…</p>{:else if !project}<Card
     ><h1>Projeto não encontrado</h1>
     <p class="lmu-muted">Ele não está disponível neste navegador.</p></Card
@@ -284,7 +322,29 @@
       value={progress.value}
       max={progress.max}
       aria-label={progress.label}
-    ></progress>{#if next}<a
+    ></progress>{#if project.stages?.length}<p
+        class="lmu-muted progress-caption"
+      >
+        Na barra: {progress.value} de {progress.max} etapas completas.
+      </p>{/if}{#if openProject && work.count}<dl class="project-work">
+        <div>
+          <dt>Falta fazer</dt>
+          <dd>{minutesLabel(work.minutes)}</dd>
+        </div>
+        <div>
+          <dt>Já tem dia</dt>
+          <dd>{minutesLabel(work.planned)}</dd>
+        </div>
+        <div>
+          <dt>Sem dia</dt>
+          <dd>{minutesLabel(work.minutes - work.planned)}</dd>
+        </div>
+      </dl>
+      <p class="lmu-hint">
+        {plural(work.count, 'atividade', 'atividades')} por fazer{work.noDuration
+          ? `, ${noDurationLabel(work.noDuration)}`
+          : ', pela duração estimada'}. Rotinas ficam fora desta conta.
+      </p>{/if}{#if next}<a
         class="lmu-button lmu-button--primary"
         href={`/missao/${next.id}`}
         >Continuar: {next.title}<Icon name="arrow" size={18} /></a
@@ -305,14 +365,8 @@
           when={data.plannedToday.some((row) => row.taskId === nextFinite.id)
             ? 'today'
             : null}
-          onplaced={(text) => {
-            error = '';
-            notice = text;
-          }}
-          onfail={(text) => {
-            notice = '';
-            error = text;
-          }}
+          onplaced={placed}
+          onfail={placeFailed}
         />
       </div>{/if}
     <p class="lmu-hint">
@@ -391,15 +445,39 @@
           >
         </div>
         <ul class="lmu-list">
-          {#each rows as task (task.id)}<li class="journey-task">
-              <a href={`/missao/${task.id}`}>{task.title}</a>
-              <p class="journey-task-meta">
-                {task.completed
-                  ? 'Primeira conclusão registrada'
-                  : 'Próximo passo disponível'}{#if task.reviewEnabled}
-                  · revisão recorrente{:else if task.recurrence || task.routineId}
-                  · rotina, contribui sem bloquear a conclusão{/if}
-              </p>
+          {#each rows as task (task.id)}{@const repeats =
+              isContinuousContribution(task)}{@const doneTask =
+              isActivityDone(task)}
+            <li class="journey-task compact" class:done={doneTask && !repeats}>
+              <div class="project-task-text">
+                <a href={`/missao/${task.id}`}>{task.title}</a>
+                <p class="journey-task-meta">
+                  {#if task.reviewEnabled}{task.completed
+                      ? 'Primeira conclusão registrada'
+                      : 'Próximo passo disponível'} · revisão recorrente{:else if repeats}Rotina,
+                    contribui sem bloquear a conclusão{:else if doneTask}Primeira
+                    conclusão registrada{:else}{hasDuration(task)
+                      ? minutesLabel(task.estimatedMinutes!)
+                      : 'sem duração, conta 15 min'} · {whenText(
+                      task,
+                    )}{task.id === nextFinite?.id
+                      ? ' · próximo passo'
+                      : ''}{/if}
+                </p>
+              </div>
+              {#if openProject && !repeats && !doneTask && !task.reviewEnabled && task.id !== nextFinite?.id}<div
+                  class="project-task-plan"
+                >
+                  <PlaceTask
+                    taskId={task.id!}
+                    title={task.title}
+                    tasks={data.tasks}
+                    today={dateKey()}
+                    when={onToday(task) ? 'today' : null}
+                    onplaced={placed}
+                    onfail={placeFailed}
+                  />
+                </div>{/if}
             </li>{/each}
         </ul>
         {#if project.status !== 'arquivado'}<Button
@@ -520,6 +598,54 @@
   >{/if}
 
 <style>
+  .project-work {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+    margin: 0;
+  }
+  .project-work dt {
+    color: var(--lmu-muted);
+    font-size: 0.82rem;
+  }
+  .project-work dd {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Lista densa: título e situação à esquerda, o dia à direita. */
+  .journey-task.compact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    padding: 8px 0;
+  }
+  .project-task-text {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .compact a {
+    min-height: 0;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .compact a:hover {
+    text-decoration: underline;
+  }
+  .compact .journey-task-meta {
+    margin: 2px 0 0;
+  }
+  .compact.done a {
+    color: var(--lmu-muted);
+    font-weight: 400;
+  }
+  .progress-caption {
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+  }
   .project-next-plan {
     align-items: center;
     display: flex;

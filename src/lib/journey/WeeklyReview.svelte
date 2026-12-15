@@ -15,6 +15,7 @@
   import {
     completeReview,
     decisionRequestId,
+    dropDecision,
     recordDecision,
     REVIEW_STEPS,
     rescheduleSuggestions,
@@ -41,6 +42,8 @@
   import { sentence, dayLabel } from '$services/capture';
   import Button from '$lib/ui/Button.svelte';
   import DayPicker from './DayPicker.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import { newPlanId, type PlanUndo } from './planUndo';
   import { guardUpdates } from './guardUpdates';
   import ReviewObjectives from '$lib/objectives/ReviewObjectives.svelte';
 
@@ -57,6 +60,9 @@
   let busy = $state(false),
     error = $state(''),
     notice = $state('');
+  /** Última mudança de dia feita aqui, com a decisão que ela registrou. */
+  let undo = $state<PlanUndo | null>(null),
+    undoDecision = '';
   /** Ação que pede confirmação antes de mudar algo. */
   let confirming = $state<{
     id: string;
@@ -252,6 +258,20 @@
       await work();
       await recordDecision(week, { id, outcome: 'accepted', action });
     }, done);
+  // Mudar de dia usa um id novo a cada vez, para poder desfazer e refazer.
+  async function place(
+    id: string,
+    action: 'day' | 'someday',
+    work: (undoId: string) => Promise<unknown>,
+    done: string,
+  ) {
+    const undoId = newPlanId();
+    notice = '';
+    await accept(id, action, () => work(undoId).then(() => {}), done);
+    if (!notice) return;
+    undo = { id: undoId, text: notice };
+    undoDecision = id;
+  }
   const decline = (id: string, done: string) =>
     run(
       () => recordDecision(week, { id, outcome: 'declined' }).then(() => {}),
@@ -351,7 +371,13 @@
 
   <main class="body">
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <p class="notice" role="status">{notice}</p>
+    <UndoNotice
+      class="notice"
+      bind:notice
+      bind:undo
+      onerror={(text) => (error = text)}
+      onundone={() => void dropDecision(week, undoDecision)}
+    />
 
     {#if !data || !summary}<p class="muted">Lendo a semana…</p>
     {:else if step === 'week'}
@@ -672,18 +698,14 @@
                     >{decisionText(id)}</span
                   >{:else}<span class="choices"
                     ><DayPicker
-                      tasks={data.tasks}
+                      task={item.task}
                       title={item.task.title}
                       onchoose={(day) =>
-                        accept(
+                        place(
                           id,
                           'day',
-                          () =>
-                            setTaskDay(
-                              item.task.id!,
-                              { day },
-                              requestId(id, 'day'),
-                            ),
+                          (undoId) =>
+                            setTaskDay(item.task.id!, { day }, undoId),
                           `${item.task.title} foi para ${dayLabel(day, today)}`,
                         )}
                     /><Button
@@ -691,15 +713,11 @@
                       size="s"
                       disabled={busy}
                       onclick={() =>
-                        accept(
+                        place(
                           id,
                           'someday',
-                          () =>
-                            setTaskDay(
-                              item.task.id!,
-                              'someday',
-                              requestId(id, 'someday'),
-                            ),
+                          (undoId) =>
+                            setTaskDay(item.task.id!, 'someday', undoId),
                           `${item.task.title} foi para Algum dia`,
                         )}>Algum dia</Button
                     ><Button
@@ -736,15 +754,16 @@
                     >{decisionText(id)}</span
                   >{:else}<span class="choices"
                     ><DayPicker
-                      tasks={data.tasks}
+                      task={item.task}
+                      row={item.row}
                       title={item.task.title}
                       text="Pôr na semana ▾"
                       label={`Pôr na semana: ${item.task.title}`}
                       onchoose={(day) =>
-                        accept(
+                        place(
                           id,
                           'day',
-                          () => moveToDay(item.row, day, requestId(id, 'day')),
+                          (undoId) => moveToDay(item.row, day, undoId),
                           `${item.task.title} foi para ${dayLabel(day, today)}`,
                         )}
                     /><a
@@ -1031,10 +1050,7 @@
     margin: 0;
     color: var(--lmu-danger);
   }
-  .notice:empty {
-    display: none;
-  }
-  .notice {
+  .body :global(.notice) {
     margin: 0;
     color: var(--lmu-positive);
   }

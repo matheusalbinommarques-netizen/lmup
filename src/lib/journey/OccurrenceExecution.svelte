@@ -23,6 +23,13 @@
   import { justifyPause } from '$services/routineService';
   import { guardUpdates } from './guardUpdates';
   import Button from '$lib/ui/Button.svelte';
+  import { dateKey } from '$services/rewardService';
+  import { plannedMinutes } from '$services/dayLoad';
+  import { moveBlock, MOVE_BLOCK_TEXT } from '$services/operationalPlanning';
+  import type { Task } from '$services/db';
+  import DayHint from './DayHint.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import { newPlanId, type PlanUndo } from './planUndo';
   import PlanningDetails from './PlanningDetails.svelte';
   import { EFFORTS } from '$services/effort';
   let {
@@ -34,6 +41,8 @@
     sessionId?: string;
     onBusyChange?: (busy: boolean) => void;
   } = $props();
+  let undo = $state<PlanUndo | null>(null),
+    ownTask = $state.raw<Task>();
   let archived = $state(false),
     recurring = $state(false);
   let row = $state<Occurrence>();
@@ -138,6 +147,7 @@
             () => (error = 'Não foi possível iniciar a missão.'),
           );
         }
+        ownTask = task;
         archived = !!data.tasks.find((task) => task.id === next?.taskId)
           ?.archived;
         recurring = !!data.tasks.find((task) => task.id === next?.taskId)
@@ -162,6 +172,27 @@
     return () => sub.unsubscribe();
   });
   const target = $derived(row ? progressTarget(row) : 1);
+  // Uma repetição só muda de dia dentro do próprio ciclo, como na Semana.
+  const blocked = $derived(
+    row && date && date !== row.plannedDate
+      ? moveBlock(ownTask, row.originDate, date)
+      : null,
+  );
+  async function reschedule() {
+    const undoId = newPlanId();
+    const text = 'Missão remarcada; histórico preservado.';
+    await run(
+      () =>
+        changeOccurrence(
+          row!.id,
+          row!.revision,
+          { plannedDate: date, plannedTime: time || null },
+          undoId,
+        ),
+      text,
+    );
+    if (notice === text) undo = { id: undoId, text };
+  }
   function input(): ProgressInput {
     if (!row) throw new Error('Reabra a ocorrência.');
     return {
@@ -236,7 +267,12 @@
         error = '';
       }}>Descartar alterações não confirmadas</Button
     >{/if}
-  <p role="status">{notice}</p>
+  <UndoNotice
+    bind:notice
+    bind:undo
+    onerror={(text) => (error = text)}
+    class=""
+  />
   {#if row}
     <h2>{row.title}</h2>
     {#if row.supersededBy}<p class="journey-banner">
@@ -416,19 +452,19 @@
             /></label
           >
         </div>
+        {#if date && date !== row.plannedDate}<p class="lmu-hint">
+            {#if blocked}Esse dia {blocked === 'before'
+                ? 'fica '
+                : ''}{MOVE_BLOCK_TEXT[blocked]}. Escolha outro.{:else if date >= dateKey()}<DayHint
+                {date}
+                minutes={plannedMinutes(row)}
+                taskId={row.taskId}
+              />{/if}
+          </p>{/if}
         <Button
           variant="secondary"
-          onclick={() =>
-            run(
-              () =>
-                changeOccurrence(
-                  row!.id,
-                  row!.revision,
-                  { plannedDate: date, plannedTime: time || null },
-                  crypto.randomUUID(),
-                ),
-              'Missão remarcada; histórico preservado.',
-            )}>Remarcar</Button
+          disabled={saving || !date || !!blocked}
+          onclick={reschedule}>Remarcar</Button
         >
         {#if row.status === 'discarded'}<Button
             variant="quiet"
