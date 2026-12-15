@@ -5,7 +5,10 @@ import { dateKey } from '$services/rewardService';
 import { orderDay } from '$services/dayOrder';
 
 export function todayView(
-  data: JourneySnapshot,
+  data: Pick<
+    JourneySnapshot,
+    'tasks' | 'plannedToday' | 'events' | 'occurrences' | 'sessions'
+  >,
   day: string,
   now: Date = new Date(),
 ) {
