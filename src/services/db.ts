@@ -7,6 +7,13 @@ import type { CampState } from '$lib/camp/campState';
 // src/services/db.ts
 import Dexie, { type Table } from 'dexie';
 import { trackWrite } from './updateSafety';
+import { dbConnection } from './dbLifecycle';
+import {
+  OBJECTIVE_TABLES,
+  type Objective,
+  type ObjectiveLink,
+  type ObjectiveReview,
+} from './objectiveTypes';
 import type {
   AchievementReceipt,
   ExecutionRecord,
@@ -415,7 +422,12 @@ export interface ActivityEvent {
 
 export interface RecoverySnapshot {
   id: string;
-  reason: 'migration-v4' | 'migration-v5' | 'before-import' | 'before-reset';
+  reason:
+    | 'migration-v4'
+    | 'migration-v5'
+    | 'migration-v6'
+    | 'before-import'
+    | 'before-reset';
   createdAt: string;
   data: Record<string, unknown[]>;
 }
@@ -461,6 +473,9 @@ export class LevelMeUpDB extends Dexie {
   productivityAudit!: Table<ProductivityAudit, string>;
   savedMissionSessions!: Table<SavedMissionSession, string>;
   achievementReceipts!: Table<AchievementReceipt, string>;
+  objectives!: Table<Objective, string>;
+  objectiveLinks!: Table<ObjectiveLink, string>;
+  objectiveReviews!: Table<ObjectiveReview, string>;
 
   constructor(name = 'LevelMeUpDB') {
     super(name);
@@ -546,6 +561,41 @@ export class LevelMeUpDB extends Dexie {
           });
         }
       });
+    // Schema 7 (DT-1 = B, §8.2): objetivos em tabelas próprias. Aditivo: nenhum
+    // registro existente muda; uma cópia de recuperação é guardada antes.
+    this.version(7)
+      .stores({
+        objectives: 'id, status, areaId',
+        objectiveLinks: 'id, objectiveId, &[kind+targetId]',
+        objectiveReviews: 'id, objectiveId, date',
+      })
+      .upgrade(async (transaction) => {
+        const data: Record<string, unknown[]> = {};
+        for (const table of transaction.storeNames)
+          if (
+            table !== 'recoverySnapshots' &&
+            !(OBJECTIVE_TABLES as readonly string[]).includes(table)
+          )
+            data[table] = await transaction.table(table).toArray();
+        if (Object.values(data).some((rows) => rows.length))
+          await transaction.table('recoverySnapshots').add({
+            id: 'migration-v6',
+            reason: 'migration-v6',
+            createdAt: new Date().toISOString(),
+            data,
+          });
+      });
+    // Outra aba abriu um schema mais novo: fecha esta conexão e pede atualização.
+    // Retornar false interrompe o padrão do Dexie, que reabriria a conexão
+    // (autoOpen) com o schema antigo. Exclusão do banco segue o padrão.
+    this.on('versionchange', (event: IDBVersionChangeEvent) => {
+      if (!event.newVersion) return;
+      this.close();
+      dbConnection.set('outdated');
+      return false;
+    });
+    // Esta aba quer o schema novo, mas uma aba antiga ainda segura o banco.
+    this.on('blocked', () => dbConnection.set('blocked'));
     for (const table of this.tables) {
       table.hook('reading', (value) => {
         if (Dexie.currentTransaction) trackWrite(Dexie.currentTransaction);

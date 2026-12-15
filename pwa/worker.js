@@ -1,6 +1,6 @@
 /* Static files only. Personal journey data remains in IndexedDB. */
 const RELEASE = '__LMU_RELEASE__';
-const SCHEMA = 6,
+const SCHEMA = 7,
   PROTOCOL = 1;
 const MANIFEST = self.__WB_MANIFEST;
 const SHELL = 'lmu-shell-' + RELEASE,

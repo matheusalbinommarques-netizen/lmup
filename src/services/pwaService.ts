@@ -1,7 +1,7 @@
 import { dev } from '$app/env';
 import { writable, get } from 'svelte/store';
 import { unsafeToUpdate, updateLocked } from './updateSafety';
-export const APP_SCHEMA = 6,
+export const APP_SCHEMA = 7,
   UPDATE_PROTOCOL = 1;
 export const pwaState = writable({
   supported: false,

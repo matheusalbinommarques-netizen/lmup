@@ -577,10 +577,15 @@ describe('proteções de atualização, histórico e indicadores', () => {
     const restored = new LevelMeUpDB(name);
     await restored.open();
     expect((await restored.tasks.get(17))!.title).toBe('Preservar');
-    expect(await restored.recoverySnapshots.count()).toBe(1);
+    // Uma cópia por upgrade (v5 → v6 e v6 → v7), sem repetir ao reabrir.
+    const reasons = async () =>
+      (await restored.recoverySnapshots.toArray())
+        .map((row) => row.reason)
+        .sort();
+    expect(await reasons()).toEqual(['migration-v5', 'migration-v6']);
     restored.close();
     await restored.open();
-    expect(await restored.recoverySnapshots.count()).toBe(1);
+    expect(await reasons()).toEqual(['migration-v5', 'migration-v6']);
     restored.close();
     await Dexie.delete(name);
   });

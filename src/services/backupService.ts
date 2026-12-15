@@ -6,6 +6,8 @@ import {
   inspectJourneyBackup,
   validateBackup,
   latestRecoveryBackup,
+  preMigrationBackup,
+  createPreviousVersionBackup,
   resetJourney,
   restoreJourneyBackup,
 } from './backupDataService';
@@ -63,6 +65,21 @@ export async function exportRecoveryData(): Promise<void> {
       'Ainda não há cópia local de recuperação. Exporte seus dados para criar um backup externo.',
     );
   if (browser) download(backup, 'lmup-recuperacao');
+}
+
+/** Cópia anterior ao upgrade do schema 7, importável pela versão anterior. */
+export async function exportPreMigrationData(): Promise<void> {
+  const backup = await preMigrationBackup();
+  if (!backup)
+    throw new Error('Não há cópia de antes da atualização dos dados.');
+  if (browser) download(backup, 'lmup-antes-da-atualizacao');
+}
+
+/** Dados atuais no formato da versão anterior, sem objetivos (contados). */
+export async function exportForPreviousVersion() {
+  const { backup, omitted } = await createPreviousVersionBackup();
+  if (browser) download(backup, 'lmup-para-versao-anterior');
+  return omitted;
 }
 
 export async function prepareBackup(file: File) {

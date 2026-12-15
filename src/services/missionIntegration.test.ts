@@ -51,5 +51,5 @@ it('restaura ícones, exclusão e arquivo juntos, preservando recibos e acampame
   });
   for (const key of ['activityEvents', 'xpLogs', 'executionRecords'])
     expect(restored.data[key]).toEqual(before.data[key]);
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
 });

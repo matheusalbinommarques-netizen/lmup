@@ -37,7 +37,7 @@ it('salva ícone opcional, preserva em edição parcial e mantém no backup sem 
   const backup = await createJourneyBackup();
   await restoreJourneyBackup(backup);
   expect((await db.tasks.get(id))?.iconKey).toBe('exercicio');
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
   expect((await db.profile.get(1))?.gold).toBe(before?.gold);
   expect((await db.profile.get(1))?.totalXpEarned).toBe(before?.totalXpEarned);
   expect(await db.activityEvents.count()).toBe(0);
@@ -119,7 +119,7 @@ it('backups sem ícone continuam válidos e restauram dados e saldos sem migraç
   delete backup.data.tasks[0].iconKey;
   await restoreJourneyBackup(backup);
   expect((await db.tasks.get(id))?.iconKey).toBeUndefined();
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
   const restored = JSON.parse(JSON.stringify(await createJourneyBackup()));
   expect(restored.data).toEqual(backup.data);
 });

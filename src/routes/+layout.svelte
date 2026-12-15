@@ -17,6 +17,7 @@
   import AppShell from '$lib/journey/AppShell.svelte';
   import Button from '$lib/ui/Button.svelte';
   import { downloadRawDatabase } from '$services/rawExport';
+  import { dbConnection } from '$services/dbLifecycle';
   let { children }: { children: Snippet } = $props();
   let ready = $state(false);
   let failed = $state(false);
@@ -94,11 +95,17 @@
   });
 </script>
 
-<div inert={$updateLocked}>
+<div inert={$updateLocked || $dbConnection === 'outdated'}>
   {#if page.url.pathname.startsWith('/laboratorio')}<div class="lmu-design">
       {@render children()}
     </div>{:else}<AppShell
-      ><PwaNotice />{#if CAMP_PREVIEW}<div class="camp-preview-banner">
+      ><PwaNotice />{#if $dbConnection === 'blocked'}<p
+          class="journey-banner"
+          role="alert"
+        >
+          Os dados precisam de uma atualização, e outra aba do Level Me Up está
+          aberta com a versão anterior. Feche as outras abas para continuar.
+        </p>{/if}{#if CAMP_PREVIEW}<div class="camp-preview-banner">
           Demonstração isolada do Acampamento · progresso e recursos sintéticos
         </div>{/if}{#if ready}{@render children()}{:else if failed}<section
           role="alert"
@@ -128,6 +135,17 @@
       As abas foram pausadas depois de verificar as gravações. Aguarde o
       aplicativo reabrir.
     </p>
+  </div>{:else if $dbConnection === 'outdated'}<div
+    class="pwa-lock lmu-design"
+    role="alert"
+  >
+    <h1>Atualize esta aba</h1>
+    <p>
+      Outra aba abriu uma versão mais nova do Level Me Up, que atualizou os
+      dados. Esta aba parou de gravar para não usar o formato antigo. Nada foi
+      perdido.
+    </p>
+    <Button onclick={() => location.reload()}>Atualizar esta aba</Button>
   </div>{/if}
 
 <style>

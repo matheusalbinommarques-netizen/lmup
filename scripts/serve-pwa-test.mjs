@@ -82,7 +82,10 @@ createServer(async (request, response) => {
               "recordProtocol({ phase: 'skip-start' }); await self.skipWaiting(); recordProtocol({ phase: 'skip-end' });",
             );
       if (release === 'incompatible')
-        code = code.replace('const SCHEMA = 6', 'const SCHEMA = 7');
+        code = code.replace(
+          /const SCHEMA = (\d+)/,
+          (_, schema) => `const SCHEMA = ${Number(schema) + 1}`,
+        );
       if (release === 'cache-failure')
         code = code.replace(
           'await cache.addAll(',

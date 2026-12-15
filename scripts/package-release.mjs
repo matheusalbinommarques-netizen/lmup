@@ -8,7 +8,9 @@ const project = fileURLToPath(new URL('../', import.meta.url)),
 const release = JSON.parse(await readFile(join(build, 'release.json'), 'utf8'));
 if (
   !/^[a-f0-9]{16}$/.test(release.version) ||
-  ![5, 6].includes(release.schema) ||
+  // Empacotar não publica nem migra: a trava do schema 7 fica em quem publica
+  // (local-release-store.mjs e a cópia dele no agente instalado).
+  ![5, 6, 7].includes(release.schema) ||
   release.protocol !== 1
 )
   throw Error('Build candidato não reconhecido.');

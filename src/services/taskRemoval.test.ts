@@ -59,7 +59,7 @@ it('apaga cadastro sem uso e metadados automáticos, mantém saldos e permite re
   expect((await db.profile.get(1))!.personalTaskDeletions).toHaveLength(1);
   await restoreJourneyBackup(await createJourneyBackup());
   expect(await db.tasks.count()).toBe(0);
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
 });
 it('arquiva conclusão sem alterar notas, recibos, recursos, logs e execuções', async () => {
   const id = await create();

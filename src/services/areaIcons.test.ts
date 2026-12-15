@@ -36,7 +36,7 @@ it('adota um único ícone, incluindo missões arquivadas, sem alterar cadastros
     'estudo',
   );
   expect(await db.tasks.toArray()).toEqual(before);
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
 });
 
 it('conflitos usam neutro e edição propaga a todas as missões sem apagar os ícones antigos', async () => {
@@ -109,7 +109,7 @@ it('backup novo preserva área configurada e campos legados, sem alterar economi
   expect((await createJourneyBackup()).data).toEqual(before.data);
   expect((await db.areas.get(area))?.iconKey).toBe('estudo');
   expect((await db.tasks.get(id))?.iconKey).toBe('cozinha');
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
 });
 
 it('restaura backup anterior e adota ícone uma vez, preservando tarefas, perfil e planejamento', async () => {
@@ -170,7 +170,7 @@ it('personaliza Geral sem criar área, alterar missões ou economia, e preserva 
     ...before.data.profile,
     generalAreaIconKey: 'estudo',
   });
-  expect(db.verno).toBe(6);
+  expect(db.verno).toBe(7);
   await saveGeneralAreaIcon('exercicio', 'estudo');
   await restoreJourneyBackup(saved);
   expect((await db.profile.get(1))?.generalAreaIconKey).toBe('estudo');

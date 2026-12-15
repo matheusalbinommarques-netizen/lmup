@@ -104,11 +104,14 @@ export async function saveArea(
 export async function deleteArea(id: number, destination = 0) {
   await db.transaction(
     'rw',
-    db.areas,
-    db.tasks,
-    db.routines,
-    db.projects,
-    db.productivityAudit,
+    [
+      db.areas,
+      db.tasks,
+      db.routines,
+      db.projects,
+      db.objectives,
+      db.productivityAudit,
+    ],
     async () => {
       const previous = await db.areas.get(id);
       if (previous?.archived)
@@ -151,6 +154,18 @@ export async function deleteArea(id: number, destination = 0) {
           project.areaId = destination;
           project.revision = (project.revision ?? 0) + 1;
         });
+      const linkedObjectives = await db.objectives
+        .where('areaId')
+        .equals(id)
+        .toArray();
+      await db.objectives
+        .where('areaId')
+        .equals(id)
+        .modify((objective) => {
+          objective.areaId = destination;
+          objective.revision++;
+          objective.updatedAt = new Date().toISOString();
+        });
       // XP logs and event receipts are immutable historical records.
       await db.areas.delete(id);
       await db.productivityAudit.add({
@@ -163,6 +178,7 @@ export async function deleteArea(id: number, destination = 0) {
           taskIds: linkedTasks.map((task) => task.id),
           routineIds: linkedRoutines.map((routine) => routine.id),
           projectIds: linkedProjects.map((project) => project.id),
+          objectiveIds: linkedObjectives.map((objective) => objective.id),
         },
         after: { destination },
       });
