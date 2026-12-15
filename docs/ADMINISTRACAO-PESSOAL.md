@@ -426,6 +426,13 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
 - Um projeto encerrado com resultado na N+1 atravessa a N (uso e backup) com os campos da §8.4 intactos; reabrir na N+1 restaura só as pendentes daquele encerramento.
 - **Limite:** reabrir esse projeto **dentro da N**, que não conhece a regra nova, não perde nenhuma missão, mas as pendentes continuam arquivadas, também depois de voltar à N+1. É preciso restaurá-las à mão.
 
+**Procedimento de volta e limitação aceita pelo autor (15/12).** Numa reversão da N+1 para a N, objetivos, vínculos, avaliações e encerramentos ficam guardados, e a limitação acima vale enquanto estas condições se mantiverem, todas medidas no mesmo roteiro (etapas 8 e 9):
+
+- nenhum registro é perdido: a contagem de missões do projeto não muda ao reabrir na N;
+- as pendentes continuam localizáveis em Missões › Ferramentas › Arquivadas, e "Restaurar", no menu da linha, devolve cada uma;
+- o bônus é estornado pelo recibo exato ao reabrir na N, e encerrar de novo na N+1 gera um recibo novo: um só ativo, os anteriores estornados;
+- para evitar o passo manual, reabra o projeto depois de voltar à N+1, que restaura sozinha as pendentes daquele encerramento.
+
 **Testes obrigatórios da release N:**
 
 - upgrade de um banco 6 sintético com todas as tabelas, sem perda (contagem e hash por tabela);
