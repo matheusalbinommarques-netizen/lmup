@@ -450,9 +450,9 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
 - **Testes:** `objectives.test.ts` cobre a lista acima, menos o seed nativo, que só se aplica quando houver E2E de objetivos (N+1).
 - **Trava de publicação, mantida de propósito:**
   - `pwaService.ts` e `pwa/worker.js` anunciam o schema 7;
-  - `local-release-store.mjs` e `package-release.mjs` só aceitam os schemas 5 e 6 ("Esta publicação requer uma migração explícita");
+  - `local-release-store.mjs`, no repositório e na cópia do agente instalado, só publica os schemas 5 e 6 ("Esta publicação requer uma migração explícita"), e um teste confere a recusa do 7. O empacotamento (`package-release.mjs`) aceita o 7 por autorização do autor (15/12): recusar ali só derrubava o `test:package` da CI;
   - um teste garante que os dois anúncios acompanham `db.verno`, então um build que migra o banco nunca passa pela trava sem querer;
-  - incluir o 7 nesses dois scripts (e no agente instalado) **é** a autorização de migração do banco pessoal e fica para o autor.
+  - incluir o 7 no `local-release-store.mjs` (e no agente instalado) **é** a autorização de migração do banco pessoal e fica para o autor.
 - **PWA instalado:** uma instalação no schema 6 vê "Há uma nova versão com mudança de dados" (`compatible = false`) e não aplica a atualização sozinha. O caminho de atualização entra junto com a autorização.
 
 ### 8.3 Projetos e rotinas (decisão do autor, 08/12/2026)
