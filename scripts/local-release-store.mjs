@@ -87,7 +87,9 @@ export async function publishBuild(
   );
   if (
     !/^[a-f0-9]{16}$/.test(release.version) ||
-    ![5, 6].includes(release.schema) ||
+    // 7 liberado pelo autor em 15/12/2026 (migração da release N). Um schema
+    // novo só entra aqui com autorização específica de migração.
+    ![5, 6, 7].includes(release.schema) ||
     release.protocol !== 1
   )
     throw Error(
