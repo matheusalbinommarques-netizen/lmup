@@ -89,9 +89,10 @@ test('ordem única: horas ≈, mover com ▲▼ e teclado, guardar ao recarregar
   page,
 }) => {
   await seed(page);
-  await expect(page.locator('.day-legend')).toContainText(
-    '2 itens sem duração (contam 15 min)',
-  );
+  // A carga do dia diz quantas ficaram sem duração (antes, na legenda).
+  await expect(
+    page.getByRole('region', { name: 'Carga de hoje' }),
+  ).toContainText('2 sem duração (contam 15 min)');
   expect(await rows(page)).toEqual([
     '08:00 · passou Alongar',
     '≈ 10:40 Organizar documentos',

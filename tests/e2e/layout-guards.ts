@@ -47,3 +47,18 @@ export async function expectInsideParent(target: Locator, context: string) {
   });
   expect(overflow, `${context}: fora do contêiner`).toBeLessThanOrEqual(1);
 }
+/** A página (ou o diálogo aberto) não ganha rolagem horizontal. */
+export async function expectFits(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const box = document.querySelector('dialog[open]');
+        const root = document.documentElement;
+        return Math.max(
+          root.scrollWidth - root.clientWidth,
+          box ? box.scrollWidth - box.clientWidth : 0,
+        );
+      }),
+    )
+    .toBeLessThanOrEqual(1);
+}
