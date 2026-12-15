@@ -1,6 +1,7 @@
 import { db } from './db';
 import { progressTransaction } from './rewardService';
 import { savePlanVersion } from './occurrenceService';
+import { DEFAULT_MINUTES } from './dayOrder';
 
 export async function previewAreaMerge(
   sourceId: number,
@@ -155,8 +156,8 @@ export async function previewRoutineMerge(
           const aStart = number(entries[i].time!),
             bStart = number(entries[j].time!);
           if (
-            aStart < bStart + (b.estimatedMinutes ?? 30) &&
-            bStart < aStart + (a.estimatedMinutes ?? 30)
+            aStart < bStart + (b.estimatedMinutes || DEFAULT_MINUTES) &&
+            bStart < aStart + (a.estimatedMinutes || DEFAULT_MINUTES)
           )
             conflicts.push(
               `Horários sobrepostos: “${a.title}” e “${b.title}”. As duas missões serão mantidas com seus horários.`,

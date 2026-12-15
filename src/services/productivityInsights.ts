@@ -6,6 +6,8 @@ import type {
   Routine,
 } from './productivityTypes';
 import { addCalendarDays } from './calendar';
+import { DEFAULT_MINUTES } from './dayOrder';
+import { undoneIds } from './undone';
 export function occurrenceSituation(row: Occurrence, now = new Date()) {
   if (['completed', 'excused', 'discarded'].includes(row.status))
     return row.status;
@@ -35,7 +37,7 @@ export function freeSlot(
           86400000) *
           1440 +
         number(row.plannedTime!);
-      return { from, to: from + (row.estimatedMinutes ?? 30) };
+      return { from, to: from + (row.estimatedMinutes || DEFAULT_MINUTES) };
     })
     .filter(
       (block) => block.to > number(earliest) && block.from < number(latest),
@@ -130,6 +132,7 @@ export function productivityReport(
   );
   const complete = expected.filter((row) => row.status === 'completed');
   // Actual minutes are cumulative deltas for time goals; corrections can remove time.
+  const undone = undoneIds(audit);
   const events = records.filter(
     (row) => row.localDate >= from && row.localDate <= to,
   );
@@ -208,6 +211,7 @@ export function productivityReport(
     reschedules: audit.filter(
       (row) =>
         row.action === 'reschedule' &&
+        !undone.has(row.id) &&
         row.recordedAt.slice(0, 10) >= from &&
         row.recordedAt.slice(0, 10) <= to,
     ).length,

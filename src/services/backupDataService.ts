@@ -30,6 +30,7 @@ import { validateLifeWheel } from './lifeWheelService';
 import { validateWeeklyReview } from './weeklyReview';
 import { isGameLayer } from './gameLayer';
 import { isDayHours, isFirstUseState } from './firstUse';
+import { isDayCapacity } from './capacity';
 import { isDomainKey } from '$lib/content/domains';
 import { MATERIALS, materialsFromReceipts } from './resourceLedger';
 import { BUILDINGS, validateCampBuildings } from '$lib/camp/buildings';
@@ -299,6 +300,11 @@ export function validateBackup(input: unknown): JourneyBackup {
       fail('primeiro uso inválido.');
     if (profile.dayHours !== undefined && !isDayHours(profile.dayHours))
       fail('horários do dia inválidos.');
+    if (
+      profile.dayCapacity !== undefined &&
+      !isDayCapacity(profile.dayCapacity)
+    )
+      fail('tempo disponível inválido.');
     if (
       profile.generalAreaDomain != null &&
       !isDomainKey(profile.generalAreaDomain)

@@ -1,7 +1,7 @@
 import type { Task } from './db';
 import type { Occurrence, PlanVersion } from './productivityTypes';
 import { addCalendarDays } from './calendar';
-import { scheduledOn } from './recurrence';
+import { nextPlannedDate, scheduledOn } from './recurrence';
 
 /** Local calendar days, independent of the desired time and daily removals. */
 export function cycleDate(
@@ -30,6 +30,26 @@ export function cycleDate(
   }
   return null;
 }
+
+/**
+ * Por que uma repetição não pode ir para `day` (null = pode). A ocorrência
+ * vive da data dela até a véspera da próxima: antes disso o dia não a mostra,
+ * e depois a próxima a substitui.
+ */
+export function moveBlock(
+  task: Task | undefined,
+  originDate: string,
+  day: string,
+): 'before' | 'next' | null {
+  if (!task?.recurrence) return null;
+  if (day < originDate) return 'before';
+  const next = nextPlannedDate({ ...task, skippedDate: null }, originDate);
+  return next && day >= next ? 'next' : null;
+}
+export const MOVE_BLOCK_TEXT = {
+  before: 'antes da data desta repetição',
+  next: 'já tem a próxima repetição',
+} as const;
 
 export function isSuperseded(
   row: Occurrence,

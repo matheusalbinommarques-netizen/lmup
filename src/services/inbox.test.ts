@@ -3,7 +3,8 @@ import { db } from './db';
 import { initializeJourney } from './profileService';
 import { invalidateHeroModifiersCache } from './gearService';
 import { saveTaskDefinition } from './taskDefinitionService';
-import { ageLabel, dayCounts, inboxView, setTaskDay } from './inbox';
+import { ageLabel, inboxView, setTaskDay } from './inbox';
+import { readDayPlans } from './dayLoads';
 import { ensureOccurrence, recordProgress } from './occurrenceService';
 import { readJourneySnapshot } from './journeyQuery';
 import { todayView } from '$lib/journey/todayView';
@@ -74,8 +75,8 @@ describe('inboxView', () => {
     await create('A', { plannedDate: '2026-11-16' });
     await create('B', { plannedDate: '2026-11-16' });
     await create('C', { plannedDate: '2026-11-30' });
-    const counts = dayCounts((await readJourneySnapshot()).tasks, '2026-11-14');
-    expect([...counts.values()]).toEqual([0, 0, 2, 0, 0, 0, 0]);
+    const plans = await readDayPlans('2026-11-14');
+    expect(plans.map((plan) => plan.load.count)).toEqual([0, 0, 2, 0, 0, 0, 0]);
   });
 });
 

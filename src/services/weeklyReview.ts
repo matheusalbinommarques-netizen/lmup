@@ -3,6 +3,7 @@ import { addCalendarDays, calendarDate } from './calendar';
 import { dateKey } from './rewardService';
 import { EFFORTS, type Effort } from './effort';
 import { staleDays } from './dayRow';
+import { undoneIds } from './undone';
 import { saveRoutine } from './routineService';
 import type {
   ExecutionRecord,
@@ -344,7 +345,9 @@ type Change = { taskId: number; at: number };
  */
 function reschedules(audits: ProductivityAudit[]): Change[] {
   const changes: Change[] = [];
+  const undone = undoneIds(audits);
   for (const entry of audits) {
+    if (undone.has(entry.id)) continue;
     const before = (entry.before ?? {}) as Record<string, unknown>;
     const after = (entry.after ?? {}) as Record<string, unknown>;
     const at = Date.parse(entry.recordedAt);
@@ -541,6 +544,13 @@ export async function recordDecision(
         },
   );
 }
+
+/** Tira a decisão cuja mudança foi desfeita: a sugestão volta a valer. */
+export const dropDecision = (week: string, id: string) =>
+  update(week, (entry) => ({
+    ...entry,
+    decisions: entry.decisions.filter((item) => item.id !== id),
+  }));
 
 /** Conclui a revisão; pular os três passos é permitido. Repetir não duplica. */
 export async function completeReview(

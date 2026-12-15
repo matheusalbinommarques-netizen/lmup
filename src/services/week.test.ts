@@ -95,7 +95,7 @@ describe('weekView', () => {
     ).not.toContain('Ligar para o seguro');
   });
 
-  it('sums only real durations and names the day like the design', async () => {
+  it('sums the whole day, counting 15 min without a duration, and names it', async () => {
     await create('Reunião', {
       plannedDate: '2026-11-16',
       estimatedMinutes: 60,
@@ -103,7 +103,8 @@ describe('weekView', () => {
     await create('Aula 3', { plannedDate: '2026-11-16', estimatedMinutes: 70 });
     await create('Responder contador', { plannedDate: '2026-11-16' });
     const monday = (await week()).find((day) => day.date === '2026-11-16')!;
-    expect(daySummary(monday)).toBe('3 pendentes · 2h10 com duração · 1 sem');
+    expect(daySummary(monday)).toBe('2h25 planejadas · 3 atividades');
+    expect(monday.load).toMatchObject({ total: 145, noDuration: 1 });
     const sunday = (await week()).find((day) => day.date === '2026-11-15')!;
     expect(daySummary(sunday)).toBe('Livre');
     expect(dayName(TODAY, TODAY)).toBe('Sáb 14 · hoje');
@@ -135,6 +136,7 @@ describe('weekView', () => {
         count: 2,
         done: 0,
         time: '12:00',
+        minutes: 35,
       },
     ]);
     expect(routinesLabel(saturday)).toBe('1 rotina');
@@ -145,7 +147,8 @@ describe('weekView', () => {
     const withHabit = (await week()).find((day) => day.date === TODAY)!;
     expect(withHabit.items).toEqual([]);
     expect(routinesLabel(withHabit)).toBe('1 rotina · 1 recorrente');
-    expect(daySummary(withHabit)).toBe('Livre');
+    // A rotina também ocupa o dia.
+    expect(daySummary(withHabit)).toBe('50 min planejados · 3 atividades');
     expect(days.find((day) => day.date === '2026-11-15')!.routines).toEqual([]);
   });
 
