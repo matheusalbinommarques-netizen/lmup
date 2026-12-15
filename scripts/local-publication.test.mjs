@@ -54,7 +54,7 @@ test('publicação muda o ponteiro somente depois de conferir uma cópia complet
     const second = await publishBuild(build, storage, { commit: 'second' });
     assert.equal((await activeRelease(storage)).id, second.id);
     assert.notEqual(first.build, second.build);
-    await candidate(build, '3333333333333333', { schema: 7 });
+    await candidate(build, '3333333333333333', { schema: 8 });
     await assert.rejects(publishBuild(build, storage, {}), /migração/);
     assert.equal((await activeRelease(storage)).id, second.id);
   }));
@@ -72,6 +72,26 @@ test('controlador compatível publica esquema 6 e mantém a cópia anterior', ()
       await readFile(join(previous.build, '200.html'), 'utf8'),
       /1111111111111111/,
     );
+  }));
+test('publica o esquema 7, guarda o 6 e aceita voltar a ele', () =>
+  fixture(async ({ build, storage }) => {
+    await candidate(build, '1111111111111111', { schema: 6 });
+    const before = await publishBuild(build, storage, { commit: 'fase-1' });
+    await candidate(build, '2222222222222222', { schema: 7 });
+    const migrated = await publishBuild(build, storage, {
+      commit: 'release-n',
+    });
+    assert.equal((await activeRelease(storage)).id, migrated.id);
+    assert.match(
+      await readFile(join(before.build, '200.html'), 'utf8'),
+      /1111111111111111/,
+    );
+    // Recuperação: publicar de novo a versão anterior continua possível.
+    const back = await publishBuild(before.build, storage, {
+      commit: 'fase-1',
+    });
+    assert.equal(back.id, before.id);
+    assert.equal((await activeRelease(storage)).version, before.version);
   }));
 test('retém três versões e preserva diretórios que não pertencem ao publicador', () =>
   fixture(async ({ build, storage }) => {
