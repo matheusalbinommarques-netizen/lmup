@@ -83,7 +83,7 @@ test('objetivo só com nome, projeto criado já vinculado, avaliação e caminho
 });
 
 async function captureMission(page: Page, title: string) {
-  await page.goto('/missoes');
+  await page.goto('/missoes?view=semdia');
   await page
     .getByLabel('Capturar uma missão', { exact: true })
     .first()
