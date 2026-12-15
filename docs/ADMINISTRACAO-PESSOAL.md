@@ -419,7 +419,7 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
 - Recuperação de **dados produzidos depois**: a N exporta os dados atuais em formato 4, sem objetivos, vínculos e avaliações (contados no aviso). A 6 importa e as demais tabelas ficam iguais às da N.
 - Não é reversão garantida: objetivos só voltam por um backup formato 5 numa versão ≥ N, e substituir ou apagar o banco continua sendo decisão do autor.
 
-**Volta da N+1 para a N, medida em 15/12** (builds reais N `924f6db6` e N+1 `cd246368`, mesma origem, dados sintéticos criados pela interface da N+1; roteiro em `.claude/evidencias-reversao-n1`):
+**Volta da N+1 para a N, medida em 15/12** (builds reais N `924f6db6` e N+1 `38e4965c`, mesma origem, dados sintéticos criados pela interface da N+1; roteiro em `.claude/evidencias-reversao-n1`):
 
 - A N abre o mesmo banco, é usada (missão nova, projeto vinculado pausado) e as três tabelas ficam idênticas. O formato 5 exportado na N+1 ou na N volta na N, em banco vazio, sem diferença.
 - Reaberta, a N+1 mostra o objetivo, os três vínculos (projeto, rotina e missão avulsa) e as avaliações, e aceita uma nova.

@@ -302,7 +302,7 @@
           </p>{/if}
         <p class="objective-explain">
           {view.result.criterion
-            ? `Critério: ${view.result.criterion}.`
+            ? `Critério: ${view.result.criterion.replace(/[.\s]+$/, '')}.`
             : 'Só muda quando você registra. O app não deduz resultado do esforço.'}
         </p>
         {#if !assessing}<Button size="s" onclick={() => (assessing = true)}
@@ -753,7 +753,7 @@
     padding: 0 6px;
     border: 1px solid var(--lmu-line);
     border-radius: 4px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.04em;
   }
   .objective-focus {

@@ -288,23 +288,33 @@
         class="lmu-button lmu-button--primary"
         href={`/missao/${next.id}`}
         >Continuar: {next.title}<Icon name="arrow" size={18} /></a
-      >{/if}{#if nextFinite?.id !== undefined && !['arquivado', 'concluido'].includes(project.status)}<PlaceTask
-        taskId={nextFinite.id}
-        title={nextFinite.title}
-        tasks={data.tasks}
-        today={dateKey()}
-        when={data.plannedToday.some((row) => row.taskId === nextFinite.id)
-          ? 'today'
-          : null}
-        onplaced={(text) => {
-          error = '';
-          notice = text;
-        }}
-        onfail={(text) => {
-          notice = '';
-          error = text;
-        }}
-      />{/if}
+      >{/if}{#if nextFinite?.id !== undefined && !['arquivado', 'concluido'].includes(project.status)}<div
+        class="project-next-plan"
+      >
+        <span class="lmu-hint"
+          >{data.plannedToday.some((row) => row.taskId === nextFinite.id)
+            ? 'Já está no dia de hoje.'
+            : nextFinite.plannedDate
+              ? `Planejada para ${formatCalendar(nextFinite.plannedDate)}.`
+              : 'Ainda sem dia.'}</span
+        ><PlaceTask
+          taskId={nextFinite.id}
+          title={nextFinite.title}
+          tasks={data.tasks}
+          today={dateKey()}
+          when={data.plannedToday.some((row) => row.taskId === nextFinite.id)
+            ? 'today'
+            : null}
+          onplaced={(text) => {
+            error = '';
+            notice = text;
+          }}
+          onfail={(text) => {
+            notice = '';
+            error = text;
+          }}
+        />
+      </div>{/if}
     <p class="lmu-hint">
       Etapas vazias mantêm o projeto em aberto. Você pode associar missões ou
       remover etapas sem uso.
@@ -369,11 +379,15 @@
   </div>
   {#each groups as group (group.id)}{@const rows = tasks.filter(
       (task) => (task.projectStageId ?? '') === group.id,
-    )}{#if group.id || rows.length}<Card class="project-stage"
+    )}{@const stageFinite =
+      finiteActivities(rows)}{#if group.id || rows.length}<Card
+        class="project-stage"
         ><div class="journey-section-heading">
           <h3>{group.title}</h3>
           <span class="lmu-hint"
-            >{rows.filter((task) => task.completed).length}/{rows.length}</span
+            >{rows.length && !stageFinite.length
+              ? 'só rotina'
+              : `${stageFinite.filter(isActivityDone).length}/${stageFinite.length}`}</span
           >
         </div>
         <ul class="lmu-list">
@@ -506,6 +520,12 @@
   >{/if}
 
 <style>
+  .project-next-plan {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
   .project-closure-links {
     border: 1px solid var(--lmu-line);
     border-radius: 10px;
