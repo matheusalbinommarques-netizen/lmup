@@ -462,12 +462,14 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
   - indicador com valor inicial (`start`);
   - `archivedFrom` guarda o estado anterior ao arquivo.
 - **Testes:** `objectives.test.ts` cobre a lista acima, menos o seed nativo, que só se aplica quando houver E2E de objetivos (N+1).
-- **Trava de publicação, mantida de propósito:**
+- **Trava de publicação, mantida até a autorização de migração (liberada em 15/12, abaixo):**
   - `pwaService.ts` e `pwa/worker.js` anunciam o schema 7;
   - `local-release-store.mjs`, no repositório e na cópia do agente instalado, só publica os schemas 5 e 6 ("Esta publicação requer uma migração explícita"), e um teste confere a recusa do 7. O empacotamento (`package-release.mjs`) aceita o 7 por autorização do autor (15/12): recusar ali só derrubava o `test:package` da CI;
   - um teste garante que os dois anúncios acompanham `db.verno`, então um build que migra o banco nunca passa pela trava sem querer;
   - incluir o 7 no `local-release-store.mjs` (e no agente instalado) **é** a autorização de migração do banco pessoal e fica para o autor.
-- **PWA instalado:** uma instalação no schema 6 vê "Há uma nova versão com mudança de dados" (`compatible = false`) e não aplica a atualização sozinha. O caminho de atualização entra junto com a autorização.
+- **Liberação em 15/12/2026:** com a migração da release N autorizada pelo autor, `local-release-store.mjs` passou a aceitar 5, 6 e 7, com teste de publicação do 7, de volta ao 6 e de recusa do 8. O agente instalado recebe a mudança pelo `update-agent`, a partir da `main`. Os schemas 5 e 6 continuam publicáveis para recuperação.
+- **Migração do banco pessoal, concluída em 15/12/2026:** versão `4d15883d98cc783f` (merge `03426ac`, #135), publicada depois da cópia em formato 4 guardada fora do navegador. Nessa ordem: a versão nova ficou em espera com o banco ainda em 60; fechadas as abas e reaberto o app, o banco passou a 70, uma única vez. As 18 tabelas de dados anteriores ficaram com o mesmo conteúdo (hash por tabela) e `recoverySnapshots` ganhou a cópia `migration-v6`.
+- **PWA instalado:** uma instalação no schema 6 vê "Há uma nova versão com mudança de dados" (`compatible = false`) e não aplica a atualização sozinha. O caminho é o que o próprio app pede em Configurações: exportar um backup, fechar **todas** as abas do aplicativo e abrir de novo. O navegador ativa a versão nova quando a última aba fecha, e o upgrade roda uma vez, na primeira abertura.
 
 ### 8.3 Projetos e rotinas (decisão do autor, 08/12/2026)
 
