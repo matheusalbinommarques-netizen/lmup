@@ -273,7 +273,9 @@
                   >{:else}<span class="evolution-muted"
                     >{project.total
                       ? 'Todas concluídas'
-                      : 'Nenhuma missão ainda'}</span
+                      : project.routines
+                        ? 'Só rotinas por enquanto'
+                        : 'Nenhuma missão ainda'}</span
                   >{/if}
               </div>
               <div class="evolution-project-action">

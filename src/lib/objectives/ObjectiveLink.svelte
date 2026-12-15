@@ -1,5 +1,5 @@
 <script lang="ts">
-  // O caminho de volta: projeto e rotina mostram a que objetivo servem, com
+  // O caminho de volta: projeto, rotina e missão mostram a que objetivo servem, com
   // link, e podem ser vinculados dali. Um item serve a um objetivo por vez;
   // escolher outro troca o vínculo.
   import { objectives, linkTarget, storeError } from './store';
@@ -8,7 +8,13 @@
   let {
     kind,
     target,
-  }: { kind: 'project' | 'routine'; target: number | string } = $props();
+    inherited = '',
+  }: {
+    kind: 'project' | 'routine' | 'task';
+    target: number | string;
+    /** Missão de projeto ou rotina: de onde vem o vínculo (só leitura). */
+    inherited?: string;
+  } = $props();
   let choosing = $state(false),
     chosen = $state(''),
     busy = $state(false),
@@ -17,7 +23,9 @@
     $objectives.find((o) =>
       kind === 'project'
         ? o.projectIds.includes(target as number)
-        : o.routineIds.includes(target as string),
+        : kind === 'routine'
+          ? o.routineIds.includes(target as string)
+          : o.taskIds.includes(target as number),
     ),
   );
   const candidates = $derived(
@@ -53,32 +61,35 @@
   }
 </script>
 
-<div class="objective-link">
-  <span class="objective-link-label">Serve a</span>
-  {#if serves}<a href={`/evolucao?objetivo=${serves.id}`}>{serves.name}</a
-    >{:else if !choosing}<span class="objective-link-none">nenhum objetivo</span
-    >{/if}
-  {#if choosing}<label class="sr-only" for={`${uid}-objective`}>Objetivo</label
-    ><select id={`${uid}-objective`} bind:value={chosen}>
-      <option value="">Escolha um objetivo…</option>
-      {#each candidates as objective (objective.id)}<option value={objective.id}
-          >{objective.name}</option
-        >{/each}
-    </select><button type="button" disabled={!chosen || busy} onclick={link}
-      >{serves ? 'Trocar' : 'Vincular'}</button
-    ><button type="button" onclick={() => (choosing = false)}>Cancelar</button
-    >{:else}{#if candidates.length}<button
-        type="button"
-        onclick={() => (choosing = true)}
-        >{serves ? 'Trocar objetivo' : 'Vincular a um objetivo'}</button
-      >{:else if !$objectives.length}<a
-        class="objective-link-create"
-        href="/evolucao">Criar objetivo em Evolução</a
-      >{/if}{#if serves}<button type="button" disabled={busy} onclick={unlink}
-        >Desvincular</button
-      >{/if}{/if}
-  {#if error}<p class="objective-link-error" role="alert">{error}</p>{/if}
-</div>
+{#if !inherited || serves}<div class="objective-link">
+    <span class="objective-link-label">Serve a</span>
+    {#if serves}<a href={`/evolucao?objetivo=${serves.id}`}>{serves.name}</a
+      >{:else if !choosing}<span class="objective-link-none"
+        >nenhum objetivo</span
+      >{/if}
+    {#if inherited}<span class="objective-link-none">{inherited}</span
+      >{:else if choosing}<label class="sr-only" for={`${uid}-objective`}
+        >Objetivo</label
+      ><select id={`${uid}-objective`} bind:value={chosen}>
+        <option value="">Escolha um objetivo…</option>
+        {#each candidates as objective (objective.id)}<option
+            value={objective.id}>{objective.name}</option
+          >{/each}
+      </select><button type="button" disabled={!chosen || busy} onclick={link}
+        >{serves ? 'Trocar' : 'Vincular'}</button
+      ><button type="button" onclick={() => (choosing = false)}>Cancelar</button
+      >{:else}{#if candidates.length}<button
+          type="button"
+          onclick={() => (choosing = true)}
+          >{serves ? 'Trocar objetivo' : 'Vincular a um objetivo'}</button
+        >{:else if !$objectives.length}<a
+          class="objective-link-create"
+          href="/evolucao">Criar objetivo em Evolução</a
+        >{/if}{#if serves}<button type="button" disabled={busy} onclick={unlink}
+          >Desvincular</button
+        >{/if}{/if}
+    {#if error}<p class="objective-link-error" role="alert">{error}</p>{/if}
+  </div>{/if}
 
 <style>
   .objective-link-error {

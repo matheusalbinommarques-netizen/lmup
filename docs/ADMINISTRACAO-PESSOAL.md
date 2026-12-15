@@ -625,6 +625,12 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      4. avaliação de resultado, com "Recuou";
      5. passo de objetivos na revisão semanal.
 
+     **Implementada** no branch `feat/objetivos-telas` (15/12), à espera da avaliação da prévia:
+     - projetos, rotinas e missões avulsas (DT-3) vinculados nos dois sentidos; a missão de projeto ou rotina mostra o objetivo herdado;
+     - "Pôr no dia" e "Pôr na semana" (próximos 7 dias ou outra data) no objetivo, no projeto e na revisão, pelos serviços do Hoje e da Semana (`PlaceTask.svelte`);
+     - a revisão semanal mostra os objetivos ativos no passo "A próxima semana", opcional e sem passo novo: esforço, última avaliação, próximo passo e a mesma ficha de avaliação (`ReviewObjectives.svelte`, `AssessmentForm.svelte`);
+     - a lista de projetos e a Evolução contam só atividades finitas, como a página do projeto; rotinas aparecem à parte.
+
      Progresso do projeto pela §8.3, só na exibição: atividades finitas separadas de rotinas, etapas próprias, esforço, progresso e resultado separados.
 
    - **Qualidade visual e de uso** fazem parte do critério de pronto:

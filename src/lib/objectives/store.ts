@@ -66,6 +66,9 @@ function toView(source: Source): Objective {
     routineIds: links
       .filter((link) => link.kind === 'routine')
       .map((link) => link.targetId as string),
+    taskIds: links
+      .filter((link) => link.kind === 'task')
+      .map((link) => link.targetId as number),
     entries: [...reviews]
       .sort(
         (a, b) =>
@@ -173,6 +176,8 @@ export async function saveObjective(objective: Objective) {
       await linkObjective(id, 'project', projectId);
     for (const routineId of objective.routineIds)
       await linkObjective(id, 'routine', routineId);
+    for (const taskId of objective.taskIds)
+      await linkObjective(id, 'task', taskId);
     storeError.set('');
     return id;
   } catch (cause) {
@@ -242,6 +247,11 @@ export async function updateObjective(
     for (const routineId of current.routineIds)
       if (!next.routineIds.includes(routineId))
         await unlinkObjective('routine', routineId);
+    for (const taskId of next.taskIds)
+      if (!current.taskIds.includes(taskId))
+        await linkObjective(id, 'task', taskId);
+    for (const taskId of current.taskIds)
+      if (!next.taskIds.includes(taskId)) await unlinkObjective('task', taskId);
     const row = (await db.objectives.get(id)) ?? source.row;
     for (const entry of next.entries) {
       const before = source.reviews.find((review) => review.id === entry.id);
@@ -281,10 +291,10 @@ export async function deleteObjective(id: string) {
   }
 }
 
-/** Vincula um projeto ou rotina; um item serve a um objetivo por vez. */
+/** Vincula um projeto, rotina ou missão avulsa; um item serve a um objetivo por vez. */
 export async function linkTarget(
   objectiveId: string,
-  kind: 'project' | 'routine',
+  kind: 'project' | 'routine' | 'task',
   targetId: number | string,
 ) {
   try {

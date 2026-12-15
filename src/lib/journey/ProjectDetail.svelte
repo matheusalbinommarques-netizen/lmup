@@ -22,6 +22,7 @@
   import type { HeroProjectStatus } from '$services/db';
   import ProjectForm from './ProjectForm.svelte';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
+  import PlaceTask from '$lib/objectives/PlaceTask.svelte';
   import QuickCreate from './QuickCreate.svelte';
   import Button from '$lib/ui/Button.svelte';
   import Card from '$lib/ui/Card.svelte';
@@ -74,13 +75,19 @@
       (event) => event.id === project?.rewardEventId && !event.reversedAt,
     ),
   );
-  const next = $derived(
-    groups
-      .flatMap((group) =>
-        tasks.filter((task) => (task.projectStageId ?? '') === group.id),
-      )
-      .find((task) => !task.completed),
+  const ordered = $derived(
+    groups.flatMap((group) =>
+      tasks.filter((task) => (task.projectStageId ?? '') === group.id),
+    ),
   );
+  // O próximo passo é uma atividade finita; rotina é ritmo, só entra quando
+  // não há outra (mesma regra da Evolução e do objetivo).
+  const nextFinite = $derived(
+    ordered.find(
+      (task) => !isContinuousContribution(task) && !isActivityDone(task),
+    ),
+  );
+  const next = $derived(nextFinite ?? ordered.find((task) => !task.completed));
   const bonus = $derived.by(() => {
     if (!data?.profile || !finite.length) return null;
     const base = projectBonusBaseXp(
@@ -281,7 +288,23 @@
         class="lmu-button lmu-button--primary"
         href={`/missao/${next.id}`}
         >Continuar: {next.title}<Icon name="arrow" size={18} /></a
-      >{/if}
+      >{/if}{#if nextFinite?.id !== undefined && !['arquivado', 'concluido'].includes(project.status)}<PlaceTask
+        taskId={nextFinite.id}
+        title={nextFinite.title}
+        tasks={data.tasks}
+        today={dateKey()}
+        when={data.plannedToday.some((row) => row.taskId === nextFinite.id)
+          ? 'today'
+          : null}
+        onplaced={(text) => {
+          error = '';
+          notice = text;
+        }}
+        onfail={(text) => {
+          notice = '';
+          error = text;
+        }}
+      />{/if}
     <p class="lmu-hint">
       Etapas vazias mantêm o projeto em aberto. Você pode associar missões ou
       remover etapas sem uso.

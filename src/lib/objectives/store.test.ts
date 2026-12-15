@@ -17,7 +17,12 @@ import {
   storeError,
   updateObjective,
 } from './store';
-import { createObjective, linkProject, linkRoutine } from './objectives';
+import {
+  createObjective,
+  linkProject,
+  linkRoutine,
+  linkTask,
+} from './objectives';
 
 let stop: () => void = () => {};
 async function settle() {
@@ -95,6 +100,30 @@ describe('store de objetivos sobre o schema 7', () => {
       horizon: 'finito',
       indicator: { kind: 'quantitativo', unit: 'km', start: 3, target: 10 },
     });
+  });
+
+  it('missão avulsa vincula e desvincula; a de projeto é recusada com motivo', async () => {
+    const w = await world();
+    const free = await saveTaskDefinition({
+      title: 'Comprar tênis',
+      requestId: 'm1',
+    });
+    const inProject = await saveTaskDefinition({
+      title: 'Inscrição',
+      projectId: w.projectId,
+      requestId: 'm2',
+    });
+    expect(await updateObjective(w.id, (o) => linkTask(o, free))).toBe(true);
+    await settle();
+    expect(current(w.id).taskIds).toEqual([free]);
+    expect(await updateObjective(w.id, (o) => linkTask(o, inProject))).toBe(
+      false,
+    );
+    expect(get(storeError)).toContain('pelo projeto');
+    expect(await db.objectiveLinks.count()).toBe(1);
+    await updateObjective(w.id, (o) => linkTask(o, free, false));
+    await settle();
+    expect(current(w.id).taskIds).toEqual([]);
   });
 
   it('vincular, avaliar, pausar e desvincular viram gravações reais com revisão', async () => {

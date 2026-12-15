@@ -42,6 +42,7 @@
   import Button from '$lib/ui/Button.svelte';
   import DayPicker from './DayPicker.svelte';
   import { guardUpdates } from './guardUpdates';
+  import ReviewObjectives from '$lib/objectives/ReviewObjectives.svelte';
 
   // Revisão semanal (lote 6a, design R1–R3): três passos opcionais. Nada
   // muda sem um clique; aceitar executa uma ação confirmada, recusar só
@@ -495,6 +496,7 @@
         Sugestões a partir do que aconteceu. Aceite, recuse ou ignore; nada muda
         sem você.
       </p>
+      <ReviewObjectives snapshot={data} {today} />
       {#if idea}<section class="card" aria-labelledby="suggestion-title">
           <span class="kind" id="suggestion-title"
             >{idea.kind === 'time' ? 'Horário' : 'Duração'} · observação do cronômetro</span

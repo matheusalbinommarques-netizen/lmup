@@ -45,6 +45,7 @@
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import { executionHref } from './dayQueue';
+  import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   let {
     id,
     sessionMode = false,
@@ -512,6 +513,25 @@
           {#if task.description}<p style="white-space: pre-wrap">
               {task.description}
             </p>{/if}
+          {#if !sessionMode && task.id !== undefined}{#if task.projectId}<p
+                class="lmu-hint"
+              >
+                <a class="journey-link" href={`/projetos/${task.projectId}`}
+                  >Abrir o projeto</a
+                >
+              </p>
+              <ObjectiveLink
+                kind="project"
+                target={task.projectId}
+                inherited="pelo projeto"
+              />{:else if task.routineId}<ObjectiveLink
+                kind="routine"
+                target={task.routineId}
+                inherited="pela rotina"
+              />{:else if !task.completed}<ObjectiveLink
+                kind="task"
+                target={task.id}
+              />{/if}{/if}
         </div>
       </header>
     </details>

@@ -1,6 +1,6 @@
-// Prévia de objetivos (proto/previa-objetivos). Modelo provisório guardado só
-// no localStorage do navegador de prévia: nenhum dado do Dexie é alterado e não
-// há migração. Funções puras, para testar a separação esforço/progresso/resultado.
+// Objetivos na forma das telas (Fase 2b). Funções puras sobre a leitura do
+// banco, para testar a separação esforço/progresso/resultado; quem lê e grava
+// é ./store, pelo objectiveService.
 import type { HeroProject, Task } from '$services/db';
 import type {
   ExecutionRecord,
@@ -8,7 +8,11 @@ import type {
   Routine,
 } from '$services/productivityTypes';
 import { addCalendarDays } from '$services/calendar';
-import { finiteActivities, isActivityDone } from '$services/projectRules';
+import {
+  finiteActivities,
+  isActivityDone,
+  isContinuousContribution,
+} from '$services/projectRules';
 
 export type ObjectiveStatus = 'ativo' | 'pausado' | 'alcancado' | 'encerrado';
 export type Indicator =
@@ -43,6 +47,8 @@ export type Objective = {
   indicator?: Indicator | null;
   projectIds: number[];
   routineIds: string[];
+  /** Missões avulsas; as de projeto ou rotina servem pelo vínculo deles. */
+  taskIds: number[];
   entries: ObjectiveEntry[];
   createdAt: string;
   updatedAt: string;
@@ -75,6 +81,7 @@ export function createObjective(
     status: 'ativo',
     projectIds: [],
     routineIds: [],
+    taskIds: [],
     entries: [],
     ...input,
     name,
@@ -107,6 +114,19 @@ export const linkRoutine = (
   ...o,
   routineIds: toggle(o.routineIds, id, on),
 });
+
+export const linkTask = (o: Objective, id: number, on = true): Objective => ({
+  ...o,
+  taskIds: toggle(o.taskIds, id, on),
+});
+
+/** Missão que pode servir direto a um objetivo: avulsa e ainda em aberto. */
+export const linkableTask = (task: Task) =>
+  task.id !== undefined &&
+  !task.archived &&
+  !task.projectId &&
+  !task.routineId &&
+  (isContinuousContribution(task) || !isActivityDone(task));
 
 export type ObjectiveInput = {
   tasks: Task[];
@@ -152,11 +172,20 @@ export function objectiveView(
   const projectIds = new Set(objective.projectIds);
   const routineIds = new Set(objective.routineIds);
   const taskById = new Map(input.tasks.map((task) => [task.id, task]));
+  // Uma missão que entrou depois num projeto ou rotina serve pelo vínculo
+  // dele; o vínculo direto deixa de contar para não somar em dois objetivos.
+  const direct = objective.taskIds
+    .map((id) => taskById.get(id))
+    .filter(
+      (task): task is Task => !!task && !task.projectId && !task.routineId,
+    );
+  const directIds = new Set(direct.map((task) => task.id));
   const linked = (row: Occurrence) => {
     const task = taskById.get(row.taskId);
     const project = row.projectId ?? task?.projectId ?? null;
     const routine = row.routineId ?? task?.routineId ?? null;
     return (
+      directIds.has(row.taskId) ||
       (project != null && projectIds.has(project)) ||
       (routine != null && routineIds.has(routine))
     );
@@ -298,6 +327,21 @@ export function objectiveView(
       };
     });
 
+  const tasks = direct.map((task) => ({
+    id: task.id!,
+    title: task.title,
+    archived: !!task.archived,
+    /** Repetição avulsa: contribui sempre, não conclui. */
+    repeats: isContinuousContribution(task),
+    done: !isContinuousContribution(task) && isActivityDone(task),
+    completions: effortOf(
+      input.occurrences.filter((row) => row.taskId === task.id),
+    ).completions,
+    when: input.plannedTodayTaskIds?.has(task.id!)
+      ? ('today' as const)
+      : (task.plannedDate ?? null),
+  }));
+
   const entries = [...objective.entries].sort((a, b) =>
     b.date.localeCompare(a.date),
   );
@@ -307,7 +351,7 @@ export function objectiveView(
   const indicator = objective.indicator ?? null;
   return {
     effort,
-    progress: { projects, routines },
+    progress: { projects, routines, tasks },
     result: {
       criterion: objective.criterion?.trim() || null,
       indicator,
@@ -318,7 +362,7 @@ export function objectiveView(
           : null,
       entries,
     },
-    hasLinks: projects.length + routines.length > 0,
+    hasLinks: projects.length + routines.length + tasks.length > 0,
   };
 }
 

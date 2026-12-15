@@ -2,11 +2,12 @@
   // Página do objetivo (Evolução › ?objetivo=id).
   // Esforço, progresso e resultado ficam em colunas separadas e rotuladas.
   import type { JourneySnapshot } from '$services/journeyQuery';
-  import { planTask } from '$services/journeyService';
   import ProjectForm from '$lib/journey/ProjectForm.svelte';
   import Button from '$lib/ui/Button.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import ObjectiveForm from './ObjectiveForm.svelte';
+  import AssessmentForm from './AssessmentForm.svelte';
+  import PlaceTask from './PlaceTask.svelte';
   import {
     objectives,
     objectivesReady,
@@ -15,11 +16,12 @@
     storeError,
   } from './store';
   import {
-    ASSESSMENTS,
     assessmentLabel,
     formatMinutes,
     linkProject,
     linkRoutine,
+    linkTask,
+    linkableTask,
     objectiveView,
     STATUS_LABEL,
     WINDOW_DAYS,
@@ -57,13 +59,9 @@
     projectFormOpen = $state(false),
     linkingProject = $state(''),
     linkingRoutine = $state(''),
+    linkingTask = $state(''),
     assessing = $state(false),
-    assessment = $state<Assessment | ''>(''),
-    value = $state(''),
-    note = $state(''),
-    adjustment = $state(''),
     confirmDelete = $state(false),
-    busy = $state<number | null>(null),
     notice = $state(''),
     error = $state('');
   const freeProjects = $derived(
@@ -80,6 +78,11 @@
         !routine.mergedInto &&
         routine.status !== 'archived' &&
         !objective?.routineIds.includes(routine.id),
+    ),
+  );
+  const freeTasks = $derived(
+    snapshot.tasks.filter(
+      (task) => linkableTask(task) && !objective?.taskIds.includes(task.id!),
     ),
   );
   const short = (day: string) =>
@@ -134,52 +137,24 @@
       `Rotina "${name}" agora serve a este objetivo.`,
     );
   }
-  async function place(taskId: number, title: string) {
-    if (busy !== null) return;
-    busy = taskId;
-    try {
-      await planTask(taskId, true);
-      say(`"${title}" está no dia de hoje.`);
-    } catch (cause) {
-      error =
-        cause instanceof Error
-          ? cause.message
-          : 'Não foi possível pôr no dia. Nada foi alterado.';
-    } finally {
-      busy = null;
-    }
+  function addTask() {
+    if (!linkingTask) return;
+    const taskId = Number(linkingTask);
+    const title = snapshot.tasks.find((row) => row.id === taskId)?.title;
+    linkingTask = '';
+    void act(
+      updateObjective(id, (o) => linkTask(o, taskId)),
+      `"${title}" agora serve a este objetivo.`,
+    );
   }
-  async function saveAssessment(event: SubmitEvent) {
-    event.preventDefault();
-    const number = Number(value.replace(',', '.'));
-    if (!assessment && !note.trim() && !value.trim() && !adjustment.trim()) {
-      error = 'Escolha como está o resultado ou escreva uma nota.';
-      return;
-    }
-    const saved = await updateObjective(id, (o) => ({
-      ...o,
-      entries: [
-        ...o.entries,
-        {
-          id: crypto.randomUUID(),
-          date: today,
-          assessment: assessment || null,
-          value: value.trim() && Number.isFinite(number) ? number : null,
-          note: note.trim(),
-          adjustment: adjustment.trim(),
-        },
-      ],
-    }));
-    if (!saved) {
-      error = $storeError;
-      return;
-    }
-    const reached = assessment === 'alcancado';
+  function placeFailed(text: string) {
+    notice = '';
+    error = text;
+  }
+  function assessed(assessment: Assessment | null) {
     assessing = false;
-    assessment = '';
-    value = note = adjustment = '';
     say(
-      reached
+      assessment === 'alcancado'
         ? 'Avaliação registrada. Se o resultado chegou, você pode marcar o objetivo como alcançado abaixo.'
         : 'Avaliação registrada.',
     );
@@ -262,11 +237,10 @@
           <p>
             {view.hasLinks
               ? 'Nenhuma conclusão nos vínculos nestes 30 dias.'
-              : 'Aparece quando um projeto ou rotina servir a este objetivo.'}
+              : 'Aparece quando um projeto, rotina ou missão servir a este objetivo.'}
           </p>{/if}
         <p class="objective-explain">
-          O que você fez nos projetos e rotinas vinculados. Tempo só onde houve
-          cronômetro.
+          O que você fez no que está vinculado. Tempo só onde houve cronômetro.
         </p>
       </div>
       <div class="objective-col">
@@ -289,6 +263,15 @@
                     : 'sem ocasiões ainda'}</strong
                 >
                 <span class="objective-progress-sub">últimas 4 semanas</span>
+              </li>{/each}
+            {#each view.progress.tasks as row (row.id)}<li>
+                <span>{row.title}</span><strong
+                  >{row.repeats
+                    ? `${row.completions} ${row.completions === 1 ? 'vez' : 'vezes'} em 30 dias`
+                    : row.done
+                      ? 'concluída'
+                      : 'em aberto'}</strong
+                >
               </li>{/each}
           </ul>{:else}<p class="objective-big objective-dim">
             Sem vínculos
@@ -328,63 +311,12 @@
       </div>
     </section>
 
-    {#if assessing}<form
-        class="objective-assess"
-        onsubmit={saveAssessment}
-        aria-labelledby={`${uid}-assess`}
-      >
-        <h2 id={`${uid}-assess`}>Avaliar resultado</h2>
-        <fieldset class="objective-choices">
-          <legend>Como está o resultado?</legend>
-          {#each ASSESSMENTS as option (option.value)}<label
-              class:chosen={assessment === option.value}
-              ><input
-                type="radio"
-                name={`${uid}-assessment`}
-                bind:group={assessment}
-                value={option.value}
-              />{option.label}</label
-            >{/each}
-        </fieldset>
-        <div class="objective-assess-grid">
-          {#if objective.indicator?.kind === 'quantitativo'}<div
-              class="objective-field"
-            >
-              <label for={`${uid}-value`}
-                >Valor atual ({objective.indicator.unit})</label
-              ><input id={`${uid}-value`} inputmode="decimal" bind:value />
-            </div>{/if}
-          <div class="objective-field objective-span">
-            <label for={`${uid}-note`}
-              >O que você percebeu <small>(opcional)</small></label
-            ><textarea
-              id={`${uid}-note`}
-              rows="2"
-              bind:value={note}
-              placeholder="Ex.: os simulados subiram, mas a parte de redes ainda trava"
-            ></textarea>
-          </div>
-          <div class="objective-field objective-span">
-            <label for={`${uid}-adjustment`}
-              >O que muda a partir daqui <small>(opcional)</small></label
-            ><input
-              id={`${uid}-adjustment`}
-              bind:value={adjustment}
-              placeholder="Ex.: trocar a revisão de sábado por um simulado"
-            />
-          </div>
-        </div>
-        <div class="objective-actions">
-          <Button type="submit">Registrar avaliação</Button>
-          <Button
-            variant="quiet"
-            onclick={() => {
-              assessing = false;
-              error = '';
-            }}>Cancelar</Button
-          >
-        </div>
-      </form>{/if}
+    {#if assessing}<AssessmentForm
+        {objective}
+        {today}
+        onsaved={assessed}
+        oncancel={() => (assessing = false)}
+      />{/if}
 
     <section class="objective-links" aria-labelledby={`${uid}-links`}>
       <div class="objective-section-head">
@@ -403,21 +335,15 @@
                   >
                 </div>
                 <div class="objective-row-actions">
-                  {#if row.next && row.when !== 'today'}<a
-                      class="objective-small-link"
-                      href="/missoes?view=agenda">Planejar na semana</a
-                    ><Button
-                      size="s"
-                      variant="secondary"
-                      disabled={busy !== null}
-                      aria-label={`Pôr no dia: ${row.next.title}`}
-                      onclick={() => place(row.next!.taskId, row.next!.title)}
-                      >{busy === row.next.taskId
-                        ? 'Salvando…'
-                        : 'Pôr no dia'}</Button
-                    >{:else if row.next}<a class="objective-small-link" href="/"
-                      >Abrir o Hoje</a
-                    >{:else}<a
+                  {#if row.next}<PlaceTask
+                      taskId={row.next.taskId}
+                      title={row.next.title}
+                      tasks={snapshot.tasks}
+                      {today}
+                      when={row.when}
+                      onplaced={say}
+                      onfail={placeFailed}
+                    />{:else}<a
                       class="objective-small-link"
                       href={`/projetos/${row.id}`}>Criar missão</a
                     >{/if}
@@ -476,8 +402,8 @@
                     <dd>
                       {row.stages.done} de {row.stages.total} concluídas
                       <span class="objective-fact-note"
-                        >Conta quando todas as missões da etapa estão concluídas{row
-                          .stages.empty
+                        >Conta quando todas as atividades finitas da etapa estão
+                        concluídas{row.stages.empty
                           ? `; ${row.stages.empty} ${row.stages.empty === 1 ? 'etapa ainda sem missão' : 'etapas ainda sem missão'}`
                           : ''}{row.stages.unstaged
                           ? `; ${row.stages.unstaged} ${row.stages.unstaged === 1 ? 'missão sem etapa' : 'missões sem etapa'} fora desta conta`
@@ -590,6 +516,84 @@
             >Nenhuma outra rotina disponível. <a href="/missoes?view=routines"
               >Criar rotina em Missões</a
             ></span
+          >{/if}
+      </div>
+
+      <h3 class="objective-subhead">Missões avulsas</h3>
+      {#if view.progress.tasks.length}<ul class="objective-rows">
+          {#each view.progress.tasks as row (row.id)}<li
+              class="objective-row objective-row--task"
+            >
+              <div class="objective-row-name">
+                <a href={`/missao/${row.id}`}>{row.title}</a>
+                <span class="objective-muted"
+                  >{row.archived
+                    ? 'Arquivada'
+                    : row.repeats
+                      ? 'Repete'
+                      : row.done
+                        ? 'Concluída'
+                        : 'Em aberto'}</span
+                >
+              </div>
+              <div class="objective-row-next">
+                {#if row.repeats}<span class="objective-muted objective-small"
+                    >Últimos 30 dias</span
+                  ><span
+                    >{row.completions}
+                    {row.completions === 1 ? 'vez' : 'vezes'}</span
+                  >{:else if !row.done && !row.archived}<span
+                    class="objective-muted objective-small">Quando</span
+                  ><span
+                    >{row.when === 'today'
+                      ? 'já está no dia de hoje'
+                      : row.when
+                        ? short(row.when)
+                        : 'sem dia'}</span
+                  >{/if}
+              </div>
+              <div class="objective-row-actions">
+                {#if !row.repeats && !row.done && !row.archived}<PlaceTask
+                    taskId={row.id}
+                    title={row.title}
+                    tasks={snapshot.tasks}
+                    {today}
+                    when={row.when}
+                    onplaced={say}
+                    onfail={placeFailed}
+                  />{/if}
+                <button
+                  type="button"
+                  class="objective-unlink"
+                  aria-label={`Desvincular ${row.title}`}
+                  onclick={() => {
+                    void act(
+                      updateObjective(id, (o) => linkTask(o, row.id, false)),
+                      `"${row.title}" não serve mais a este objetivo.`,
+                    );
+                  }}>Desvincular</button
+                >
+              </div>
+            </li>{/each}
+        </ul>{/if}
+      <div class="objective-linker">
+        {#if freeTasks.length}<div class="objective-field">
+            <label class="sr-only" for={`${uid}-task`}>Missão avulsa</label
+            ><select id={`${uid}-task`} bind:value={linkingTask}>
+              <option value="">Vincular missão avulsa…</option>
+              {#each freeTasks as task (task.id)}<option value={String(task.id)}
+                  >{task.title}</option
+                >{/each}
+            </select>
+          </div>
+          <Button
+            size="s"
+            variant="secondary"
+            disabled={!linkingTask}
+            onclick={addTask}>Vincular</Button
+          >{:else}<span class="objective-muted objective-small"
+            >Nenhuma missão avulsa em aberto. As de projeto e de rotina já
+            servem pelo vínculo deles.</span
           >{/if}
       </div>
     </section>
@@ -911,60 +915,10 @@
   .objective-progress strong {
     font-variant-numeric: tabular-nums;
   }
-  .objective-assess {
-    display: grid;
-    gap: 14px;
-    padding: 18px 20px;
-    border: 1px solid var(--lmu-border);
-    border-radius: 10px;
-    background: var(--lmu-surface);
-  }
-  .objective-assess h2,
   .objective-section-head h2 {
     margin: 0;
     font: 500 1.5rem var(--lmu-display);
     color: #f1ead6;
-  }
-  .objective-choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .objective-choices legend {
-    width: 100%;
-    margin-bottom: 8px;
-    padding: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  .objective-choices label {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    min-height: 40px;
-    padding: 4px 14px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 999px;
-    cursor: pointer;
-  }
-  .objective-choices label.chosen {
-    border-color: var(--lmu-positive);
-    background: #7bc4b11a;
-  }
-  .objective-choices label:focus-within {
-    outline: 2px solid var(--lmu-focus);
-    outline-offset: 2px;
-  }
-  .objective-assess-grid {
-    display: grid;
-    grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
-    gap: 14px 16px;
-  }
-  .objective-span {
-    grid-column: 1 / -1;
   }
   .objective-field {
     display: grid;
@@ -973,13 +927,7 @@
     font-size: 0.875rem;
     font-weight: 600;
   }
-  .objective-field small {
-    font-weight: 400;
-    color: var(--lmu-muted);
-  }
-  .objective-field input,
-  .objective-field select,
-  .objective-field textarea {
+  .objective-field select {
     width: 100%;
     min-width: 0;
     min-height: 40px;
@@ -990,12 +938,6 @@
     border-radius: 8px;
     font: 400 0.9375rem var(--lmu-font);
   }
-  .objective-field input::placeholder,
-  .objective-field textarea::placeholder {
-    color: var(--lmu-muted);
-    opacity: 1;
-  }
-  .objective-actions,
   .objective-footer {
     display: flex;
     flex-wrap: wrap;
@@ -1147,11 +1089,7 @@
     .objective-row-actions {
       justify-content: flex-start;
     }
-    .objective-assess-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .objective-section-head h2,
-    .objective-assess h2 {
+    .objective-section-head h2 {
       font: 600 1.0625rem var(--lmu-font);
       color: var(--lmu-text);
     }

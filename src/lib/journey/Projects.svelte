@@ -2,7 +2,11 @@
   import { guardUpdates } from './guardUpdates';
   import { onMount } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
-  import { projectProgress } from '$services/projectRules';
+  import {
+    finiteActivities,
+    isActivityDone,
+    projectProgress,
+  } from '$services/projectRules';
   import { formatCalendar } from '$services/calendar';
   import { changeProjectStatus } from '$services/projectService';
   import type { HeroProject } from '$services/db';
@@ -96,8 +100,9 @@
 {#if !data}<p>Abrindo seus projetos…</p>{:else}<div class="projects-grid">
     {#each projects as project (project.id)}{@const tasks = data.tasks.filter(
         (task) => task.projectId === project.id && !task.archived,
-      )}{@const done = tasks.filter((task) => task.completed).length}
-      {@const progress = projectProgress(project, tasks)}<Card
+      )}{@const finite = finiteActivities(tasks)}
+      {@const continuous = tasks.length - finite.length}
+      {@const progress = projectProgress(project, finite)}<Card
         class="project-list-card"
         ><p class="lmu-eyebrow">
           {{
@@ -108,7 +113,11 @@
             arquivado: 'Arquivado',
           }[project.status]}
         </p>
-        <h2>{project.name}</h2>
+        <h2>
+          <a class="project-name" href={`/projetos/${project.id}`}
+            >{project.name}</a
+          >
+        </h2>
         <p class="lmu-muted">
           {project.vision || 'Um resultado para construir, passo a passo.'}
         </p>
@@ -118,8 +127,12 @@
             : project.areaId === 0
               ? 'Geral'
               : (data.areas.find((area) => area.id === project.areaId)?.nome ??
-                'Sem área')} · {formatCalendar(project.targetDate)} · {done}/{tasks.length}
-          missões ·
+                'Sem área')} · {formatCalendar(project.targetDate)} · {finite.filter(
+            isActivityDone,
+          ).length}/{finite.length}
+          missões{continuous
+            ? ` · ${continuous} ${continuous === 1 ? 'rotina' : 'rotinas'}`
+            : ''} ·
           {project.stages?.length ?? 0} etapas
         </p>
         <progress

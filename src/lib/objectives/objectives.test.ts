@@ -9,6 +9,8 @@ import {
   createObjective,
   linkProject,
   linkRoutine,
+  linkTask,
+  linkableTask,
   objectiveView,
   type Objective,
 } from './objectives';
@@ -238,6 +240,44 @@ describe('prévia de objetivos', () => {
       empty: 1,
       unstaged: 0,
     });
+  });
+
+  it('missão avulsa serve direto; a que entrou num projeto serve por ele', () => {
+    const tasks = [
+      task(40, { completed: true, status: 'completed' }),
+      task(41, { plannedDate: '2026-12-09' }),
+      task(42, { projectId: 9 }),
+      task(43, {
+        recurrence: { kind: 'daily', startDate: '2026-11-01' },
+      } as Partial<Task>),
+    ];
+    const o = tasks.reduce((value, row) => linkTask(value, row.id!), base());
+    const done = (id: string, taskId: number) =>
+      occurrence(id, {
+        taskId,
+        status: 'completed',
+        value: 1,
+        completedLocalDate: '2026-12-05',
+      });
+    const view = objectiveView(
+      o,
+      {
+        tasks,
+        occurrences: [done('a', 40), done('b', 42), done('c', 43)],
+        executionRecords: [],
+        projects: [],
+        routines: [],
+      },
+      today,
+    );
+    expect(view.progress.tasks).toMatchObject([
+      { id: 40, done: true, repeats: false },
+      { id: 41, done: false, when: '2026-12-09' },
+      { id: 43, done: false, repeats: true, completions: 1 },
+    ]);
+    expect(view.effort.completions).toBe(2);
+    expect(view.hasLinks).toBe(true);
+    expect(tasks.filter(linkableTask).map((row) => row.id)).toEqual([41, 43]);
   });
 
   it('esforço fora da janela de 30 dias não entra', () => {
