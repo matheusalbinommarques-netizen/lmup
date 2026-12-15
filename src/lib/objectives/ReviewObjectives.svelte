@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   // Revisão semanal › Objetivos (opcional): o esforço registrado, a última
   // avaliação e o próximo passo de cada objetivo ativo. Avaliar e replanejar
   // aqui gravam o mesmo que na página do objetivo; ignorar não grava nada.
@@ -13,6 +14,7 @@
     objectiveView,
     type Assessment,
   } from './objectives';
+  const uid = $props.id();
   let { snapshot, today }: { snapshot: JourneySnapshot; today: string } =
     $props();
   let assessing = $state<string | null>(null),
@@ -50,8 +52,14 @@
       }),
   );
   const short = (day: string) => day.split('-').reverse().slice(0, 2).join('/');
-  function saved(name: string, assessment: Assessment | null) {
+  /** Fecha a ficha e devolve o foco ao botão que a abriu. */
+  async function close(id: string) {
     assessing = null;
+    await tick();
+    document.getElementById(`${uid}-${id}`)?.focus();
+  }
+  function saved(id: string, name: string, assessment: Assessment | null) {
+    void close(id);
     error = '';
     notice =
       assessment === 'alcancado'
@@ -76,6 +84,7 @@
           <div class="review-objective-head">
             <a href={`/evolucao?objetivo=${objective.id}`}>{objective.name}</a>
             {#if assessing !== objective.id}<Button
+                id={`${uid}-${objective.id}`}
                 size="s"
                 variant="secondary"
                 aria-label={`Avaliar resultado: ${objective.name}`}
@@ -141,8 +150,9 @@
               {objective}
               {today}
               title={`Avaliar: ${objective.name}`}
-              onsaved={(assessment) => saved(objective.name, assessment)}
-              oncancel={() => (assessing = null)}
+              onsaved={(assessment) =>
+                saved(objective.id, objective.name, assessment)}
+              oncancel={() => close(objective.id)}
             />{/if}
         </li>{/each}
     </ul>

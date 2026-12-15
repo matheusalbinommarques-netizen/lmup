@@ -28,6 +28,7 @@
     type Assessment,
     type ObjectiveStatus,
   } from './objectives';
+  import { tick } from 'svelte';
   import { goto } from '$app/navigation';
   const uid = $props.id();
   let {
@@ -151,8 +152,14 @@
     notice = '';
     error = text;
   }
-  function assessed(assessment: Assessment | null) {
+  /** Fecha a ficha e devolve o foco ao botão que a abriu. */
+  async function closeAssessment() {
     assessing = false;
+    await tick();
+    document.getElementById(`${uid}-assess-open`)?.focus();
+  }
+  function assessed(assessment: Assessment | null) {
+    void closeAssessment();
     say(
       assessment === 'alcancado'
         ? 'Avaliação registrada. Se o resultado chegou, você pode marcar o objetivo como alcançado abaixo.'
@@ -305,8 +312,10 @@
             ? `Critério: ${view.result.criterion.replace(/[.\s]+$/, '')}.`
             : 'Só muda quando você registra. O app não deduz resultado do esforço.'}
         </p>
-        {#if !assessing}<Button size="s" onclick={() => (assessing = true)}
-            >Avaliar resultado</Button
+        {#if !assessing}<Button
+            id={`${uid}-assess-open`}
+            size="s"
+            onclick={() => (assessing = true)}>Avaliar resultado</Button
           >{/if}
       </div>
     </section>
@@ -315,7 +324,7 @@
         {objective}
         {today}
         onsaved={assessed}
-        oncancel={() => (assessing = false)}
+        oncancel={closeAssessment}
       />{/if}
 
     <section class="objective-links" aria-labelledby={`${uid}-links`}>

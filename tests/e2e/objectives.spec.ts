@@ -138,6 +138,10 @@ test('do objetivo ao dia e à revisão semanal, com o ajuste no histórico', asy
     .fill('Voltar para três treinos curtos');
   await review.getByRole('button', { name: 'Registrar avaliação' }).click();
   await expect(review).toContainText('Recuou em 16/11');
+  // O foco volta ao botão que abriu a ficha.
+  await expect(
+    review.getByRole('button', { name: 'Avaliar resultado: Correr 10 km' }),
+  ).toBeFocused();
 
   await review.getByRole('link', { name: 'Correr 10 km' }).click();
   await expect(page.locator('.objective-history')).toContainText(
