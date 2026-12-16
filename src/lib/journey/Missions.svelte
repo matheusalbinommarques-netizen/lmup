@@ -54,7 +54,11 @@
     type MissionSession,
   } from '$services/missionSession';
   import { dateKey } from '$services/rewardService';
-  import { nextPlannedDate, recurrenceLabel } from '$services/recurrence';
+  import {
+    isFrequencyGoal,
+    nextPlannedDate,
+    recurrenceLabel,
+  } from '$services/recurrence';
   import { formatCalendar } from '$services/calendar';
   import type { Task } from '$services/db';
   import { guardUpdates } from './guardUpdates';
@@ -320,7 +324,8 @@
       dateKey(new Date(task.completedAt)) === today);
   async function openMission(task: Task) {
     if (!data) return;
-    const row = data.plannedToday.find((row) => row.taskId === task.id);
+    const own = data.plannedToday.filter((row) => row.taskId === task.id);
+    const row = own.find((row) => row.status !== 'completed') ?? own[0];
     const session =
       row &&
       openSessions.find((session) => session.occurrenceIds.includes(row.id));
@@ -1130,10 +1135,14 @@
                       ? ` · ${task.estimatedMinutes} min`
                       : ''} · {done
                       ? task.recurrence
-                        ? `Concluída hoje · Próxima ${formatCalendar(nextPlannedDate(task, today) ?? today)}`
+                        ? isFrequencyGoal(task)
+                          ? `Concluída hoje · ${recurrenceLabel(task)}`
+                          : `Concluída hoje · Próxima ${formatCalendar(nextPlannedDate(task, today) ?? today)}`
                         : 'Concluída'
                       : task.recurrence
-                        ? `${todayRows.length ? 'Hoje' : formatCalendar(nextPlannedDate(task, today) ?? task.recurrence.startDate)} · ${recurrenceLabel(task)}`
+                        ? isFrequencyGoal(task)
+                          ? recurrenceLabel(task)
+                          : `${todayRows.length ? 'Hoje' : formatCalendar(nextPlannedDate(task, today) ?? task.recurrence.startDate)} · ${recurrenceLabel(task)}`
                         : task.plannedDate
                           ? task.plannedDate <= today
                             ? removedToday(task)

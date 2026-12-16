@@ -1,5 +1,6 @@
 <script lang="ts">
   import { gameLayer } from '$services/gameLayer';
+  import type { MissedPolicy } from '$services/db';
   import { dateKey } from '$services/rewardService';
   import { addCalendarDays } from '$services/calendar';
   import { WEEKDAYS } from '$services/recurrence';
@@ -11,6 +12,8 @@
     kind = $bindable('none'),
     days = $bindable<number[]>([1]),
     review = false,
+    current,
+    missed,
     minutes,
     taskId,
   }: {
@@ -18,35 +21,40 @@
     kind?: string;
     days?: number[];
     review?: boolean;
+    /** Repetição que esta tela não edita: aparece pelo nome e é mantida. */
+    current?: { kind: string; label: string } | null;
+    /** Regra da ocorrência não feita; ausente é a de sempre. */
+    missed?: MissedPolicy;
     /** Duração da missão, para dizer como o dia fica. */
     minutes?: number | null;
     taskId?: number;
   } = $props();
   let other = $state(false);
+  const kept = $derived(!!current && kind === current.kind);
   const today = dateKey();
   const tomorrow = addCalendarDays(today, 1);
 </script>
 
 <fieldset class="schedule-fields">
   <legend>Planejamento</legend>
-  <div class="date-presets">
-    {#each [{ label: 'Hoje', value: today }, { label: 'Amanhã', value: tomorrow }, { label: 'Sem data', value: '' }] as option (option.label)}
+  {#if !kept}<div class="date-presets">
+      {#each [{ label: 'Hoje', value: today }, { label: 'Amanhã', value: tomorrow }, { label: 'Sem data', value: '' }] as option (option.label)}
+        <Button
+          variant="secondary"
+          aria-pressed={!other && plannedDate === option.value}
+          onclick={() => {
+            plannedDate = option.value;
+            other = false;
+          }}>{option.label}</Button
+        >
+      {/each}
       <Button
         variant="secondary"
-        aria-pressed={!other && plannedDate === option.value}
-        onclick={() => {
-          plannedDate = option.value;
-          other = false;
-        }}>{option.label}</Button
+        aria-pressed={other}
+        onclick={() => (other = true)}>Outra data</Button
       >
-    {/each}
-    <Button
-      variant="secondary"
-      aria-pressed={other}
-      onclick={() => (other = true)}>Outra data</Button
-    >
-  </div>
-  {#if other || (plannedDate && plannedDate !== today && plannedDate !== tomorrow)}<label
+    </div>{/if}
+  {#if !kept && (other || (plannedDate && plannedDate !== today && plannedDate !== tomorrow))}<label
       class="journey-label lmu-field"
       >Data planejada<input type="date" bind:value={plannedDate} /></label
     >{/if}
@@ -64,7 +72,8 @@
       onchange={(event) => {
         if (event.currentTarget.value === 'weekly') days = [days[0] ?? 1];
       }}
-      ><option value="none">Sem repetição</option><option value="daily"
+      >{#if current}<option value={current.kind}>{current.label}</option
+        >{/if}<option value="none">Sem repetição</option><option value="daily"
         >Diariamente</option
       ><option value="weekdays">Dias específicos da semana</option><option
         value="weekly">Semanalmente</option
@@ -97,13 +106,17 @@
           >{/each}</select
       ></label
     >{/if}
-  {#if kind !== 'none'}<p class="lmu-hint">
+  {#if kept}<p class="lmu-hint">
+      Esta repetição continua como está ao salvar.
+    </p>{:else if kind !== 'none'}<p class="lmu-hint">
       Repetir a partir de {plannedDate
         ? `em ${plannedDate.split('-').reverse().join('/')}`
         : 'hoje'}.{$gameLayer === 'desligada'
         ? ''
-        : ' Cada dia previsto tem uma única recompensa.'} Dias não realizados não
-      acumulam pendências.
+        : ' Cada dia previsto tem uma única recompensa.'}
+      {missed === 'keep'
+        ? 'O que não for feito continua pendente até ser resolvido.'
+        : 'Dias não realizados não acumulam pendências.'}
     </p>{/if}
   {#if review}<p class="lmu-hint">
       Esta missão usa revisão espaçada. Desative a revisão para transformá-la em

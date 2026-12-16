@@ -18,7 +18,11 @@
   import type { Planning } from '$services/productivityTypes';
   import { dateKey } from '$services/rewardService';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
-  import { routineRecurrenceLabel } from '$services/recurrence';
+  import {
+    isWeekdayKind,
+    recurrenceLabel,
+    routineRecurrenceLabel,
+  } from '$services/recurrence';
   import { formatCalendar } from '$services/calendar';
   import { areaIconKey } from '$services/areaIcons';
   let {
@@ -195,6 +199,12 @@
         initialGroups = groups();
       });
   });
+  // Mensal, intervalo e meta ainda não são editados aqui; salvar os preserva.
+  const keptRecurrence = $derived(
+    editTask?.recurrence && !isWeekdayKind(editTask.recurrence.kind)
+      ? editTask.recurrence
+      : null,
+  );
   const stages = $derived(
     snapshot.projects.find((item) => item.id === Number(project))?.stages ?? [],
   );
@@ -246,16 +256,21 @@
         projectStageId: projectStage || null,
         areaId: Number(area),
         planToday: today,
-        plannedDate,
+        plannedDate:
+          keptRecurrence?.kind === recurrenceKind
+            ? (editTask?.plannedDate ?? null)
+            : plannedDate,
         pinned,
         recurrence:
           recurrenceKind === 'none'
             ? null
-            : {
-                kind: recurrenceKind as 'daily' | 'weekdays' | 'weekly',
-                startDate: plannedDate || dateKey(),
-                days: recurrenceDays,
-              },
+            : keptRecurrence?.kind === recurrenceKind
+              ? undefined
+              : {
+                  kind: recurrenceKind as 'daily' | 'weekdays' | 'weekly',
+                  startDate: plannedDate || dateKey(),
+                  days: recurrenceDays,
+                },
         effort: effort === 'legacy' ? undefined : effort,
         editId: editTask?.id,
         expectedRevision: definitionRevision,
@@ -460,6 +475,13 @@
                     bind:kind={recurrenceKind}
                     bind:days={recurrenceDays}
                     review={!!editTask?.reviewEnabled}
+                    current={keptRecurrence && editTask
+                      ? {
+                          kind: keptRecurrence.kind,
+                          label: recurrenceLabel(editTask),
+                        }
+                      : null}
+                    missed={editTask?.missedPolicy}
                     minutes={planning.estimatedMinutes}
                     taskId={editTask?.id}
                   />

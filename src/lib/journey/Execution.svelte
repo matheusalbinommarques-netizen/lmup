@@ -13,7 +13,11 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { dateKey } from '$services/rewardService';
-  import { recurrenceLabel, nextPlannedDate } from '$services/recurrence';
+  import {
+    isFrequencyGoal,
+    nextPlannedDate,
+    recurrenceLabel,
+  } from '$services/recurrence';
   import { formatCalendar } from '$services/calendar';
   import { takeRewardCelebration } from '$services/rewardPresentation';
   import type { Task } from '$services/db';
@@ -507,7 +511,7 @@
               ? ` · ${formatCalendar(task.plannedDate)}`
               : ''}
           </p>
-          {#if task.recurrence}<p class="lmu-hint">
+          {#if task.recurrence && !isFrequencyGoal(task)}<p class="lmu-hint">
               Próxima ocorrência: {formatCalendar(nextPlannedDate(task, today))}
             </p>{/if}
           {#if task.description}<p style="white-space: pre-wrap">
