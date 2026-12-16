@@ -129,7 +129,7 @@ const nav = (page: Page) =>
     exact: true,
   });
 
-test('Evolução mostra focos da Roda, projetos ativos e põe a próxima ação no dia', async ({
+test('Evolução mostra focos da Roda e só o projeto que pede atenção', async ({
   page,
 }) => {
   await seed(page);
@@ -148,29 +148,28 @@ test('Evolução mostra focos da Roda, projetos ativos e põe a próxima ação 
   await expect(focus).toContainText('Receber visita sem correria.');
   await expect(page.getByText('da Roda, avaliada em 09/11/2026')).toBeVisible();
 
-  const rows = page.locator('.evolution-project');
-  await expect(rows).toHaveCount(2);
+  // Lote 4C: o projeto em dia não aparece; o parado traz o motivo.
+  const rows = page.locator('[data-attention]');
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByText('2 ativos')).toBeVisible();
   const reserve = rows.filter({ hasText: 'Reserva de emergência' });
-  await expect(reserve).toContainText('Sem área');
-  await expect(reserve).toContainText('Parada há 23 dias');
-  const docs = rows.filter({ hasText: 'Organizar documentos' });
-  await expect(docs).toContainText('Casa');
-  await expect(docs).toContainText('0 de 1 missões');
-  await expect(docs).not.toContainText('Parada');
-
-  await docs
-    .getByRole('button', { name: 'Pôr no dia: Separar documentos do carro' })
-    .click();
-  await expect(docs.getByText('✓ No dia de hoje')).toBeVisible();
-  await expect(page.getByRole('status').first()).toContainText(
-    '"Separar documentos do carro" está no dia de hoje.',
+  await expect(reserve).toContainText(
+    'Criado em 23 out., ainda sem nenhum passo',
   );
+  await reserve
+    .getByRole('button', { name: 'Pôr no dia: Listar contas fixas do mês' })
+    .click();
+  await reserve.getByRole('button', { name: /^Hoje/ }).click();
+  await expect(
+    page.getByText('“Listar contas fixas do mês” está no dia de hoje.'),
+  ).toBeVisible();
+  await expect(page.getByText('Nada pede atenção agora.')).toBeVisible();
   await nav(page).getByRole('link', { name: 'Hoje', exact: true }).click();
   await expect(page.locator('.day-plan')).toContainText(
-    'Separar documentos do carro',
+    'Listar contas fixas do mês',
   );
   await expect(page.locator('.day-plan')).not.toContainText(
-    'Listar contas fixas do mês',
+    'Separar documentos do carro',
   );
   expect(
     await page.evaluate(
@@ -215,10 +214,9 @@ test('projeto criado na Evolução guarda a área escolhida e a edição a prese
   await dialog.getByRole('button', { name: 'Criar projeto' }).click();
   await expect(dialog).toBeHidden();
   const row = page
-    .locator('.evolution-project')
+    .locator('[data-attention]')
     .filter({ hasText: 'Horta na varanda' });
-  await expect(row).toContainText('Casa');
-  await expect(row).toContainText('Nenhuma missão ainda');
+  await expect(row).toContainText('Nenhuma atividade ainda');
 
   await page.goto('/projetos');
   const card = page

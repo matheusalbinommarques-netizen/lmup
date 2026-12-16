@@ -183,7 +183,11 @@ export function extraEffort(project: HeroProject, tasks: Task[]) {
 }
 
 /** Uma atividade aberta do projeto e o dia em que está, se tiver. */
-type Item = { minutes: number; day: string | null };
+export type Item = {
+  minutes: number;
+  day: string | null;
+  taskId?: number;
+};
 type Placed = { date: string; minutes: number };
 /** Onde cada atividade está no plano; cada uma entra num dia só. */
 function placements(plans: DayPlan[]) {
@@ -231,7 +235,7 @@ function effortOf(
       (!task.someday && task.plannedDate && task.plannedDate > range.end
         ? task.plannedDate
         : null);
-    items.push({ minutes, day });
+    items.push({ minutes, day, taskId: task.id! });
     effort.count += 1;
     effort.listed += minutes;
     if (!hasDuration(row && row.value > 0 ? row : task)) effort.noDuration += 1;

@@ -749,17 +749,21 @@ O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha
 
 #### 8.6.4 Lote 4C: o que merece atenção
 
-Regras em ordem fixa, sem nota nem pontuação. A primeira que valer dá o motivo, com os dados usados. No máximo três itens, cada um com uma ação e "Agora não" (some por 7 dias). Falta de dado não é falta de progresso: sem duração ou sem tempo informado, as regras 1 e 2 se calam ou pedem o dado.
+Regras em ordem fixa, sem nota nem pontuação (`projectAttention.ts`). A primeira que valer dá o motivo, com os dados usados. No máximo três itens, pela ordem das regras e, nela, pela ordem da pessoa. Cada um tem uma ação e "Agora não".
 
-| Ordem | Situação do projeto                            | Motivo mostrado                            | Ação                 |
-| ----- | ---------------------------------------------- | ------------------------------------------ | -------------------- |
-| 1     | Marco ou prazo em até 7 dias, com algo sem dia | "Entrega na sexta; 1h30 ainda sem dia"     | Pôr no dia           |
-| 2     | Não cabe até o prazo                           | "Pede 1h a mais por semana até 5 abr."     | Ver a conta          |
-| 3     | Data de conferir uma espera chegou             | "Esperando o banco; você ia conferir hoje" | Resolver ou adiar    |
-| 4     | Sem próxima ação                               | "Nenhuma atividade aberta para continuar"  | Criar próxima ação   |
-| 5     | Parado há 14 dias, sem nada com dia            | "Último passo em 2 dez."                   | Pôr no dia ou pausar |
+| Ordem | Situação do projeto                                    | Motivo mostrado                                      | Ação                               |
+| ----- | ------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------- |
+| 1     | Marco ou prazo em até 7 dias, com algo sem dia até ele | "Prazo sexta, 18 dez.; 1h30 sem dia até lá"          | Pôr no dia, só nos dias até a data |
+| 1     | Marco ou prazo vencido, com algo aberto                | "O prazo era 10 dez; 2 atividades continuam abertas" | Rever a data                       |
+| 2     | Não cabe até o prazo                                   | "Pede 1 h a mais por semana até 5 abr."              | Ver a conta                        |
+| 3     | Data de conferir uma espera chegou                     | "Esperando o banco; você ia conferir hoje"           | Já chegou ou Adiar                 |
+| 4     | Sem próxima ação                                       | "Nenhuma atividade ainda"                            | Criar próxima ação                 |
+| 5     | Parado há 14 dias, sem nada com dia                    | "Último passo em 2 dez."                             | Pôr no dia ou Pausar               |
 
-- **No Hoje**, o cartão "Próxima missão" ganha uma linha de motivo, da primeira regra que valer: escolhida por você; em andamento; prazo hoje ou amanhã; importância alta; serve ao projeto nº 1; é a próxima na ordem do dia. Quando outra atividade do dia tiver prazo mais perto, o cartão a cita, sem trocar a ordem. Isso encerra a D-04: o cartão fica, com finalidade.
+- **Falta de dado não é falta de progresso.** Sem duração, a regra 1 conta atividades em vez de horas. Sem tempo informado, a regra 2 se cala; quando o resultado depende de um dado que falta, ela diz "Pode não caber" e qual é o dado.
+- **Ficam de fora** os pausados, o que está em Algum dia, o que espera sem data para conferir e o projeto que vive só de rotinas.
+- **"Agora não"** cala o projeto por 7 dias e tem desfazer. Só volta antes se surgir algo acima na ordem das regras ou se o próprio fato mudar (outra data, outra espera). É preferência do navegador (`localStorage`), como o convite da Roda: não é dado da pessoa e não entra no backup.
+- **No Hoje**, o cartão "Próxima missão" ganhou a linha de motivo (`nextReason.ts`), da primeira regra que valer: escolhida por você; em andamento; prazo vencido, hoje ou amanhã; importante; serve ao projeto nº 1, só se a pessoa definiu a ordem; é a próxima na ordem do dia. Quando outra atividade do dia tem prazo mais perto, em até 7 dias, o cartão a cita, sem trocar a ordem. Isso encerra a D-04: o cartão fica, com finalidade.
 - **Na Evolução**, o bloco de projetos mostra só o que merece atenção e leva à comparação, em vez de repetir a lista.
 
 #### 8.6.5 Dados e volta

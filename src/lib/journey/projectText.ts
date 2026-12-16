@@ -1,6 +1,8 @@
 import { addCalendarDays } from '$services/calendar';
 import { dayLabel, minutesLabel } from '$services/capture';
 import type { BoardProject, ProjectFit } from '$services/projectBoard';
+import type { Attention } from '$services/projectAttention';
+import type { NextReason } from '$services/nextReason';
 import type { Milestone } from '$services/projectRules';
 import { assessmentLabel, type Objective } from '$lib/objectives/objectives';
 
@@ -345,3 +347,76 @@ export function objectiveResult(
   const mark = assessmentLabel(latest.assessment);
   return `${[value && `${value}${target}`, mark].filter(Boolean).join(' · ') || 'Avaliado'}, ${when}`;
 }
+
+/** O motivo da atenção, com os dados usados (§8.6.4). */
+export function attentionText(item: Attention, today: string): string {
+  const day = (date: string) =>
+    dayLabel(date, today).toLocaleLowerCase('pt-BR');
+  switch (item.kind) {
+    case 'soon':
+      return `${item.milestone ? `Marco “${item.milestone}”` : 'Prazo'} ${day(item.date)}; ${
+        item.minutes
+          ? minutesLabel(item.minutes)
+          : plural(item.count, 'atividade', 'atividades')
+      } sem dia até lá`;
+    case 'past':
+      return `${item.milestone ? `O marco “${item.milestone}”` : 'O prazo'} era ${shortDate(item.date, today).replace(/\.$/, '')}; ${plural(item.count, 'atividade continua aberta', 'atividades continuam abertas')}`;
+    case 'short': {
+      const { fit, effort } = item.row;
+      const until = shortDate(item.row.deadline!, today);
+      if (fit.provisional)
+        return `Pode não caber até ${until}: ${
+          effort.noDuration && !fit.unknownDays
+            ? `${plural(effort.noDuration, 'atividade', 'atividades')} sem duração`
+            : 'há dias sem tempo informado'
+        }`;
+      const about = fit.approximate ? 'cerca de ' : '';
+      return fit.days > 13
+        ? `Pede ${about}${minutesLabel(Math.ceil(fit.missing / (fit.days / 7) / 5) * 5)} a mais por semana até ${until}`
+        : `${fit.missing < 120 ? 'Falta' : 'Faltam'} ${roughly(fit.missing)} de tempo livre até ${until}`;
+    }
+    case 'waiting':
+      return `Esperando ${item.for}; você ia conferir ${item.until === today ? 'hoje' : `em ${shortDate(item.until, today)}`}`;
+    case 'no-next':
+      return {
+        empty: 'Nenhuma atividade ainda',
+        done: 'Tudo o que havia foi feito, e o projeto segue aberto',
+        someday: 'O que falta está em Algum dia',
+      }[item.reason];
+    case 'stale':
+      return item.stepped
+        ? `Último passo em ${shortDate(item.since, today)}`
+        : `Criado em ${shortDate(item.since, today)}, ainda sem nenhum passo`;
+  }
+}
+
+/** A linha de motivo do cartão "Próxima missão". */
+export function nextReasonText(reason: NextReason, today: string): string {
+  switch (reason.kind) {
+    case 'chosen':
+      return 'Escolhida por você';
+    case 'running':
+      return 'Em andamento';
+    case 'deadline':
+      return reason.date < today
+        ? `O prazo passou em ${shortDate(reason.date, today)}`
+        : `O prazo é ${reason.date === today ? 'hoje' : 'amanhã'}, às ${reason.time}`;
+    case 'important':
+      return 'Você marcou como importante';
+    case 'project':
+      return reason.first
+        ? `Serve ao projeto nº 1 da sua ordem: ${reason.name}`
+        : `Serve ao projeto ${reason.name}`;
+    case 'order':
+      return 'É a próxima na ordem do dia';
+    case 'plan':
+      return 'Está no plano de hoje';
+  }
+}
+export const nearerText = (
+  other: { title: string; date: string },
+  today: string,
+) =>
+  other.date < today
+    ? `“${other.title}” tem prazo vencido desde ${shortDate(other.date, today)}`
+    : `“${other.title}” tem prazo antes: ${dayLabel(other.date, today).toLocaleLowerCase('pt-BR')}`;
