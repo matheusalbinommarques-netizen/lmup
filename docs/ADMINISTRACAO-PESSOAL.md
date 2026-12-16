@@ -637,7 +637,7 @@ Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exp
 
 #### 8.5.4 Lote C: criar e cuidar das repetições (branch `feat/repeticoes-telas`)
 
-**Implementado em 16/12, à espera da avaliação da prévia.** O Lote B, condição para publicá-lo, foi publicado em 16/12 (#138, versão `0d6aee33b2c6139f`). O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
+**Publicado em 16/12 (#139, versão `4c4dae65481b10d1`).** O Lote B, condição para publicá-lo, foi publicado em 16/12 (#138, versão `0d6aee33b2c6139f`). O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
 
 Onde está: regras e desfazer em `recurrenceActions.ts`; rascunho e prévia do formulário em `recurrenceDraft.ts`; metas e "das últimas N" em `frequency.ts`; leitura da frase em `capture.ts`. Nas telas, `ScheduleFields`, `RecurrenceSection` (página da missão), `WeekGoals` (Semana, revisão e missão) e `DismissDialog`.
 
@@ -703,7 +703,7 @@ Encerrar uma repetição com pendências pergunta antes o que fazer com elas: ma
 | Objetivos e rotinas | Vínculos nos dois sentidos; encerramento trata as rotinas                                           | Ao encerrar, oferecer a avaliação do objetivo; ao pausar, perguntar pelas rotinas            |
 | Recomendações       | Regra interna usada só em "Próximos compromissos", com pontuação                                    | "O que merece atenção" nos projetos e "Por que esta?" no Hoje, por regras em ordem, sem nota |
 
-#### 8.6.2 Lote 4A: comparar e decidir a ordem
+#### 8.6.2 Lote 4A: comparar e decidir a ordem (#140, publicado em 16/12)
 
 **Implementado** na branch `feat/projetos-central`, sobre o Lote C. O texto abaixo descreve o que a tela faz.
 
@@ -737,7 +737,7 @@ O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha
 - **Estados:** em andamento não ganha selo; só o que pede atenção ganha ("Não começou", "Parado há N dias"). Pausado saiu dos ativos também na Evolução (D-07).
 - **Entre projetos:** a página do projeto tem anterior, próximo e uma lista para ir direto a outro, na mesma ordem.
 
-#### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar
+#### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar (#141, publicado em 16/12)
 
 - **Pausar** mostra antes quais atividades têm dia e sugere **Sem dia**; Algum dia e Manter nos dias são as alternativas. Com prazo final ou em rotina, só muda o que a pessoa marcar. Repetição avulsa, atividade já começada, concluída e arquivada não são tocadas. O projeto sai dos ativos e conserva o lugar na ordem. A pausa inteira pode ser desfeita; se alguma atividade mudou depois, o desfazer recusa tudo em vez de fazer pela metade.
 - **"Lembrar de retomar em"** é opcional. No dia, Projetos mostra uma linha com "Retomar" e "Agora não". Nada volta sozinho.
@@ -749,17 +749,21 @@ O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha
 
 #### 8.6.4 Lote 4C: o que merece atenção
 
-Regras em ordem fixa, sem nota nem pontuação. A primeira que valer dá o motivo, com os dados usados. No máximo três itens, cada um com uma ação e "Agora não" (some por 7 dias). Falta de dado não é falta de progresso: sem duração ou sem tempo informado, as regras 1 e 2 se calam ou pedem o dado.
+Regras em ordem fixa, sem nota nem pontuação (`projectAttention.ts`). A primeira que valer dá o motivo, com os dados usados. No máximo três itens, pela ordem das regras e, nela, pela ordem da pessoa. Cada um tem uma ação e "Agora não".
 
-| Ordem | Situação do projeto                            | Motivo mostrado                            | Ação                 |
-| ----- | ---------------------------------------------- | ------------------------------------------ | -------------------- |
-| 1     | Marco ou prazo em até 7 dias, com algo sem dia | "Entrega na sexta; 1h30 ainda sem dia"     | Pôr no dia           |
-| 2     | Não cabe até o prazo                           | "Pede 1h a mais por semana até 5 abr."     | Ver a conta          |
-| 3     | Data de conferir uma espera chegou             | "Esperando o banco; você ia conferir hoje" | Resolver ou adiar    |
-| 4     | Sem próxima ação                               | "Nenhuma atividade aberta para continuar"  | Criar próxima ação   |
-| 5     | Parado há 14 dias, sem nada com dia            | "Último passo em 2 dez."                   | Pôr no dia ou pausar |
+| Ordem | Situação do projeto                                    | Motivo mostrado                                      | Ação                               |
+| ----- | ------------------------------------------------------ | ---------------------------------------------------- | ---------------------------------- |
+| 1     | Marco ou prazo em até 7 dias, com algo sem dia até ele | "Prazo sexta, 18 dez.; 1h30 sem dia até lá"          | Pôr no dia, só nos dias até a data |
+| 1     | Marco ou prazo vencido, com algo aberto                | "O prazo era 10 dez; 2 atividades continuam abertas" | Rever a data                       |
+| 2     | Não cabe até o prazo                                   | "Pede 1 h a mais por semana até 5 abr."              | Ver a conta                        |
+| 3     | Data de conferir uma espera chegou                     | "Esperando o banco; você ia conferir hoje"           | Já chegou ou Adiar                 |
+| 4     | Sem próxima ação                                       | "Nenhuma atividade ainda"                            | Criar próxima ação                 |
+| 5     | Parado há 14 dias, sem nada com dia                    | "Último passo em 2 dez."                             | Pôr no dia ou Pausar               |
 
-- **No Hoje**, o cartão "Próxima missão" ganha uma linha de motivo, da primeira regra que valer: escolhida por você; em andamento; prazo hoje ou amanhã; importância alta; serve ao projeto nº 1; é a próxima na ordem do dia. Quando outra atividade do dia tiver prazo mais perto, o cartão a cita, sem trocar a ordem. Isso encerra a D-04: o cartão fica, com finalidade.
+- **Falta de dado não é falta de progresso.** Sem duração, a regra 1 conta atividades em vez de horas. Sem tempo informado, a regra 2 se cala; quando o resultado depende de um dado que falta, ela diz "Pode não caber" e qual é o dado.
+- **Ficam de fora** os pausados, o que está em Algum dia, o que espera sem data para conferir e o projeto que vive só de rotinas.
+- **"Agora não"** cala o projeto por 7 dias e tem desfazer. Só volta antes se surgir algo acima na ordem das regras ou se o próprio fato mudar (outra data, outra espera). É preferência do navegador (`localStorage`), como o convite da Roda: não é dado da pessoa e não entra no backup.
+- **No Hoje**, o cartão "Próxima missão" ganhou a linha de motivo (`nextReason.ts`), da primeira regra que valer: escolhida por você; em andamento; prazo vencido, hoje ou amanhã; importante; serve ao projeto nº 1, só se a pessoa definiu a ordem; é a próxima na ordem do dia. Quando outra atividade do dia tem prazo mais perto, em até 7 dias, o cartão a cita, sem trocar a ordem. Isso encerra a D-04: o cartão fica, com finalidade.
 - **Na Evolução**, o bloco de projetos mostra só o que merece atenção e leva à comparação, em vez de repetir a lista.
 
 #### 8.6.5 Dados e volta
@@ -873,8 +877,8 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
-3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor; o Lote 4A vem primeiro. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140) e 4B (#141) publicados em 16/12; o 4C está implementado. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

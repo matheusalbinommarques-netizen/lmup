@@ -227,7 +227,7 @@ for (const state of states)
         );
       }
       if (state === 'prioridade')
-        await expect(page.locator('.mission-meta')).toContainText(
+        await expect(page.locator('.next-why')).toContainText(
           'Escolhida por você',
         );
       if (state === 'planejadas')

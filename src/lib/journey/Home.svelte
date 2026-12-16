@@ -10,6 +10,8 @@
   } from '$services/dailyPlanningService';
   import { moveToDay } from '$services/week';
   import { availableOn, fitDay } from '$services/capacity';
+  import { nearerDeadline, nextReason } from '$services/nextReason';
+  import { nearerText, nextReasonText } from './projectText';
   import { dayLoad } from '$services/dayLoad';
   import { removalLabel, removalMessage } from './todayRemoval';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
@@ -253,6 +255,24 @@
           true,
         ) ?? selectNextOccurrence(view?.planned ?? [], null, true));
   });
+  // Por que esta (D-04): explica a escolha que a ordem do dia já fez.
+  const why = $derived.by(() => {
+    if (!next || !data) return '';
+    const task = data.tasks.find((item) => item.id === next.taskId);
+    return nextReasonText(
+      nextReason({
+        row: next,
+        chosen: next.taskId === pinned || !!task?.pinned,
+        important: (next.importance ?? task?.importance) === 'high',
+        projectId: task?.projectId,
+        projects: data.projects,
+        ordered: dayList.some((row) => row.id === next.id),
+        today,
+      }),
+      today,
+    );
+  });
+  const nearer = $derived(next ? nearerDeadline(next, planned, today) : null);
   const completed = $derived(
     planned.filter((row) => row.status === 'completed').length,
   );
@@ -852,15 +872,12 @@
             {#if next}<p class="mission-meta">
                 <ApprovedIcon name="horario" size={22} />{next.estimatedMinutes
                   ? `${next.estimatedMinutes} min`
-                  : 'Tempo livre'} · {next.plannedTime ?? 'Horário flexível'} · {next.taskId ===
-                pinned
-                  ? 'Escolhida por você'
-                  : ['active', 'paused', 'partial'].includes(next.status)
-                    ? 'Em andamento'
-                    : planned.some((row) => row.id === next.id)
-                      ? 'Planejada para hoje'
-                      : 'Sugestão flexível'}
-              </p>{:else}<p>
+                  : 'Tempo livre'} · {next.plannedTime ?? 'Horário flexível'}
+              </p>
+              <p class="next-why">{why}</p>
+              {#if nearer}<p class="next-nearer">
+                  {nearerText(nearer, today)}
+                </p>{/if}{:else}<p>
                 Escolha uma missão curta, de poucos minutos, para abrir sua
                 jornada de hoje.
               </p>{/if}
@@ -1574,6 +1591,18 @@
     gap: 6px;
     flex-wrap: wrap;
     font-size: 0.75rem;
+    color: #d5d8c9;
+  }
+  .next-why,
+  .next-nearer {
+    margin: 6px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: #f1ead6;
+    overflow-wrap: anywhere;
+  }
+  .next-nearer {
+    margin-top: 2px;
     color: #d5d8c9;
   }
   .day-plan {

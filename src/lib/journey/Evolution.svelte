@@ -7,11 +7,11 @@
   import ObjectiveDetail from '$lib/objectives/ObjectiveDetail.svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { evolutionView } from '$services/evolution';
-  import { planTask } from '$services/journeyService';
   import { dateKey } from '$services/rewardService';
   import { addCalendarDays } from '$services/calendar';
   import { todayView } from './todayView';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
+  import ProjectAttention from './ProjectAttention.svelte';
   import ProjectForm from './ProjectForm.svelte';
   import WeeklyReviewCard from './WeeklyReviewCard.svelte';
 
@@ -21,10 +21,9 @@
   let data = $state.raw<JourneySnapshot>();
   let error = $state(''),
     notice = $state(''),
-    busy = $state<number | null>(null),
     formOpen = $state(false),
     inviteHidden = $state(false);
-  guardUpdates(() => !data || busy !== null);
+  guardUpdates(() => !data);
   onMount(() => {
     try {
       inviteHidden = localStorage.getItem(INVITE_KEY) === '1';
@@ -102,23 +101,6 @@
       localStorage.setItem(INVITE_KEY, '1');
     } catch {
       /* Preferência só desta visita. */
-    }
-  }
-  async function place(taskId: number, title: string) {
-    if (busy !== null) return;
-    busy = taskId;
-    error = '';
-    notice = '';
-    try {
-      await planTask(taskId, true);
-      notice = `"${title}" está no dia de hoje.`;
-    } catch (cause) {
-      error =
-        cause instanceof Error
-          ? cause.message
-          : 'Não foi possível pôr no dia. Nada foi alterado.';
-    } finally {
-      busy = null;
     }
   }
 </script>
@@ -226,9 +208,15 @@
 
     <section class="evolution-section" aria-labelledby="evolution-projects">
       <div class="evolution-section-head evolution-ruled">
-        <h2 id="evolution-projects">Projetos ativos</h2>
-        <span class="evolution-muted">{view.projects.length}</span>
-        <a href="/projetos">Todos os projetos →</a>
+        <h2 id="evolution-projects">Projetos</h2>
+        {#if view.projects.length}<span class="evolution-muted"
+            >{plural(view.projects.length, 'ativo', 'ativos')}</span
+          >{/if}
+        <a href="/projetos"
+          >{view.projects.length > 1
+            ? 'Comparar projetos →'
+            : 'Todos os projetos →'}</a
+        >
         <button
           type="button"
           class="evolution-button"
@@ -237,64 +225,7 @@
           }}>Novo projeto</button
         >
       </div>
-      {#if view.projects.length}<ul class="evolution-projects">
-          {#each view.projects as project (project.id)}<li
-              class="evolution-project"
-            >
-              <div class="evolution-project-name">
-                <a href={`/projetos/${project.id}`}>{project.name}</a>
-                <span class="evolution-muted evolution-tags"
-                  >{project.areaName}{#if project.status === 'pausado'}<span
-                      class="evolution-tag">Pausado</span
-                    >{/if}{#if project.staleDays}<span
-                      class="evolution-tag evolution-stale"
-                      >Parada há {project.staleDays} dias</span
-                    >{/if}</span
-                >
-              </div>
-              <div class="evolution-project-progress">
-                <span>{project.done} de {project.total} missões</span>
-                <span class="evolution-bar" aria-hidden="true"
-                  ><span
-                    style:width={`${project.total ? Math.round((project.done / project.total) * 100) : 0}%`}
-                  ></span></span
-                >
-              </div>
-              <div class="evolution-project-next">
-                <span class="evolution-muted evolution-small">Próxima ação</span
-                >
-                {#if project.next}<span>{project.next.title}</span><span
-                    class="evolution-muted evolution-small"
-                    >{project.when === 'today'
-                      ? 'já está no dia de hoje'
-                      : project.when
-                        ? `planejada para ${short(project.when)}`
-                        : 'sem dia'}</span
-                  >{:else}<span class="evolution-muted"
-                    >{project.total
-                      ? 'Todas concluídas'
-                      : project.routines
-                        ? 'Só rotinas por enquanto'
-                        : 'Nenhuma missão ainda'}</span
-                  >{/if}
-              </div>
-              <div class="evolution-project-action">
-                {#if project.next && project.when === 'today'}<span
-                    class="evolution-placed">✓ No dia de hoje</span
-                  >{:else if project.next}<button
-                    type="button"
-                    class="evolution-button"
-                    aria-label={`Pôr no dia: ${project.next.title}`}
-                    disabled={busy !== null}
-                    onclick={() =>
-                      place(project.next!.taskId, project.next!.title)}
-                    >{busy === project.next.taskId
-                      ? 'Salvando…'
-                      : 'Pôr no dia'}</button
-                  >{/if}
-              </div>
-            </li>{/each}
-        </ul>
+      {#if view.projects.length && data}<ProjectAttention {data} {today} />
       {:else}<div class="evolution-surface evolution-empty">
           <ApprovedIcon name="projetos_navegacao" size={48} />
           <div>
@@ -568,80 +499,6 @@
     font: 600 0.875rem var(--lmu-font);
     cursor: pointer;
   }
-  .evolution-projects {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .evolution-project {
-    display: grid;
-    grid-template-columns:
-      minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr)
-      150px;
-    gap: 16px;
-    align-items: center;
-    min-height: 72px;
-    padding: 10px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
-  }
-  .evolution-project-name,
-  .evolution-project-progress,
-  .evolution-project-next {
-    display: grid;
-    gap: 4px;
-    min-width: 0;
-  }
-  .evolution-project-name a {
-    font-weight: 600;
-    color: var(--lmu-text);
-    text-decoration: none;
-  }
-  .evolution-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    font-size: 0.8125rem;
-  }
-  .evolution-tag {
-    padding: 0 6px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 4px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-  .evolution-stale {
-    color: #dcd0ee;
-    background: #c0afd91a;
-    border-color: #c0afd955;
-  }
-  .evolution-project-progress > span:first-child {
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .evolution-bar {
-    display: block;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--lmu-raised);
-  }
-  .evolution-bar span {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--lmu-positive);
-  }
-  .evolution-project-next > span:nth-child(2) {
-    font-size: 0.875rem;
-  }
-  .evolution-project-action {
-    justify-self: end;
-  }
-  .evolution-placed {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #9fd6c8;
-  }
   .evolution-progress {
     display: grid;
     gap: 12px;
@@ -705,14 +562,6 @@
       min-height: 44px;
       display: inline-flex;
       align-items: center;
-    }
-    .evolution-project {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 6px 8px;
-    }
-    .evolution-project-name,
-    .evolution-project-progress {
-      grid-column: 1 / -1;
     }
     .evolution-button {
       min-height: 44px;
