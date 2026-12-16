@@ -20,6 +20,7 @@
   import { noDurationLabel, plannedLabel } from '$services/dayLoad';
   import { moveGoalDay } from '$services/recurrenceActions';
   import { inboxView, setTaskDay } from '$services/inbox';
+  import { milestonesOf } from '$services/projectRules';
   import { dayLabel, minutesLabel, sentence } from '$services/capture';
   import {
     dayName,
@@ -130,6 +131,18 @@
     ),
   );
   const fitOf = (day: WeekDay): DayFit => fits.get(day.date)!;
+  // Marcos dos projetos ativos: uma marca no dia, fora da carga.
+  const milestones = $derived(
+    snapshot.projects
+      .filter((project) =>
+        ['planejando', 'em_andamento'].includes(project.status),
+      )
+      .flatMap((project) =>
+        milestonesOf(project, snapshot.tasks)
+          .filter((mark) => mark.date && !mark.done)
+          .map((mark) => ({ ...mark, project })),
+      ),
+  );
   // Escala comum: a mesma largura vale o mesmo tempo em todos os dias.
   const scale = $derived(
     Math.max(
@@ -512,6 +525,16 @@
     >{/if}
 {/snippet}
 
+{#snippet dayMarks(
+  day: WeekDay,
+)}{#each milestones.filter((mark) => mark.date === day.date) as mark (mark.stageId)}<a
+      class="day-mark"
+      href={`/projetos/${mark.project.id}`}
+      ><span>Marco: {mark.deliverable || mark.stage}</span><small
+        >{mark.project.name}</small
+      ></a
+    >{/each}{/snippet}
+
 {#snippet dayTools(day: WeekDay)}
   {@const fit = fitOf(day)}
   {@const own = narrow || (informed && fit.available === null)}
@@ -709,6 +732,7 @@
             >
           </h3>
           {#if open === day.date}<div class="fold-body">
+              {@render dayMarks(day)}
               {@render dayTools(day)}
               {@render dayBody(day)}
               <a class="day-link" href={dayHref(day.date)}>Abrir o dia →</a>
@@ -798,6 +822,7 @@
                   ? '1 parada fora da conta'
                   : `${day.load.stalled} paradas fora da conta`}</span
               >{/if}
+            {@render dayMarks(day)}
             {@render dayTools(day)}
           </div>
           <div class="day-body">{@render dayBody(day)}</div>
@@ -1029,6 +1054,29 @@
   .amount strong {
     color: var(--lmu-text, #eee9db);
     font-size: 0.9rem;
+  }
+  .day-mark {
+    display: grid;
+    padding: 4px 8px;
+    border-left: 2px solid #d8b35a;
+    border-radius: 2px;
+    background: #d8b35a14;
+    color: #f1ead6;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .day-mark:hover span {
+    text-decoration: underline;
+  }
+  .day-mark span {
+    font-weight: 600;
+  }
+  .day-mark small {
+    font-weight: 400;
+    font-size: 0.75rem;
+    color: #c9d3cc;
   }
   .day-tools {
     display: flex;

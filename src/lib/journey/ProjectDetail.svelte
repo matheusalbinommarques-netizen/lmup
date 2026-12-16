@@ -13,6 +13,8 @@
     finiteActivities,
     isActivityDone,
     isContinuousContribution,
+    isWaiting,
+    milestonesOf,
     nextActivity,
     projectBonusBaseXp,
     projectClosurePlan,
@@ -20,22 +22,40 @@
   } from '$services/projectRules';
   import { calculateReward, dateKey } from '$services/rewardService';
   import { saveTaskDefinition } from '$services/taskDefinitionService';
-  import type { HeroProjectStatus, Task } from '$services/db';
+  import type { HeroProject, HeroProjectStatus, Task } from '$services/db';
   import ProjectForm from './ProjectForm.svelte';
+  import {
+    isDropped,
+    resumeProject,
+    setResumeOn,
+    setWaiting,
+    undoProjectChange,
+  } from '$services/projectCycle';
+  import { objectives } from '$lib/objectives/store';
+  import ProjectDrop from './ProjectDrop.svelte';
+  import ProjectOutcome from './ProjectOutcome.svelte';
+  import ProjectPause from './ProjectPause.svelte';
+  import WaitingDialog from './WaitingDialog.svelte';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   import PlaceTask from '$lib/objectives/PlaceTask.svelte';
   import QuickCreate from './QuickCreate.svelte';
   import UndoNotice from './UndoNotice.svelte';
-  import type { PlanUndo } from './planUndo';
+  import { newPlanId, type PlanUndo } from './planUndo';
   import { hasDuration } from '$services/dayLoad';
   import type { DayPlan } from '$services/dayLoads';
   import { boardOf, watchPlans } from './projectBoardData';
-  import { effortLabel } from './projectText';
+  import {
+    effortLabel,
+    milestoneText,
+    resumedText,
+    waitingText,
+  } from './projectText';
   import ProjectAccount from './ProjectAccount.svelte';
   import ProjectFit from './ProjectFit.svelte';
   import ProjectSwitch from './ProjectSwitch.svelte';
   import { minutesLabel } from '$services/capture';
   import Button from '$lib/ui/Button.svelte';
+  import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Card from '$lib/ui/Card.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
@@ -51,6 +71,11 @@
     stageId = $state(''),
     taskId = $state(''),
     closing = $state(false),
+    result = $state(''),
+    learned = $state(''),
+    pausing = $state.raw<HeroProject>(),
+    dropping = $state.raw<HeroProject>(),
+    waitingTask = $state.raw<Task>(),
     closeRequest = $state(''),
     choices = $state<Record<string, ClosureChoice>>({});
   guardUpdates(() => !data || busy);
@@ -109,6 +134,53 @@
     board?.active.find((item) => item.id === id) ??
       board?.paused.find((item) => item.id === id),
   );
+  const marks = $derived(project ? milestonesOf(project, tasks) : []);
+  const objective = $derived(
+    $objectives.find((item) => id !== null && item.projectIds.includes(id)),
+  );
+  function changed(value: PlanUndo) {
+    error = '';
+    notice = value.text;
+    undo = value;
+  }
+  async function run(action: () => Promise<void>, fallback: string) {
+    if (busy) return;
+    busy = true;
+    error = '';
+    try {
+      await action();
+    } catch (cause) {
+      notice = '';
+      error = cause instanceof Error ? cause.message : fallback;
+    } finally {
+      busy = false;
+    }
+  }
+  const resume = () =>
+    run(async () => {
+      const key = newPlanId();
+      const change = await resumeProject(id!, key);
+      changed({
+        id: key,
+        text: resumedText(change),
+        back: () => undoProjectChange(key),
+      });
+    }, 'Não foi possível retomar.');
+  const arrived = (task: Task) =>
+    run(async () => {
+      const before = await setWaiting(task.id!, null);
+      changed({
+        id: newPlanId(),
+        text: `“${task.title}” não espera mais nada.`,
+        back: () => setWaiting(task.id!, before),
+      });
+    }, 'Não foi possível atualizar.');
+  const remind = (value: string) =>
+    run(async () => {
+      await setResumeOn(id!, value || null);
+      undo = null;
+      notice = value ? 'Lembrete guardado.' : 'Lembrete retirado.';
+    }, 'Não foi possível guardar o lembrete.');
   const onToday = (task: Task) =>
     !!data?.plannedToday.some((row) => row.taskId === task.id);
   const openProject = $derived(
@@ -188,6 +260,10 @@
         : ''),
   );
   const closedText = $derived.by(() => {
+    if (isDropped(project))
+      return closureArchived
+        ? `${plural(closureArchived, 'atividade arquivada volta', 'atividades arquivadas voltam')} se você retomar o projeto.`
+        : '';
     if (project?.status !== 'concluido' || project.closure !== 'result')
       return '';
     const when = project.closedAt
@@ -214,6 +290,7 @@
       (closurePlan?.links ?? []).map((link) => [link.key, 'keep' as const]),
     );
     error = '';
+    result = learned = '';
     closing = true;
   }
   async function closeWithResult(event: SubmitEvent) {
@@ -225,6 +302,8 @@
       await closeProjectWithResult(id, {
         requestId: closeRequest,
         choices: $state.snapshot(choices),
+        result,
+        learned,
       });
       closing = false;
       notice = 'Projeto encerrado com resultado alcançado.';
@@ -298,7 +377,9 @@
         {project.status === 'concluido'
           ? 'Projeto concluído'
           : project.status === 'arquivado'
-            ? 'Projeto arquivado'
+            ? isDropped(project)
+              ? 'Deixado de lado'
+              : 'Projeto arquivado'
             : project.status === 'pausado'
               ? 'Projeto pausado'
               : 'Uma direção em construção'}
@@ -373,15 +454,18 @@
           onfail={placeFailed}
         />
       </div>{/if}
-    <p class="lmu-hint">
-      Etapas vazias mantêm o projeto em aberto. Você pode associar missões ou
-      remover etapas sem uso.
-    </p>
-    <div class="journey-actions">
+    {#if openProject && project.stages?.length}<p class="lmu-hint">
+        Etapas vazias mantêm o projeto em aberto. Você pode associar missões ou
+        remover etapas sem uso.
+      </p>{/if}
+    <div class="journey-actions project-actions">
       {#if project.status === 'arquivado'}<Button
           variant="secondary"
           disabled={busy}
-          onclick={() => status('em_andamento')}>Restaurar projeto</Button
+          onclick={() => status('em_andamento')}
+          >{isDropped(project)
+            ? 'Retomar projeto'
+            : 'Restaurar projeto'}</Button
         >{:else if project.rewardGranted || project.status === 'concluido'}<Button
           variant="secondary"
           disabled={busy}
@@ -393,7 +477,7 @@
           variant="secondary"
           disabled={busy}
           onclick={() =>
-            status(project.status === 'pausado' ? 'em_andamento' : 'pausado')}
+            project.status === 'pausado' ? resume() : (pausing = project)}
           >{project.status === 'pausado'
             ? 'Retomar projeto'
             : 'Pausar projeto'}</Button
@@ -404,8 +488,24 @@
             variant="secondary"
             disabled={busy}
             onclick={openClosure}>Encerrar com resultado alcançado</Button
-          >{/if}{/if}
+          >{/if}<Button
+          variant="quiet"
+          disabled={busy}
+          onclick={() => (dropping = project)}>Deixar de lado</Button
+        >{/if}
     </div>
+    {#if project.status === 'pausado'}<label class="resume-on lmu-field"
+        >Lembrar de retomar em<input
+          type="date"
+          value={project.pause?.resumeOn ?? ''}
+          disabled={busy}
+          onchange={(event) => remind(event.currentTarget.value)}
+        /></label
+      >{/if}
+    {#if project.status === 'concluido' || isDropped(project)}<ProjectOutcome
+        {project}
+        {objective}
+      />{/if}
     {#if closedText}<p class="lmu-hint">{closedText}</p>{/if}
     {#if bonusEvent}<p class="journey-status" data-game="xp">
         Recibo do projeto: +{bonusEvent.reward.xp} XP · +{bonusEvent.reward
@@ -448,6 +548,11 @@
               : `${stageFinite.filter(isActivityDone).length}/${stageFinite.length}`}</span
           >
         </div>
+        {#each marks.filter((mark) => mark.stageId === group.id) as mark (mark.stageId)}<p
+            class="stage-mark"
+          >
+            {milestoneText(mark, today)}{mark.done ? ' · pronto' : ''}
+          </p>{/each}
         <ul class="lmu-list">
           {#each rows as task (task.id)}{@const repeats =
               isContinuousContribution(task)}{@const doneTask =
@@ -468,19 +573,34 @@
                       ? ' · próximo passo'
                       : ''}{/if}
                 </p>
+                {#if isWaiting(task)}<p class="journey-task-meta waits">
+                    {waitingText(task.waiting!, today)}<button
+                      type="button"
+                      disabled={busy}
+                      onclick={() => arrived(task)}>Já chegou</button
+                    >
+                  </p>{/if}
               </div>
-              {#if openProject && !repeats && !doneTask && !task.reviewEnabled && task.id !== nextFinite?.id}<div
+              {#if openProject && !repeats && !doneTask && !task.reviewEnabled}<div
                   class="project-task-plan"
                 >
-                  <PlaceTask
-                    taskId={task.id!}
-                    title={task.title}
-                    tasks={data.tasks}
-                    today={dateKey()}
-                    when={onToday(task) ? 'today' : null}
-                    onplaced={placed}
-                    onfail={placeFailed}
-                  />
+                  {#if task.id !== nextFinite?.id}<PlaceTask
+                      taskId={task.id!}
+                      title={task.title}
+                      tasks={data.tasks}
+                      today={dateKey()}
+                      when={onToday(task) ? 'today' : null}
+                      onplaced={placed}
+                      onfail={placeFailed}
+                    />{/if}<ContextMenu label={`Mais ações para ${task.title}`}
+                    ><a href={`/missao/${task.id}`}>Abrir missão</a><Button
+                      variant="quiet"
+                      onclick={() => (waitingTask = task)}
+                      >{isWaiting(task)
+                        ? 'Mudar a espera…'
+                        : 'Esperando por…'}</Button
+                    ></ContextMenu
+                  >
                 </div>{/if}
             </li>{/each}
         </ul>
@@ -504,7 +624,23 @@
       ><a class="journey-link" href={`/missoes?projectId=${project.id}`}
         >Ver todas no quadro de missões</a
       >
-    </div>{/if}<ProjectForm bind:open={edit} {project} /><QuickCreate
+    </div>{/if}<ProjectForm bind:open={edit} {project} /><ProjectPause
+    bind:project={pausing}
+    {today}
+    ondone={changed}
+  /><ProjectDrop
+    bind:project={dropping}
+    {data}
+    ondone={(text) => {
+      error = '';
+      undo = null;
+      notice = text;
+    }}
+  /><WaitingDialog
+    bind:task={waitingTask}
+    {today}
+    ondone={changed}
+  /><QuickCreate
     bind:open={create}
     snapshot={data}
     defaultProjectId={project.id}
@@ -589,6 +725,19 @@
             recorrente. Reabrir o projeto não reativa o que for encerrado aqui.
           </p>
         </fieldset>{/if}
+      <label class="journey-label"
+        >O que resultou (opcional)<textarea
+          bind:value={result}
+          rows="2"
+          maxlength="2000"
+        ></textarea></label
+      ><label class="journey-label"
+        >O que aprendi (opcional)<textarea
+          bind:value={learned}
+          rows="2"
+          maxlength="2000"
+        ></textarea></label
+      >
       {#if error}<p role="alert">{error}</p>{/if}
       <footer>
         <Button
@@ -629,6 +778,56 @@
     justify-content: space-between;
     gap: 6px 16px;
     padding: 8px 0;
+  }
+  @media (max-width: 480px) {
+    .project-actions :global(.lmu-button) {
+      flex: 1 1 100%;
+    }
+  }
+  .project-task-plan {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .stage-mark {
+    margin: 0 0 4px;
+    font-size: 0.875rem;
+    color: #e7d3a4;
+    overflow-wrap: anywhere;
+  }
+  .waits {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    color: #dcd0ee;
+  }
+  .waits button {
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #9fd6c8;
+    font: 600 0.8125rem var(--lmu-font);
+    cursor: pointer;
+  }
+  .waits button:hover {
+    text-decoration: underline;
+  }
+  .resume-on {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    font-size: 0.9375rem;
+  }
+  .resume-on input {
+    max-width: 12rem;
+  }
+  @media (pointer: coarse) {
+    .waits button {
+      min-height: 44px;
+    }
   }
   .project-task-text {
     flex: 1 1 16rem;

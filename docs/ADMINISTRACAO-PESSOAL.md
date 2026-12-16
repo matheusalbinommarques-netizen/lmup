@@ -739,12 +739,13 @@ O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha
 
 #### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar
 
-- **Pausar** mostra antes quais atividades serão afetadas e sugere **Sem dia**, mediante confirmação; Algum dia e Manter nos dias são as alternativas. Atividades com prazo final e rotinas não mudam sozinhas: aparecem à parte, com a escolha de cada uma em "Manter". Concluídas e arquivadas não são tocadas. "Retomar em" é opcional e só gera um lembrete. O projeto sai de "ativos", e a pausa inteira pode ser desfeita.
-- **Retomar** devolve só o que a pausa mudou e que a pessoa não mexeu depois. Data passada nunca volta: a atividade fica em Sem dia. Nada é cobrado pelo tempo parado.
-- **Marcos:** numa etapa, "Mais detalhes" abre a data e "O que fica pronto". O marco aparece na linha do projeto e, na Semana, como uma marca no dia, fora da carga.
-- **Esperando por…:** numa atividade, um texto curto e, se quiser, uma data para conferir. Enquanto espera, ela deixa de ser a próxima ação, e o projeto mostra o que espera. Não há dependências entre atividades nem gráfico: a ordem das etapas cobre o uso pessoal (PRD-022).
-- **Encerrar com resultado** ganha dois campos opcionais, "O que resultou" e "O que aprendi". Com objetivo ligado, oferece a ficha de avaliação que já existe.
-- **Deixar de lado** é a saída para o projeto que não vai continuar: motivo opcional, pendentes arquivadas com a marca que permite voltar, nenhuma conclusão e nenhum bônus. Fica em "Encerrados" como "Deixado de lado". As regras da §8.4 não mudam.
+- **Pausar** mostra antes quais atividades têm dia e sugere **Sem dia**; Algum dia e Manter nos dias são as alternativas. Com prazo final ou em rotina, só muda o que a pessoa marcar. Repetição avulsa, atividade já começada, concluída e arquivada não são tocadas. O projeto sai dos ativos e conserva o lugar na ordem. A pausa inteira pode ser desfeita; se alguma atividade mudou depois, o desfazer recusa tudo em vez de fazer pela metade.
+- **"Lembrar de retomar em"** é opcional. No dia, Projetos mostra uma linha com "Retomar" e "Agora não". Nada volta sozinho.
+- **Retomar** devolve só o que a pausa mudou e que a pessoa não mexeu depois, inclusive as rotinas pausadas junto. Data passada nunca volta: a atividade fica em Sem dia. Também pode ser desfeito.
+- **Marcos:** em cada etapa do formulário, "Marco desta etapa" abre a data e "O que fica pronto", os dois opcionais. O próximo marco aparece na linha do projeto e na etapa; na Semana, é uma marca no dia, fora da carga. Não entra na conta do "Cabe?".
+- **Esperando por…:** no ⋯ da atividade ou na página da missão, um texto curto e, se quiser, uma data para conferir. Enquanto espera, ela deixa de ser a próxima ação, mantém o dia que tinha e o projeto mostra o que espera. "Já chegou" desfaz a espera. Não há dependências entre atividades (PRD-022).
+- **Encerrar com resultado** ganhou "O que resultou" e "O que aprendi", opcionais, que também podem ser escritos depois. Com objetivo ligado, há um atalho para avaliá-lo. O bônus é o mesmo com ou sem texto.
+- **Deixar de lado** é a saída para o projeto que não vai continuar: motivo opcional, pendentes arquivadas com a marca que permite voltar, nenhuma conclusão e nenhum bônus. Fica em "Encerrados" com a data e o motivo. Na lista, ocupa o lugar de "Arquivar" nos projetos abertos, que deixava atividades no plano; "Arquivar" continua nos concluídos. As regras da §8.4 não mudam.
 
 #### 8.6.4 Lote 4C: o que merece atenção
 
@@ -765,14 +766,14 @@ Regras em ordem fixa, sem nota nem pontuação. A primeira que valer dá o motiv
 
 Sem mudança de schema (7) nem de backup (formato 5). Só campos opcionais, ao lado dos atuais:
 
-| Onde    | Campo                                      | Por que assim                                                                                  |
-| ------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Projeto | `rank`, `effortLeft {extra, at}`           | As versões anteriores não os leem e não os apagam ao editar o projeto                          |
-| Projeto | `milestones {etapa: {date, deliverable}}`  | Fora de `stages`: a edição antiga recria cada etapa só com `id` e `title`                      |
-| Projeto | `pause {at, resumeOn, moved[]}`, `outcome` | "Deixado de lado" é `arquivado` com `outcome.kind`; um estado novo faria o backup ser recusado |
-| Missão  | `waiting {for, until}`                     | A versão anterior só volta a tratá-la como próxima ação                                        |
+| Onde    | Campo                                                  | Por que assim                                                                                  |
+| ------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Projeto | `rank`, `effortLeft {extra, at}`                       | As versões anteriores não os leem e não os apagam ao editar o projeto                          |
+| Projeto | `milestones {etapa: {date, deliverable}}`              | Fora de `stages`: a edição antiga recria cada etapa só com `id` e `title`                      |
+| Projeto | `pause {at, resumeOn, moved[], routines[]}`, `outcome` | "Deixado de lado" é `arquivado` com `outcome.kind`; um estado novo faria o backup ser recusado |
+| Missão  | `waiting {for, until}`                                 | A versão anterior só volta a tratá-la como próxima ação                                        |
 
-A leitura do código sustenta as três primeiras linhas (`saveHeroProject`, validação do backup). A da missão será medida no começo do 4B. Cada lote leva o ensaio de volta com os builds reais, uma vez. Nenhum lote toca bônus, estorno, economia ou RPG.
+As três primeiras linhas e a da missão foram medidas no 4B com os builds do 4A e do Lote C: as duas versões abrem, editam e devolvem o backup sem apagar nenhum desses campos. O que a versão anterior não faz: retomar um projeto pausado no 4B não devolve os dias, e restaurar um projeto deixado de lado não traz as atividades arquivadas, que continuam em Missões para restaurar uma a uma. Cada lote leva o ensaio de volta com os builds reais, uma vez. Nenhum lote toca bônus, estorno, economia ou RPG.
 
 **Contratos que o 4A deixa para os próximos.** O 4B só precisa ensinar `nextActivity` a pular o que está esperando, e todas as telas passam a dizer o mesmo. Pausar não mexe em `rank`: `mergeOrder` conserva o lugar do pausado. O 4C lê `projectBoard`, que entrega prazo, conta do "Cabe?", dias parado e motivo da falta de próxima ação em campos separados, sem nota. Os campos do 4B continuam só nesta tabela; nada foi gravado antes da hora.
 

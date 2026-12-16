@@ -1,6 +1,7 @@
 import { addCalendarDays } from '$services/calendar';
 import { dayLabel, minutesLabel } from '$services/capture';
 import type { BoardProject, ProjectFit } from '$services/projectBoard';
+import type { Milestone } from '$services/projectRules';
 import { assessmentLabel, type Objective } from '$lib/objectives/objectives';
 
 /** Textos da central de projetos, iguais na lista e na página do projeto. */
@@ -263,7 +264,56 @@ export const NO_NEXT: Record<NonNullable<BoardProject['noNext']>, string> = {
   done: 'Todas as atividades feitas',
   routines: 'Só rotinas por enquanto',
   someday: 'O que falta está em Algum dia',
+  waiting: 'Esperando',
 };
+
+/** "Esperando o banco · conferir 20 nov." */
+export const waitingText = (
+  waiting: { for: string; until?: string | null },
+  today: string,
+) =>
+  `Esperando ${waiting.for}` +
+  (waiting.until
+    ? waiting.until <= today
+      ? ` · conferir ${waiting.until === today ? 'hoje' : `desde ${shortDate(waiting.until, today)}`}`
+      : ` · conferir ${dayLabel(waiting.until, today).toLocaleLowerCase('pt-BR')}`
+    : '');
+
+/** "Marco 20 dez., em 4 dias: capítulo enviado". */
+export function milestoneText(mark: Milestone, today: string) {
+  const days = mark.date
+    ? Math.round(
+        (Date.parse(`${mark.date}T12:00:00Z`) -
+          Date.parse(`${today}T12:00:00Z`)) /
+          86_400_000,
+      ) + 1
+    : 0;
+  return (
+    (mark.date
+      ? `Marco ${shortDate(mark.date, today)}${mark.done ? '' : `, ${deadlineDistance(days)}`}: `
+      : 'Marco: ') + (mark.deliverable || mark.stage)
+  );
+}
+
+const activities = (count: number, one: string, many: string) =>
+  count ? ` ${plural(count, `atividade ${one}`, `atividades ${many}`)}.` : '';
+const routinesText = (count: number, one: string, many: string) =>
+  count ? ` ${plural(count, `rotina ${one}`, `rotinas ${many}`)}.` : '';
+export const pausedText = (
+  change: { tasks: number; routines: number },
+  to: 'inbox' | 'someday' | 'keep',
+) => {
+  const place = to === 'someday' ? 'Algum dia' : 'Sem dia';
+  return (
+    'Projeto pausado.' +
+    activities(change.tasks, `foi para ${place}`, `foram para ${place}`) +
+    routinesText(change.routines, 'pausada', 'pausadas')
+  );
+};
+export const resumedText = (change: { tasks: number; routines: number }) =>
+  'Projeto retomado.' +
+  activities(change.tasks, 'voltou ao plano', 'voltaram ao plano') +
+  routinesText(change.routines, 'voltou', 'voltaram');
 
 /** O último resultado registrado no objetivo, que não é o progresso. */
 export function objectiveResult(

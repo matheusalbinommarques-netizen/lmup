@@ -11,7 +11,13 @@ import {
 import { grantReward, progressTransaction } from './rewardService';
 import { buildHeroModifiersFromOwned } from './gearService';
 import { setRoutineStatus } from './routineService';
-import { previewTaskRemoval, removeTask } from './taskRemoval';
+import {
+  archiveForClosure,
+  isDropped,
+  outcomeText,
+  restoreDroppedProject,
+  resumeProject,
+} from './projectCycle';
 export {
   getProjectBaseXp,
   getProjectDifficultyInfoForTasks,
@@ -32,10 +38,27 @@ export type CreateHeroProjectInput = {
   areaId?: number | null;
   /** Minutos que faltam além das atividades; null apaga; ausente = não muda. */
   extraEffort?: number | null;
+  /** Data e entrega por etapa; ausente = não muda. */
+  milestones?: HeroProject['milestones'];
   requestId?: string;
 };
 /** Teto da estimativa: 2.000 h. */
 export const MAX_EXTRA_EFFORT = 120_000;
+/** Só etapas que existem e têm algo preenchido; nenhum marco é obrigatório. */
+function cleanMilestones(
+  milestones: NonNullable<HeroProject['milestones']>,
+  stages: { id: string }[],
+) {
+  const clean: NonNullable<HeroProject['milestones']> = {};
+  for (const { id } of stages) {
+    const date = calendarDate(milestones[id]?.date || null) ?? null;
+    const deliverable = milestones[id]?.deliverable?.trim() ?? '';
+    if (deliverable.length > 200)
+      throw new Error('Diga o que fica pronto em até 200 caracteres.');
+    if (date || deliverable) clean[id] = { date, deliverable };
+  }
+  return clean;
+}
 /** `at` marca de quando é a estimativa: o detalhado depois desconta dela. */
 function estimateOf(extra: number | null) {
   if (
@@ -96,6 +119,10 @@ export async function saveHeroProject(
     throw new Error(
       'Use até 50 etapas com nomes preenchidos e identificadores distintos.',
     );
+  const marks =
+    input.milestones === undefined
+      ? {}
+      : { milestones: cleanMilestones(input.milestones, stages) };
   const estimate =
     input.extraEffort === undefined ? {} : estimateOf(input.extraEffort);
   return db.transaction('rw', db.tables, async () => {
@@ -140,6 +167,7 @@ export async function saveHeroProject(
         stages,
         areaId: areaId ?? null,
         ...estimate,
+        ...marks,
         updatedAt: new Date(),
         revision: (current.revision ?? 0) + 1,
       });
@@ -152,6 +180,7 @@ export async function saveHeroProject(
       stages,
       areaId: areaId ?? null,
       ...estimate,
+      ...marks,
       status: 'planejando',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -192,6 +221,14 @@ export async function changeProjectStatus(
   await db.transaction('rw', db.tables, async () => {
     const project = await db.projects.get(id);
     if (!project) throw new Error('O projeto não está mais disponível.');
+    // Com bônus já pago o caminho é o da reabertura, que estorna o recibo.
+    if (status === 'em_andamento' && !project.rewardGranted) {
+      // Voltar de uma pausa ou do "deixado de lado" devolve o que eles mudaram.
+      if (project.status === 'pausado')
+        return resumeProject(id, crypto.randomUUID());
+      if (isDropped(project))
+        return restoreDroppedProject(id, crypto.randomUUID());
+    }
     if (status === 'concluido') {
       if (project.rewardGranted) return;
       const finite = finiteActivities(
@@ -244,10 +281,6 @@ type ClosureAudit = {
   archived: number[];
   choices: { key: string; choice: ClosureChoice }[];
 };
-async function archiveForClosure(taskId: number, requestId: string) {
-  const preview = await previewTaskRemoval(taskId);
-  await removeTask(taskId, preview.token, requestId, 'archive');
-}
 /**
  * "Encerrar com resultado alcançado" (§8.4, P3–P5). Vale para projeto
  * planejando, em andamento ou pausado, mesmo com pendentes ou etapas vazias.
@@ -258,11 +291,19 @@ async function archiveForClosure(taskId: number, requestId: string) {
  */
 export async function closeProjectWithResult(
   id: number,
-  input: { requestId: string; choices?: Record<string, ClosureChoice> },
+  input: {
+    requestId: string;
+    choices?: Record<string, ClosureChoice>;
+    /** "O que resultou" e "O que aprendi", opcionais. */
+    result?: string;
+    learned?: string;
+  },
 ): Promise<{ rewardEventId: string | null; archived: number[] }> {
   if (!/^[\w:-]{1,80}$/.test(input.requestId))
     throw new Error('Reabra a confirmação para tentar novamente.');
   const choices = input.choices ?? {};
+  const result = outcomeText(input.result),
+    learned = outcomeText(input.learned);
   if (
     Object.values(choices).some((value) => !['keep', 'close'].includes(value))
   )
@@ -342,6 +383,17 @@ export async function closeProjectWithResult(
       status: 'concluido',
       closure: 'result',
       closedAt: now.toISOString(),
+      ...(result || learned
+        ? {
+            outcome: {
+              kind: 'result' as const,
+              at: now.toISOString(),
+              result,
+              learned,
+            },
+          }
+        : {}),
+      pause: null,
       rewardGranted: !!rewardEventId,
       rewardEventId,
       updatedAt: now,

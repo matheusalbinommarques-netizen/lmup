@@ -46,6 +46,8 @@
   import Icon from '$lib/ui/Icon.svelte';
   import { executionHref } from './dayQueue';
   import RecurrenceSection from './RecurrenceSection.svelte';
+  import WaitingLine from './WaitingLine.svelte';
+  import { isContinuousContribution } from '$services/projectRules';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   let {
     id,
@@ -533,6 +535,9 @@
               />{:else if !task.completed}<ObjectiveLink
                 kind="task"
                 target={task.id}
+              />{/if}{#if task.projectId && !task.archived && !task.completed && !isContinuousContribution(task)}<WaitingLine
+                {task}
+                {today}
               />{/if}{/if}
         </div>
       </header>

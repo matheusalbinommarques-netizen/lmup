@@ -17,10 +17,18 @@
   import { replanTask } from '$services/replan';
   import { objectives } from '$lib/objectives/store';
   import { boardOf, watchPlans } from './projectBoardData';
-  import { effortLabel, plural, shortDate } from './projectText';
+  import { effortLabel, plural, resumedText, shortDate } from './projectText';
   import { newPlanId, type PlanUndo } from './planUndo';
+  import {
+    isDropped,
+    resumeProject,
+    setResumeOn,
+    undoProjectChange,
+  } from '$services/projectCycle';
+  import ProjectDrop from './ProjectDrop.svelte';
   import ProjectForm from './ProjectForm.svelte';
   import ProjectOverview from './ProjectOverview.svelte';
+  import ProjectPause from './ProjectPause.svelte';
   import ProjectRow from './ProjectRow.svelte';
   import UndoNotice from './UndoNotice.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
@@ -49,7 +57,9 @@
     archiveOpen = $state(false),
     dragId = $state<number | null>(null),
     dropAt = $state<number | null>(null);
-  let selected = $state.raw<HeroProject>();
+  let selected = $state.raw<HeroProject>(),
+    pausing = $state.raw<HeroProject>(),
+    dropping = $state.raw<HeroProject>();
   let list = $state<HTMLElement>();
   guardUpdates(() => !data || busy);
   onMount(() => {
@@ -79,7 +89,10 @@
   );
   const stamp = (project: HeroProject) =>
     new Date(
-      project.closedAt ?? project.updatedAt ?? project.createdAt,
+      project.closedAt ??
+        (isDropped(project) ? project.outcome?.at : undefined) ??
+        project.updatedAt ??
+        project.createdAt,
     ).getTime();
   const closedAll = $derived(
     data?.projects
@@ -197,16 +210,39 @@
       say(text);
       undo = { id, text };
     }, 'Não foi possível planejar. Nada foi alterado.');
-  const status = (project: HeroProject, value: 'arquivado' | 'em_andamento') =>
+  const archive = (project: HeroProject) =>
     run(async () => {
       archiveOpen = false;
-      await changeProjectStatus(project.id!, value);
+      await changeProjectStatus(project.id!, 'arquivado');
       say(
-        value === 'arquivado'
-          ? 'Projeto arquivado. Missões, histórico e recompensas foram preservados.'
-          : `“${project.name}” voltou aos ativos, no lugar que tinha na ordem.`,
+        'Projeto arquivado. Missões, histórico e recompensas foram preservados.',
       );
     }, 'Não foi possível atualizar o projeto.');
+  function changed(value: PlanUndo) {
+    say(value.text);
+    undo = value;
+  }
+  const resume = (project: HeroProject) =>
+    run(async () => {
+      const id = newPlanId();
+      const change = await resumeProject(project.id!, id);
+      changed({
+        id,
+        text: `“${project.name}”: ${resumedText(change).toLocaleLowerCase('pt-BR')}`,
+        back: () => undoProjectChange(id),
+      });
+    }, 'Não foi possível retomar o projeto.');
+  const due = $derived(
+    (board?.paused ?? []).filter(
+      ({ project }) =>
+        project.pause?.resumeOn && project.pause.resumeOn <= today,
+    ),
+  );
+  const forget = (project: HeroProject) =>
+    run(async () => {
+      await setResumeOn(project.id!, null);
+      say(`“${project.name}” continua pausado, sem lembrete.`);
+    }, 'Não foi possível tirar o lembrete.');
   function askArchive(project: HeroProject) {
     selected = project;
     archiveOpen = true;
@@ -222,9 +258,12 @@
     ><a href={`/projetos/${project.id}`}>Abrir projeto</a><Button
       variant="quiet"
       onclick={() => edit(project)}>Editar projeto</Button
-    ><Button variant="quiet" onclick={() => askArchive(project)}
-      >Arquivar</Button
-    ></ContextMenu
+    >{#if project.status === 'concluido'}<Button
+        variant="quiet"
+        onclick={() => askArchive(project)}>Arquivar</Button
+      >{:else}<Button variant="quiet" onclick={() => (dropping = project)}
+        >Deixar de lado…</Button
+      >{/if}</ContextMenu
   >{/snippet}
 
 <svelte:head><title>Projetos · Level Me Up</title></svelte:head>
@@ -253,6 +292,32 @@
     </section>
   {:else}
     {#if board.active.length}<ProjectOverview {board} />{/if}
+
+    {#each due as row (row.id)}<div class="due">
+        <p>
+          Você queria retomar <a href={`/projetos/${row.id}`}
+            >{row.project.name}</a
+          >
+          {row.project.pause!.resumeOn === today
+            ? 'hoje'
+            : `em ${shortDate(row.project.pause!.resumeOn!, today)}`}.
+        </p>
+        <div class="due-tools">
+          <Button
+            variant="secondary"
+            size="s"
+            disabled={busy}
+            aria-label={`Retomar ${row.project.name}`}
+            onclick={() => resume(row.project)}>Retomar</Button
+          ><Button
+            variant="quiet"
+            size="s"
+            disabled={busy}
+            aria-label={`Agora não: ${row.project.name}`}
+            onclick={() => forget(row.project)}>Agora não</Button
+          >
+        </div>
+      </div>{/each}
 
     <div class="bar">
       <div class="tabs" role="group" aria-label="Quais projetos mostrar">
@@ -325,7 +390,8 @@
               ontoggle={() => (expanded = expanded === row.id ? null : row.id)}
               onplace={(day) => place(row, day)}
               onedit={() => edit(row.project)}
-              onarchive={() => askArchive(row.project)}
+              onpause={() => (pausing = row.project)}
+              ondropproject={() => (dropping = row.project)}
               ondragstart={(event) => {
                 dragId = row.id;
                 event.dataTransfer?.setData('text/plain', row.project.name);
@@ -358,6 +424,11 @@
                       >falta {effortLabel(row)}</span
                     >{/if}{#if row.deadline}<span
                       >prazo {shortDate(row.deadline, today)}</span
+                    >{/if}{#if row.project.pause?.resumeOn}<span
+                      >retomar em {shortDate(
+                        row.project.pause.resumeOn,
+                        today,
+                      )}</span
                     >{/if}
                 </p>
               </div>
@@ -367,8 +438,7 @@
                   size="s"
                   disabled={busy}
                   aria-label={`Retomar ${row.project.name}`}
-                  onclick={() => status(row.project, 'em_andamento')}
-                  >Retomar</Button
+                  onclick={() => resume(row.project)}>Retomar</Button
                 >{@render more(row.project)}
               </div>
             </li>{/each}
@@ -386,7 +456,11 @@
               <h2><a href={`/projetos/${project.id}`}>{project.name}</a></h2>
               <p>
                 <span
-                  >{project.status === 'concluido' ? 'Concluído' : 'Arquivado'} em
+                  >{project.status === 'concluido'
+                    ? 'Concluído'
+                    : isDropped(project)
+                      ? 'Deixado de lado'
+                      : 'Arquivado'} em
                   {shortDate(dateKey(new Date(stamp(project))), today)}</span
                 >{#if count.total}<span
                     >{count.done} de {plural(
@@ -396,6 +470,13 @@
                     )}</span
                   >{/if}
               </p>
+              {#if project.outcome?.reason || project.outcome?.result}<p
+                  class="told"
+                >
+                  {isDropped(project)
+                    ? project.outcome.reason
+                    : project.outcome.result}
+                </p>{/if}
             </div>
             {#if project.status !== 'arquivado'}{@render more(project)}{/if}
           </li>{/each}
@@ -411,7 +492,15 @@
   bind:open={formOpen}
   project={selected}
   onSaved={() => say('Projeto salvo neste navegador.')}
-/><Dialog
+/><ProjectPause
+  bind:project={pausing}
+  {today}
+  ondone={changed}
+/>{#if data}<ProjectDrop
+    bind:project={dropping}
+    {data}
+    ondone={say}
+  />{/if}<Dialog
   bind:open={archiveOpen}
   dismissible={!busy}
   title="Arquivar projeto?"
@@ -422,8 +511,7 @@
     ><Button
       variant="secondary"
       loading={busy}
-      onclick={() => selected && status(selected, 'arquivado')}
-      >Arquivar projeto</Button
+      onclick={() => selected && archive(selected)}>Arquivar projeto</Button
     >
   </div></Dialog
 >
@@ -532,6 +620,37 @@
   }
   .notice :global(.journey-save-status) {
     margin: 0;
+  }
+  .due {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+    padding: 8px 14px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+  }
+  .due p {
+    flex: 1 1 14rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .due-tools {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .due a {
+    color: var(--lmu-text);
+  }
+  .simple .told {
+    display: -webkit-box;
+    overflow: hidden;
+    max-width: 68ch;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
   }
   .columns {
     display: grid;

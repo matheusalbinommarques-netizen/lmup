@@ -25,7 +25,7 @@
     if (!undo || busy) return;
     busy = true;
     try {
-      await undoReplan(undo.id);
+      await (undo.back ? undo.back() : undoReplan(undo.id));
       undo = null;
       notice = 'Mudança desfeita. O plano voltou ao que era.';
       onundone?.();

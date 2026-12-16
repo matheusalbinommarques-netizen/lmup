@@ -535,6 +535,11 @@ export function validateBackup(input: unknown): JourneyBackup {
         task.archivedByClosure.split(':')[0] !== String(task.projectId))
     )
       fail('marca de encerramento de projeto inválida.');
+    if (task.waiting != null) {
+      const waiting = object(task.waiting, 'espera');
+      text(waiting.for, 'tasks.waiting', 160);
+      calendar(waiting.until, 'tasks.waiting.until');
+    }
     for (const key of ['completedAt', 'updatedAt', 'reviewStartedAt'])
       date(task[key], `tasks.${key}`, true);
   }
@@ -597,6 +602,47 @@ export function validateBackup(input: unknown): JourneyBackup {
       const estimate = object(project.effortLeft, 'estimativa do projeto');
       integer(estimate.extra, 'projects.effortLeft', 1);
       date(estimate.at, 'projects.effortLeft.at');
+    }
+    // Ciclo de vida (lote 4B), opcional. Etapa ou missão que não existe mais é
+    // aceita: uma versão anterior pode tê-la removido sem conhecer o campo.
+    const note = (value: unknown, limit: number, name: string) => {
+      if (value != null && (typeof value !== 'string' || value.length > limit))
+        fail(`${name} inválido.`);
+    };
+    if (project.milestones != null)
+      for (const raw of Object.values(
+        object(project.milestones, 'marcos do projeto'),
+      )) {
+        const milestone = object(raw, 'marco');
+        calendar(milestone.date, 'projects.milestones.date');
+        note(milestone.deliverable, 200, 'marco do projeto');
+      }
+    if (project.pause != null) {
+      const pause = object(project.pause, 'pausa do projeto');
+      date(pause.at, 'projects.pause.at');
+      calendar(pause.resumeOn, 'projects.pause.resumeOn');
+      if (!Array.isArray(pause.moved)) fail('pausa do projeto inválida.');
+      for (const raw of pause.moved as unknown[]) {
+        const move = object(raw, 'atividade pausada');
+        integer(move.taskId, 'projects.pause.taskId', 1);
+        calendar(move.day, 'projects.pause.day');
+        if (!move.day || !['inbox', 'someday'].includes(move.to as string))
+          fail('atividade pausada inválida.');
+      }
+      if (
+        pause.routines != null &&
+        (!Array.isArray(pause.routines) ||
+          pause.routines.some((id: unknown) => typeof id !== 'string'))
+      )
+        fail('rotinas pausadas inválidas.');
+    }
+    if (project.outcome != null) {
+      const outcome = object(project.outcome, 'resultado do projeto');
+      if (!['result', 'dropped'].includes(outcome.kind as string))
+        fail('resultado do projeto inválido.');
+      date(outcome.at, 'projects.outcome.at');
+      for (const key of ['result', 'learned', 'reason'])
+        note(outcome[key], 2000, 'resultado do projeto');
     }
   }
   for (const pet of lists.companions) {
