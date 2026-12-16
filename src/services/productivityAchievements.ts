@@ -2,6 +2,7 @@ import { db } from './db';
 import { ALL_ACHIEVEMENTS } from './achievementsCatalog';
 import { collectionStats } from './collectionRules';
 import { consistency } from './productivityInsights';
+import { isFrequencyGoal } from './recurrence';
 import {
   dateKey,
   progressTransaction,
@@ -74,7 +75,8 @@ export async function readAchievementStats(data?: AchievementData) {
     recurringStreak: Math.max(
       0,
       ...tasks
-        .filter((task) => task.recurrence)
+        // Uma meta de X dias por semana não é uma sequência de dias seguidos.
+        .filter((task) => task.recurrence && !isFrequencyGoal(task))
         .map(
           (task) =>
             consistency(

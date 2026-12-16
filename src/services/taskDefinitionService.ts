@@ -1,10 +1,14 @@
-import { db, type Task, type TaskRecurrence } from './db';
+import { db, type MissedPolicy, type Task, type TaskRecurrence } from './db';
 import { effortDefinition, type Effort } from './effort';
 import { reopenProjectForWork } from './projectLifecycle';
 import { isContinuousContribution } from './projectRules';
 import { dateKey } from './rewardService';
 import { calendarDate } from './calendar';
-import { validateRecurrence } from './recurrence';
+import {
+  isWeekdayKind,
+  validateMissedPolicy,
+  validateRecurrence,
+} from './recurrence';
 import type { Planning } from './productivityTypes';
 import { validatePlanning } from './productivityRules';
 import { savePlanVersion } from './occurrenceService';
@@ -23,6 +27,8 @@ export type TaskDefinitionInput = Planning & {
   /** "Algum dia"; vale só sem dia e sem recorrência. Ausente mantém o atual. */
   someday?: boolean;
   recurrence?: TaskRecurrence | null;
+  /** O que fazer com a ocorrência não feita. Ausente mantém a regra atual. */
+  missedPolicy?: MissedPolicy | null;
   pinned?: boolean;
   heroName?: string;
   effort?: Effort;
@@ -70,6 +76,12 @@ export async function saveTaskDefinition(
       input.recurrence === undefined
         ? current?.recurrence
         : validateRecurrence(input.recurrence);
+    const missedPolicy = validateMissedPolicy(
+      input.missedPolicy === undefined
+        ? current?.missedPolicy
+        : input.missedPolicy,
+      recurrence,
+    );
     if (recurrence && current?.reviewEnabled)
       throw new Error(
         'Desative a revisão espaçada antes de configurar uma rotina.',
@@ -145,7 +157,12 @@ export async function saveTaskDefinition(
       ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
       ...validatePlanning({ ...current, ...input }, steps),
       productivityVersion:
-        current && !current.productivityVersion && !input.tracking
+        current &&
+        !current.productivityVersion &&
+        !input.tracking &&
+        // Os tipos novos só existem no registro por ocorrência.
+        !missedPolicy &&
+        (!recurrence || isWeekdayKind(recurrence.kind))
           ? undefined
           : 1,
       title,
@@ -159,6 +176,7 @@ export async function saveTaskDefinition(
           ? true
           : undefined,
       recurrence,
+      ...(missedPolicy || current?.missedPolicy ? { missedPolicy } : {}),
       ...(input.recurrence !== undefined
         ? { occurrenceOverride: null, skippedDate: null }
         : {}),

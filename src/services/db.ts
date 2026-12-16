@@ -124,11 +124,33 @@ export interface Area {
 // ---------------------------------------------
 export type TaskRarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type TaskStatus = 'available' | 'todo' | 'completed';
+/**
+ * Quando a missão se repete. Os campos de cada tipo só existem nele:
+ * - `monthly`: `monthDay` é o dia escolhido (31 cai no último dia dos meses
+ *   curtos, sem ser alterado); `every` em meses, contados do mês de
+ *   `startDate` (ausente = todo mês).
+ * - `interval`: a cada `everyDays` dias, sempre contados de `startDate`, nunca
+ *   da última conclusão.
+ * - `frequency`: meta de `daysPerWeek` DIAS por semana (domingo a sábado), em
+ *   qualquer dia. Várias execuções no mesmo dia são um dia. Uma meta por
+ *   sessões seria outro campo, não uma releitura deste.
+ */
 export type TaskRecurrence = {
-  kind: 'daily' | 'weekdays' | 'weekly';
+  kind: 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'interval' | 'frequency';
   startDate: string;
   days?: number[]; // Local calendar weekdays, Sunday = 0.
+  monthDay?: number;
+  every?: number;
+  everyDays?: number;
+  daysPerWeek?: number;
 };
+/**
+ * O que acontece com a ocorrência que não foi feita, separado de quando ela se
+ * repete. Ausente = o de sempre: segue aberta até a próxima ocorrência.
+ * - `expire`: vale só no próprio dia; não acumula.
+ * - `keep`: segue pendente até ser resolvida, mesmo com as próximas chegando.
+ */
+export type MissedPolicy = 'expire' | 'keep';
 
 export interface Task extends Planning {
   reviewRetiredAt?: string;
@@ -151,6 +173,8 @@ export interface Task extends Planning {
   /** "Algum dia" (lote 5a): sem dia, fora da caixa de entrada e do Hoje. Só com plannedDate vazio. */
   someday?: boolean;
   recurrence?: TaskRecurrence | null;
+  /** Fora de `recurrence` para versões anteriores preservarem ao editar. */
+  missedPolicy?: MissedPolicy;
   occurrenceSession?: string;
   lastOccurrenceDate?: string | null;
   skippedDate?: string | null;

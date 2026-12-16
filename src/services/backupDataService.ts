@@ -12,7 +12,11 @@ import {
 import { validateWorld } from '$lib/world/worldState';
 import { validateCampState } from '$lib/camp/campState';
 import { isTaskIconKey } from '$lib/content/visualAssets';
-import { validateRecurrence } from './recurrence';
+import {
+  isWeekdayKind,
+  validateMissedPolicy,
+  validateRecurrence,
+} from './recurrence';
 import {
   db,
   LEGACY_STORES,
@@ -407,6 +411,11 @@ export function validateBackup(input: unknown): JourneyBackup {
       }
       if (task.reviewEnabled)
         fail('uma missão não pode misturar rotina e revisão espaçada.');
+    }
+    try {
+      validateMissedPolicy(task.missedPolicy, task.recurrence);
+    } catch {
+      fail('regra da ocorrência não feita inválida.');
     }
     for (const key of [
       'occurrenceSession',
@@ -907,6 +916,8 @@ function envelope(data: Record<string, unknown[]>): JourneyBackup {
   };
 }
 
+const hasNewRecurrence = (task: any) =>
+  task.recurrence != null && !isWeekdayKind(task.recurrence.kind);
 /**
  * Formato 4, o que o app de schema 6 importa: as mesmas tabelas, sem as de
  * objetivos. Serve só para voltar à versão anterior (§8.2.3).
@@ -914,6 +925,13 @@ function envelope(data: Record<string, unknown[]>): JourneyBackup {
 function previousFormat(data: Record<string, unknown[]>): JourneyBackup {
   const backup = envelope(data);
   for (const name of OBJECTIVE_TABLES) delete backup.data[name];
+  // O app anterior recusa o arquivo inteiro se vir um tipo de repetição que não
+  // conhece: a missão vai pausada e sem repetição, com o histórico intacto.
+  backup.data.tasks = (backup.data.tasks as any[]).map((task) =>
+    hasNewRecurrence(task)
+      ? { ...task, recurrence: null, planningPaused: true }
+      : task,
+  );
   backup.meta.formatVersion = 4;
   return backup;
 }
@@ -943,6 +961,7 @@ export async function createPreviousVersionBackup() {
         objectives: data.objectives.length,
         links: data.objectiveLinks.length,
         reviews: data.objectiveReviews.length,
+        recurrences: data.tasks.filter(hasNewRecurrence).length,
       },
     };
   });

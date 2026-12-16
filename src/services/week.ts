@@ -68,6 +68,7 @@ function visible(row: Occurrence, date: string, task: Task | undefined) {
     // só a próxima aparece; a carga já conta assim.
     !(
       task.recurrence &&
+      task.missedPolicy !== 'keep' &&
       row.status !== 'completed' &&
       (cycleDate(task, date) ?? row.originDate) > row.originDate
     ) &&
@@ -266,7 +267,12 @@ export async function moveToDay(
       throw new Error(
         'Esta missão está numa sessão iniciada. Termine a sessão antes de mudar o dia.',
       );
-    const block = moveBlock(task, row.originDate, day);
+    const block = moveBlock(
+      task,
+      row.originDate,
+      day,
+      await db.planVersions.where('taskId').equals(task.id!).toArray(),
+    );
     if (block)
       throw new Error(
         block === 'before'

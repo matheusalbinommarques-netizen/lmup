@@ -26,6 +26,7 @@ function plan(task: Task): Record<string, unknown> {
     skippedDate: task.skippedDate ?? null,
     occurrenceOverride: task.occurrenceOverride ?? null,
     planningPaused: task.planningPaused ?? false,
+    ...(task.missedPolicy ? { missedPolicy: task.missedPolicy } : {}),
   };
 }
 export async function saveRoutine(input: RoutineInput) {
@@ -89,9 +90,10 @@ export async function saveRoutine(input: RoutineInput) {
         throw new Error('Uma missão não pode ser vinculada a esta rotina.');
       if (task.routineId && task.routineId !== input.id)
         throw new Error('A missão já pertence a outra rotina.');
-      const previousPlan =
-        current?.entries.find((old) => old.taskId === entry.taskId)
-          ?.previousPlan ?? plan(task);
+      const linked = current?.entries.find(
+        (old) => old.taskId === entry.taskId,
+      );
+      const previousPlan = linked?.previousPlan ?? plan(task);
       if (!(await db.planVersions.where('taskId').equals(task.id!).count()))
         await savePlanVersion(task);
       entries.push({
@@ -114,6 +116,8 @@ export async function saveRoutine(input: RoutineInput) {
         planningPaused: status !== 'active',
         skippedDate: null,
         occurrenceOverride: null,
+        // A regra era da repetição anterior, guardada no plano para voltar.
+        ...(!linked && task.missedPolicy ? { missedPolicy: undefined } : {}),
         definitionRevision: (task.definitionRevision ?? 0) + 1,
       });
       await savePlanVersion((await db.tasks.get(entry.taskId))!);
@@ -123,6 +127,7 @@ export async function saveRoutine(input: RoutineInput) {
         const task = await db.tasks.get(old.taskId);
         if (task?.routineId === input.id) {
           await db.tasks.update(old.taskId, {
+            ...(task.missedPolicy ? { missedPolicy: undefined } : {}),
             ...old.previousPlan,
             routineId: null,
             definitionRevision: (task.definitionRevision ?? 0) + 1,

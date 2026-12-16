@@ -1,4 +1,4 @@
-import type { Task, TaskRecurrence } from './db';
+import type { MissedPolicy, Task, TaskRecurrence } from './db';
 import { addCalendarDays, calendarDate } from './calendar';
 import { reviewDueDate } from './reviewRules';
 
@@ -12,15 +12,54 @@ export const WEEKDAYS = [
   { value: 0, label: 'Domingo', short: 'Dom' },
 ];
 
+/** Tipos por dia da semana, os que as telas criam hoje. */
+export const WEEKDAY_KINDS = ['daily', 'weekdays', 'weekly'] as const;
+export const isWeekdayKind = (kind: string | undefined) =>
+  (WEEKDAY_KINDS as readonly (string | undefined)[]).includes(kind);
+export const isFrequencyGoal = (task: Pick<Task, 'recurrence'> | undefined) =>
+  task?.recurrence?.kind === 'frequency';
+
+const whole = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) &&
+  (value as number) >= min &&
+  (value as number) <= max;
+
 export function validateRecurrence(value: TaskRecurrence | null | undefined) {
   if (value == null) return null;
   if (
     typeof value !== 'object' ||
-    !['daily', 'weekdays', 'weekly'].includes(value.kind)
+    ![...WEEKDAY_KINDS, 'monthly', 'interval', 'frequency'].includes(value.kind)
   )
     throw new Error('Escolha uma recorrência válida.');
   if (!value.startDate || calendarDate(value.startDate) !== value.startDate)
     throw new Error('Escolha a data inicial da recorrência.');
+  const { kind, startDate } = value;
+  if (kind === 'monthly') {
+    if (!whole(value.monthDay, 1, 31))
+      throw new Error('Escolha um dia do mês, de 1 a 31.');
+    if (value.every !== undefined && !whole(value.every, 1, 12))
+      throw new Error('Escolha um intervalo de 1 a 12 meses.');
+    return {
+      kind,
+      startDate,
+      monthDay: value.monthDay,
+      ...((value.every ?? 1) > 1 ? { every: value.every } : {}),
+    } as TaskRecurrence;
+  }
+  if (kind === 'interval') {
+    if (!whole(value.everyDays, 1, 366))
+      throw new Error('Escolha um intervalo de 1 a 366 dias.');
+    return { kind, startDate, everyDays: value.everyDays } as TaskRecurrence;
+  }
+  if (kind === 'frequency') {
+    if (!whole(value.daysPerWeek, 1, 7))
+      throw new Error('Escolha uma meta de 1 a 7 dias por semana.');
+    return {
+      kind,
+      startDate,
+      daysPerWeek: value.daysPerWeek,
+    } as TaskRecurrence;
+  }
   const days = value.days ?? [];
   if (
     !Array.isArray(days) ||
@@ -37,9 +76,54 @@ export function validateRecurrence(value: TaskRecurrence | null | undefined) {
   } as TaskRecurrence;
 }
 
+/**
+ * A regra do que não foi feito, já normalizada. A meta semanal tem a própria
+ * regra (conta dias, nada fica para trás), então nunca guarda uma.
+ */
+export function validateMissedPolicy(
+  value: unknown,
+  recurrence: TaskRecurrence | null | undefined,
+): MissedPolicy | undefined {
+  if (value == null) return undefined;
+  if (value !== 'expire' && value !== 'keep')
+    throw new Error('Escolha o que acontece quando a missão não é feita.');
+  return recurrence && recurrence.kind !== 'frequency' ? value : undefined;
+}
+
+const dayNumber = (day: string) => Date.parse(`${day}T12:00:00Z`) / 86_400_000;
+
+/** Mensal, intervalo e meta: o dia está no padrão (sem pausas nem exceções)? */
+function inPattern(rule: TaskRecurrence, day: string): boolean {
+  if (day < rule.startDate) return false;
+  if (rule.kind === 'interval')
+    return (dayNumber(day) - dayNumber(rule.startDate)) % rule.everyDays! === 0;
+  if (rule.kind !== 'monthly') return false;
+  const [year, month, date] = day.split('-').map(Number);
+  const [startYear, startMonth] = rule.startDate.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return (
+    date === Math.min(rule.monthDay!, last) &&
+    ((year - startYear) * 12 + month - startMonth) % (rule.every ?? 1) === 0
+  );
+}
+
+/** Quantos dias cobrem um ciclo inteiro; 7 para tudo que é por semana. */
+export function cycleSpan(rule: TaskRecurrence | null | undefined): number {
+  if (rule?.kind === 'monthly') return 31 * (rule.every ?? 1) + 1;
+  if (rule?.kind === 'interval') return Math.max(7, rule.everyDays ?? 0);
+  return 7;
+}
+
+/**
+ * Dias em que a missão é esperada. Uma meta semanal não espera dia nenhum: só
+ * entra nos dias em que foi planejada.
+ */
 export function scheduledOn(task: Task, day: string): boolean {
   if (task.archived || task.planningPaused || task.skippedDate === day)
     return false;
+  if (task.recurrence && !isWeekdayKind(task.recurrence.kind))
+    // "Fazer hoje" vale antes do início, sem mover a data que ancora o padrão.
+    return task.occurrenceOverride === day || inPattern(task.recurrence, day);
   if (task.recurrence) {
     if (day < task.recurrence.startDate) return false;
     return (
@@ -51,6 +135,18 @@ export function scheduledOn(task: Task, day: string): boolean {
   if (task.reviewEnabled)
     return task.plannedDate === day || reviewDueDate(task) <= day;
   return task.plannedDate === day;
+}
+
+/** Dias que podem ter uma ocorrência; na meta semanal, qualquer um. */
+export function occursOn(task: Task, day: string): boolean {
+  return (
+    scheduledOn(task, day) ||
+    (isFrequencyGoal(task) &&
+      !task.archived &&
+      !task.planningPaused &&
+      task.skippedDate !== day &&
+      day >= task.recurrence!.startDate)
+  );
 }
 
 export function nextPlannedDate(task: Task, day: string): string | null {
@@ -71,7 +167,8 @@ export function nextPlannedDate(task: Task, day: string): string | null {
     day < task.recurrence.startDate
       ? task.recurrence.startDate
       : addCalendarDays(day, 1);
-  for (let offset = 0; offset < 7; offset++) {
+  const span = cycleSpan(task.recurrence);
+  for (let offset = 0; offset < span; offset++) {
     const candidate = addCalendarDays(start, offset);
     if (scheduledOn(task, candidate)) return candidate;
   }
@@ -84,6 +181,15 @@ export function recurrenceLabel(
   if (task.reviewEnabled) return 'Revisão espaçada';
   if (!task.recurrence) return 'Sem repetição';
   if (task.recurrence.kind === 'daily') return 'Diariamente';
+  const { kind, monthDay, every = 1, everyDays, daysPerWeek } = task.recurrence;
+  if (kind === 'monthly')
+    return every > 1
+      ? `A cada ${every} meses · dia ${monthDay}`
+      : `Todo mês · dia ${monthDay}`;
+  if (kind === 'interval')
+    return everyDays === 1 ? 'Diariamente' : `A cada ${everyDays} dias`;
+  if (kind === 'frequency')
+    return `${daysPerWeek} ${daysPerWeek === 1 ? 'dia' : 'dias'} por semana`;
   return `${task.recurrence.kind === 'weekly' ? 'Semanal · ' : ''}${WEEKDAYS.filter(
     (day) => task.recurrence?.days?.includes(day.value),
   )

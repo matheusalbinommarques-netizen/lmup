@@ -1,7 +1,77 @@
-import type { Task } from './db';
+import type { MissedPolicy, Task } from './db';
 import type { Occurrence, PlanVersion } from './productivityTypes';
 import { addCalendarDays } from './calendar';
-import { nextPlannedDate, scheduledOn } from './recurrence';
+import {
+  cycleSpan,
+  isFrequencyGoal,
+  isWeekdayKind,
+  nextPlannedDate,
+  occursOn,
+  scheduledOn,
+} from './recurrence';
+
+const plansOf = (task: Task, versions: PlanVersion[]) =>
+  versions
+    .filter((plan) => plan.taskId === task.id)
+    .sort(
+      (a, b) =>
+        a.effectiveFrom.localeCompare(b.effectiveFrom) ||
+        a.sequence - b.sequence,
+    );
+const definitionOf = (plan: PlanVersion) => plan.definition as unknown as Task;
+
+/** Alguma versão da missão tem regra própria para o que não foi feito? */
+export const hasMissedPolicy = (task: Task, versions: PlanVersion[]) =>
+  !!task.missedPolicy ||
+  versions.some(
+    (plan) => plan.taskId === task.id && !!definitionOf(plan).missedPolicy,
+  );
+
+/** A regra valia na data de origem: mudar a missão não muda o que já passou. */
+export function missedPolicyAt(
+  task: Task,
+  originDate: string,
+  versions: PlanVersion[] = [],
+): MissedPolicy | undefined {
+  const plan = plansOf(task, versions)
+    .filter((item) => item.effectiveFrom <= originDate)
+    .at(-1);
+  return (plan ? definitionOf(plan) : task).missedPolicy;
+}
+
+/**
+ * Datas até `day` de uma repetição que fica pendente até ser resolvida. Só o
+ * que estava previsto pela versão do plano de cada dia; nada é inferido antes
+ * da primeira versão nem durante uma pausa.
+ */
+export function keptOrigins(
+  task: Task,
+  day: string,
+  versions: PlanVersion[] = [],
+): string[] {
+  if (!task.recurrence || task.archived || task.planningPaused) return [];
+  const plans = plansOf(task, versions);
+  const definitions = plans.length ? plans.map(definitionOf) : [task];
+  if (!definitions.some((item) => item.missedPolicy === 'keep')) return [];
+  const result: string[] = [];
+  let index = 0;
+  for (
+    let origin = plans[0]?.effectiveFrom ?? task.recurrence.startDate;
+    origin <= day;
+    origin = addCalendarDays(origin, 1)
+  ) {
+    while (plans[index + 1] && plans[index + 1].effectiveFrom <= origin)
+      index++;
+    const definition = definitions[index];
+    if (
+      definition.missedPolicy === 'keep' &&
+      definition.recurrence &&
+      scheduledOn({ ...definition, skippedDate: null }, origin)
+    )
+      result.push(origin);
+  }
+  return result;
+}
 
 /** Local calendar days, independent of the desired time and daily removals. */
 export function cycleDate(
@@ -10,23 +80,28 @@ export function cycleDate(
   versions: PlanVersion[] = [],
 ): string | null {
   if (!task.recurrence || task.archived || task.planningPaused) return null;
-  const plans = versions
-    .filter((plan) => plan.taskId === task.id)
-    .sort(
-      (a, b) =>
-        a.effectiveFrom.localeCompare(b.effectiveFrom) ||
-        a.sequence - b.sequence,
-    );
-  for (let i = 0; i < 7; i++) {
+  const plans = plansOf(task, versions);
+  const span = Math.max(
+    ...[task, ...plans.map(definitionOf)].map((item) =>
+      cycleSpan(item.recurrence),
+    ),
+  );
+  for (let i = 0; i < span; i++) {
     const origin = addCalendarDays(day, -i);
     const version = plans.filter((plan) => plan.effectiveFrom <= origin).at(-1);
     if (plans.length && !version) continue;
     const definition = (version?.definition ?? task) as unknown as Task;
+    // Os tipos por dia da semana continuam olhando só uma semana para trás.
+    if (i >= 7 && isWeekdayKind(definition.recurrence?.kind)) continue;
     if (
       definition.recurrence &&
-      scheduledOn({ ...definition, skippedDate: null }, origin)
+      occursOn({ ...definition, skippedDate: null }, origin)
     )
-      return origin;
+      // Quem só vale no próprio dia não deixa nada aberto para os seguintes.
+      return i > 0 &&
+        (definition.missedPolicy === 'expire' || isFrequencyGoal(definition))
+        ? null
+        : origin;
   }
   return null;
 }
@@ -40,9 +115,14 @@ export function moveBlock(
   task: Task | undefined,
   originDate: string,
   day: string,
+  versions: PlanVersion[] = [],
 ): 'before' | 'next' | null {
   if (!task?.recurrence) return null;
   if (day < originDate) return 'before';
+  // Cada dia de uma meta tem a própria ocorrência: muda-se o dia planejado.
+  if (isFrequencyGoal(task)) return day > originDate ? 'next' : null;
+  // Pendente até resolver: a próxima não a substitui.
+  if (missedPolicyAt(task, originDate, versions) === 'keep') return null;
   const next = nextPlannedDate({ ...task, skippedDate: null }, originDate);
   return next && day >= next ? 'next' : null;
 }
@@ -57,10 +137,13 @@ export function isSuperseded(
   day: string,
   versions: PlanVersion[] = [],
 ) {
+  if (row.supersededBy) return true;
   const cycle = cycleDate(task, day, versions);
   return (
-    !!row.supersededBy ||
-    (!!task.recurrence && !!cycle && row.originDate < cycle)
+    !!task.recurrence &&
+    !!cycle &&
+    row.originDate < cycle &&
+    missedPolicyAt(task, row.originDate, versions) !== 'keep'
   );
 }
 

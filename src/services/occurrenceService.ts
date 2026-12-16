@@ -1,5 +1,11 @@
 import { reconcileSupplyBoxes } from './supplyBoxes';
-import { cycleDate, isSuperseded } from './operationalPlanning';
+import {
+  cycleDate,
+  hasMissedPolicy,
+  isSuperseded,
+  keptOrigins,
+  missedPolicyAt,
+} from './operationalPlanning';
 import { db, type ActivityEvent, type Task } from './db';
 import { isOpenSession, settleCompletedSessions } from './sessionLifecycle';
 import { addCalendarDays, calendarDate } from './calendar';
@@ -13,7 +19,7 @@ import {
 import { buildHeroModifiersFromOwned } from './gearService';
 import { getActiveCompanionBuffs } from './companionService';
 import { ensureProfile } from './profileService';
-import { scheduledOn } from './recurrence';
+import { occursOn, scheduledOn } from './recurrence';
 import {
   executionContext,
   validStartedAt,
@@ -136,7 +142,7 @@ export async function savePlanVersion(task: Task, effectiveFrom = dateKey()) {
       status:
         row.id !== occurrenceId(task, row.originDate) ||
         (task.recurrence &&
-          !scheduledOn(task, row.originDate) &&
+          !occursOn(task, row.originDate) &&
           !task.planningPaused)
           ? 'discarded'
           : row.status === 'discarded'
@@ -145,7 +151,7 @@ export async function savePlanVersion(task: Task, effectiveFrom = dateKey()) {
       discardReason:
         row.id !== occurrenceId(task, row.originDate) ||
         (task.recurrence &&
-          !scheduledOn(task, row.originDate) &&
+          !occursOn(task, row.originDate) &&
           !task.planningPaused)
           ? 'definition'
           : undefined,
@@ -312,7 +318,16 @@ export function projectPlannedOccurrences(
         a.id.localeCompare(b.id),
     );
 }
-/** One operational execution per mission; historical rows keep their original dates. */
+const unresolved = (row: Occurrence) =>
+  !['completed', 'discarded', 'excused'].includes(row.status) &&
+  !row.skipped &&
+  !row.supersededBy &&
+  !row.planningSuspended;
+/**
+ * One operational execution per mission, plus what its missed-occurrence rule
+ * keeps open; historical rows keep their original dates. The current cycle
+ * always comes first.
+ */
 export async function currentOccurrences(
   day = dateKey(),
   taskId?: number,
@@ -330,57 +345,86 @@ export function projectCurrentOccurrences(
   const result: Occurrence[] = [];
   for (const task of tasks) {
     if (task.archived || task.planningPaused || task.reviewEnabled) continue;
-    const origin = task.recurrence
+    const cycle = task.recurrence
       ? cycleDate(task, day, versions)
       : (task.plannedDate ?? day);
-    if (!origin || origin > day) continue;
-    const id = occurrenceId(task, origin);
-    let row = rows.find((row) => row.id === id);
-    if (!row) {
-      const plan = versions
-        .filter(
-          (plan) => plan.taskId === task.id && plan.effectiveFrom <= origin,
-        )
-        .sort(
-          (a, b) =>
-            a.effectiveFrom.localeCompare(b.effectiveFrom) ||
-            a.sequence - b.sequence,
-        )
-        .at(-1);
-      const projected = projectedOccurrence(
-        (task.recurrence
-          ? (plan?.definition ?? task)
-          : task) as unknown as Task,
-        origin,
+    const origins = new Set(cycle && cycle <= day ? [cycle] : []);
+    if (task.recurrence && hasMissedPolicy(task, versions)) {
+      const own = rows.filter(
+        (row) => row.taskId === task.id && row.originDate <= day,
       );
-      if (!projected) continue;
-      row = projected;
-      const event = events.find(
-        (event) =>
-          event.taskId === task.id &&
-          !event.occurrenceId &&
-          !event.reversedAt &&
-          ['task', 'review'].includes(event.kind) &&
-          (!task.recurrence || (event.occurrenceDate ?? event.date) === origin),
-      );
-      const done =
-        !!event ||
-        (task.completed &&
-          (!task.recurrence || task.lastOccurrenceDate === origin));
-      if (done)
-        row = {
-          ...row,
-          status: 'completed',
-          value: progressTarget(row),
-          completedLocalDate:
-            event?.date ??
-            (task.completedAt
-              ? dateKey(new Date(task.completedAt))
-              : undefined),
-          completionEventId: event?.id,
-        };
+      const kept = new Set(keptOrigins(task, day, versions));
+      for (const row of own) {
+        const policy = missedPolicyAt(task, row.originDate, versions);
+        if (policy === 'keep') {
+          // Resolvida sai da lista; a concluída fica até o fim do dia.
+          if (unresolved(row) || row.completedLocalDate === day)
+            kept.add(row.originDate);
+          else kept.delete(row.originDate);
+        } else if (
+          // Só vale no próprio dia, mas a pessoa a levou para hoje.
+          policy === 'expire' &&
+          row.originDate < day &&
+          row.plannedDate === day &&
+          (unresolved(row) || row.completedLocalDate === day)
+        )
+          origins.add(row.originDate);
+      }
+      for (const origin of [...kept].sort()) origins.add(origin);
     }
-    if (!isSuperseded(row, task, day, versions)) result.push(row);
+    for (const origin of origins) {
+      const id = occurrenceId(task, origin);
+      let row = rows.find((row) => row.id === id);
+      if (!row) {
+        const plan = versions
+          .filter(
+            (plan) => plan.taskId === task.id && plan.effectiveFrom <= origin,
+          )
+          .sort(
+            (a, b) =>
+              a.effectiveFrom.localeCompare(b.effectiveFrom) ||
+              a.sequence - b.sequence,
+          )
+          .at(-1);
+        const projected = projectedOccurrence(
+          (task.recurrence
+            ? (plan?.definition ?? task)
+            : task) as unknown as Task,
+          origin,
+        );
+        if (!projected) continue;
+        row = projected;
+        const event = events.find(
+          (event) =>
+            event.taskId === task.id &&
+            !event.occurrenceId &&
+            !event.reversedAt &&
+            ['task', 'review'].includes(event.kind) &&
+            (!task.recurrence ||
+              (event.occurrenceDate ?? event.date) === origin),
+        );
+        const done =
+          !!event ||
+          (task.completed &&
+            (!task.recurrence || task.lastOccurrenceDate === origin));
+        if (done)
+          row = {
+            ...row,
+            status: 'completed',
+            value: progressTarget(row),
+            completedLocalDate:
+              event?.date ??
+              (task.completedAt
+                ? dateKey(new Date(task.completedAt))
+                : undefined),
+            completionEventId: event?.id,
+          };
+        // Conclusão legada de uma pendente antiga: já resolvida.
+        if (done && origin !== cycle && row.completedLocalDate !== day)
+          continue;
+      }
+      if (!isSuperseded(row, task, day, versions)) result.push(row);
+    }
   }
   return result;
 }

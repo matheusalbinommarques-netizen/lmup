@@ -533,7 +533,12 @@ describe('volta para o schema 6 (arquivos em formato 4)', () => {
   it('os dados atuais para a versão anterior saem em formato 4, sem objetivos e com a contagem do que ficou de fora', async () => {
     await world();
     const { backup, omitted } = await createPreviousVersionBackup();
-    expect(omitted).toEqual({ objectives: 1, links: 3, reviews: 1 });
+    expect(omitted).toEqual({
+      objectives: 1,
+      links: 3,
+      reviews: 1,
+      recurrences: 0,
+    });
     expect(backup.meta.formatVersion).toBe(4);
     for (const key of objectiveKeys)
       expect(backup.data).not.toHaveProperty(key);

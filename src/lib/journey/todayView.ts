@@ -3,6 +3,7 @@ import type { JourneySnapshot } from '$services/journeyQuery';
 import { makeOccurrence } from '$services/occurrenceService';
 import { dateKey } from '$services/rewardService';
 import { orderDay } from '$services/dayOrder';
+import { isFrequencyGoal } from '$services/recurrence';
 
 export function todayView(
   data: Pick<
@@ -13,7 +14,14 @@ export function todayView(
   now: Date = new Date(),
 ) {
   const byTask = new Map(data.tasks.map((task) => [task.id, task]));
-  const all = new Map(data.plannedToday.map((row) => [row.taskId, row]));
+  // Uma linha por missão. Só as pendentes de outros dias (regra "fica até
+  // resolver") vêm a mais, cada uma com a própria conclusão.
+  const all = new Map<number, Occurrence>();
+  const others: Occurrence[] = [];
+  for (const row of data.plannedToday)
+    if (all.has(row.taskId)) others.push(row);
+    else all.set(row.taskId, row);
+  const several = new Set(others.map((row) => row.taskId));
   const completions = data.events.filter(
     (event) =>
       !event.deletedPersonalTask &&
@@ -28,7 +36,14 @@ export function todayView(
         )),
   );
   const completedEvents = [
-    ...new Map(completions.map((event) => [event.taskId, event])).values(),
+    ...new Map(
+      completions.map((event) => [
+        several.has(event.taskId!)
+          ? (event.occurrenceId ?? event.taskId)
+          : event.taskId,
+        event,
+      ]),
+    ).values(),
   ];
   const legacy = data.tasks.filter(
     (task) =>
@@ -48,10 +63,11 @@ export function todayView(
   for (const id of completedIds) {
     const task = byTask.get(id);
     if (!task || task.archived) continue;
+    if (several.has(id!)) continue;
     const row = all.get(id!) ?? makeOccurrence(task, day);
     all.set(id!, { ...row, status: 'completed' });
   }
-  const active = [...all.values()].filter((row) => {
+  const active = [...all.values(), ...others].filter((row) => {
     const task = byTask.get(row.taskId);
     return (
       task &&
@@ -72,7 +88,10 @@ export function todayView(
   const current = active.filter(
     (row) =>
       !removed.includes(row) &&
-      (row.status !== 'completed' || completedIds.has(row.taskId)),
+      (row.status !== 'completed' ||
+        (several.has(row.taskId)
+          ? row.completedLocalDate === day
+          : completedIds.has(row.taskId))),
   );
   const ordered = orderDay(
     current,
@@ -83,9 +102,13 @@ export function todayView(
   );
   const planned = ordered.filter((row) => {
     const task = byTask.get(row.taskId)!;
+    // Meta semanal só está no dia quando foi planejada para ele ou já começou.
+    const goal = isFrequencyGoal(task);
     return (
-      !!task.recurrence ||
-      !!task.plannedDate ||
+      (goal
+        ? task.occurrenceOverride === day ||
+          data.occurrences.some((item) => item.id === row.id)
+        : !!task.recurrence || !!task.plannedDate) ||
       row.value > 0 ||
       completedIds.has(row.taskId) ||
       ['active', 'paused'].includes(task.executionState ?? '') ||

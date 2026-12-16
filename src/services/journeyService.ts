@@ -1,4 +1,5 @@
 import { cycleDate } from './operationalPlanning';
+import { isWeekdayKind } from './recurrence';
 import { db, type Task } from './db';
 import { dateKey } from './rewardService';
 import { saveTaskDefinition } from './taskDefinitionService';
@@ -82,7 +83,11 @@ export async function planTask(id: number, selected: boolean) {
     await db.tasks.update(id, {
       plannedDate: selected ? dateKey() : null,
       skippedDate: selected ? null : dateKey(),
-      ...(selected && task.recurrence && task.recurrence.startDate > dateKey()
+      // Mensal, intervalo e meta são ancorados no início: só o dia muda.
+      ...(selected &&
+      task.recurrence &&
+      isWeekdayKind(task.recurrence.kind) &&
+      task.recurrence.startDate > dateKey()
         ? { recurrence: { ...task.recurrence, startDate: dateKey() } }
         : {}),
       ...(task.recurrence
