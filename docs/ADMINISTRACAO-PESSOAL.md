@@ -635,9 +635,11 @@ Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exp
 
 **Voltar de versão**, medido em 16/12 com os builds reais dos Lotes A e B no mesmo banco. Nenhuma tela deste lote cria os tipos novos, então voltar dele para o Lote A não tem dados a perder. Depois do Lote C, a volta segura é para esta versão. Voltar **duas** versões, até o Lote A, deixa mensal, intervalo e meta parados e intactos, mas uma repetição por dia da semana marcada como pendente até resolver volta a ser substituída pela próxima, e as ocorrências dela já gravadas ficam marcadas como substituídas.
 
-#### 8.5.4 Lote C: o que fazer (especificação; nada implementado)
+#### 8.5.4 Lote C: criar e cuidar das repetições (branch `feat/repeticoes-telas`)
 
-**Só começa a ser publicado depois de o Lote B estar integrado, publicado e validado.**
+**Implementado em 16/12, à espera da avaliação da prévia. Só pode ser publicado depois de o Lote B estar integrado, publicado e validado.** O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
+
+Onde está: regras e desfazer em `recurrenceActions.ts`; rascunho e prévia do formulário em `recurrenceDraft.ts`; metas e "das últimas N" em `frequency.ts`; leitura da frase em `capture.ts`. Nas telas, `ScheduleFields`, `RecurrenceSection` (página da missão), `WeekGoals` (Semana, revisão e missão) e `DismissDialog`.
 
 **Criar e editar.** Duas perguntas separadas, com o resultado escrito antes de salvar ("Todo mês, dia 31; em fevereiro, dia 28. Próximas: 31/01, 28/02, 31/03"):
 
@@ -669,6 +671,15 @@ Encerrar uma repetição com pendências pergunta antes o que fazer com elas: ma
 **Carga, projetos e objetivos.** A carga do dia soma as pendentes uma vez cada, só hoje. A meta vinculada a um objetivo aparece como esforço ("3 de 3 dias nesta semana"), nunca como resultado. Projetos continuam sem contar repetições na conclusão e no bônus.
 
 **Captura rápida.** "todo dia 10", "última sexta do mês", "a cada 15 dias", "3 dias por semana", "sem dia" (PRD-028). "3x por semana" é lido como dias e a prévia escreve "3 dias por semana". O formulário de rotina entende "15min" (PRD-061).
+
+**Como ficou, nos pontos em que a especificação deixava escolha:**
+
+- **Encerrar** grava `endDate`: hoje, se a ocorrência de hoje foi feita ou fica aberta; ontem, nos outros casos. "Voltar a repetir" apaga o fim, e os dias parados não viram pendência.
+- **Trocar para "Sem repetição"** com pendências até resolver é recusado, com a indicação de dispensar ou encerrar: sem a repetição elas não teriam onde aparecer.
+- **Salvar sem mudar a regra não mexe nela**: nem no fim, nem no dia pulado.
+- **Dia de meta já feito não muda de lugar.** Só um dia ainda sem progresso pode ser trocado ou retirado; a ocorrência intocada sai do banco e a mudança fica na auditoria.
+- **Semana:** contas, prazos, mensais, intervalos e dias de meta aparecem junto das avulsas; repetições por dia da semana continuam em "Mostrar rotinas". O tempo das metas sem dia aparece só na faixa, fora da carga.
+- **Captura:** a repetição nasce com "Pode ficar para depois"; uma caixa na própria prévia a torna pendente até resolver.
 
 **Aceite.** Além dos testes do Lote B: criar e editar cada tipo pela tela nos dois tamanhos; as mesmas datas na prévia do formulário, no Hoje e na Semana; encerrar com pendências; dispensar e desfazer sem tocar em saldo; planejar, mover e concluir a meta sem duplicar; volta para a versão do Lote B com os builds reais.
 
@@ -742,7 +753,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
-3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (implementado em `feat/planejamento-capacidade`, à espera da avaliação da prévia); B, compatibilidade das repetições (só análise); C, tipos de repetição e metas de frequência, depois da aprovação do B.
+3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (implementado em `feat/planejamento-capacidade`, à espera da avaliação da prévia); B, compatibilidade das repetições (implementado em `feat/recorrencias-compat`); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
 4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica

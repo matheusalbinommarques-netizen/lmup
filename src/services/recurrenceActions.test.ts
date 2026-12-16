@@ -249,6 +249,75 @@ describe('encerrar e retomar a repetição', () => {
   });
 });
 
+describe('mudar uma vez ou dali em diante', () => {
+  const rows = async (id: number, from: string, to: string) =>
+    (await plannedOccurrences(from, to, id)).map((row) => [
+      row.originDate,
+      row.plannedDate,
+    ]);
+  const change = async (id: number, recurrence: TaskRecurrence) =>
+    saveTaskDefinition({
+      title: 'Missão',
+      requestId: crypto.randomUUID(),
+      editId: id,
+      expectedRevision: (await db.tasks.get(id))!.definitionRevision,
+      recurrence,
+    });
+
+  it('remarcar uma ocorrência não muda a rotina', async () => {
+    const id = await create({
+      kind: 'weekly',
+      startDate: '2027-01-04',
+      days: [3],
+    });
+    const before = (await db.tasks.get(id))!.recurrence;
+    const [first] = await plannedOccurrences('2027-01-04', '2027-01-10', id);
+    await moveToDay(first, '2027-01-08', 'mover');
+    expect(await rows(id, '2027-01-04', '2027-01-24')).toEqual([
+      ['2027-01-06', '2027-01-08'],
+      ['2027-01-13', '2027-01-13'],
+      ['2027-01-20', '2027-01-20'],
+    ]);
+    expect((await db.tasks.get(id))!.recurrence).toEqual(before);
+    await undoReplan('mover');
+    expect((await rows(id, '2027-01-04', '2027-01-10'))[0]).toEqual([
+      '2027-01-06',
+      '2027-01-06',
+    ]);
+  });
+
+  it('mudar a regra vale de hoje em diante e não inventa pendência', async () => {
+    for (const missedPolicy of ['keep', undefined] as const) {
+      at('2027-01-04');
+      const id = await create(
+        { kind: 'monthly', startDate: '2027-01-04', monthDay: 10 },
+        { missedPolicy },
+      );
+      at('2027-01-10');
+      await complete(id, '2027-01-10');
+      const before = await ledger();
+      const versions = await db.planVersions.where('taskId').equals(id).count();
+      at('2027-01-16');
+      // Dia 12 já passou neste mês: não vira atraso.
+      await change(id, {
+        kind: 'monthly',
+        startDate: '2027-01-04',
+        monthDay: 12,
+      });
+      expect(await origins(id)).toEqual([]);
+      expect(await ledger()).toEqual(before);
+      expect(await db.planVersions.where('taskId').equals(id).count()).toBe(
+        versions + 1,
+      );
+      expect(
+        (await rows(id, '2027-01-16', '2027-03-31')).map(([origin]) => origin),
+      ).toEqual(['2027-02-12', '2027-03-12']);
+      at('2027-02-12');
+      expect(await origins(id)).toEqual(['2027-02-12']);
+    }
+  });
+});
+
 describe('meta de X dias por semana', () => {
   it('planejar, mover, tirar e desfazer não duplica nem mexe em saldos', async () => {
     const id = await goal();
