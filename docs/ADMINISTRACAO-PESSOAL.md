@@ -597,7 +597,7 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 | Repetições (Lote C)      | O padrão (quando se repete) é separado do tratamento de quem não foi feito (não acumula, adiável, pendente até resolver, meta do período). Mudar a regra vale dali em diante                                         |
 | Metas de frequência      | Realizar em X **dias** por semana e fazer X **sessões** por semana são conceitos diferentes. Entra primeiro o de dias, escrito "X dias por semana"; várias execuções no mesmo dia contam um dia, sem nova recompensa |
 
-#### 8.5.2 Lote A: o que existe (branch `feat/planejamento-capacidade`)
+#### 8.5.2 Lote A: o que existe (#137, publicado em 16/12)
 
 - **Um cálculo só.** `dayLoad.ts` soma o dia e `capacity.ts` compara; Hoje, Semana, visão de dia, seletores e replanejamento leem os mesmos valores (`dayLoads.ts`). Cada ocorrência entra uma vez, como rotina, projeto ou avulsa.
 - **O que a tela separa:** planejado, feito, o que falta, tempo registrado, sem duração (15 min provisórios, com a quantidade) e paradas há 14 dias ou mais, que ficam fora da conta e são ditas.
@@ -608,7 +608,7 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 - **Dados:** campo opcional `profile.dayCapacity`, validado no backup. O schema continua 7.
 - **Volta para a versão anterior**, medida com os builds reais da 2b e deste lote no mesmo banco: a 2b abre, mantém as mudanças de dia, grava no perfil sem apagar o campo e só deixa de mostrar a comparação; ao voltar para esta versão, tudo reaparece.
 
-#### 8.5.3 Lote B: compatibilidade das repetições (branch `feat/recorrencias-compat`)
+#### 8.5.3 Lote B: compatibilidade das repetições (#138, publicado em 16/12)
 
 Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exporta e importa** as repetições novas; nenhuma tela as cria. O schema continua 7 e o backup, no formato 5: a repetição já vivia dentro da missão (`tasks.recurrence`) e das versões do plano, sem índice próprio.
 
@@ -637,7 +637,7 @@ Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exp
 
 #### 8.5.4 Lote C: criar e cuidar das repetições (branch `feat/repeticoes-telas`)
 
-**Implementado em 16/12, à espera da avaliação da prévia. Só pode ser publicado depois de o Lote B estar integrado, publicado e validado.** O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
+**Implementado em 16/12, à espera da avaliação da prévia.** O Lote B, condição para publicá-lo, foi publicado em 16/12 (#138, versão `0d6aee33b2c6139f`). O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
 
 Onde está: regras e desfazer em `recurrenceActions.ts`; rascunho e prévia do formulário em `recurrenceDraft.ts`; metas e "das últimas N" em `frequency.ts`; leitura da frase em `capture.ts`. Nas telas, `ScheduleFields`, `RecurrenceSection` (página da missão), `WeekGoals` (Semana, revisão e missão) e `DismissDialog`.
 
@@ -840,7 +840,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      4. avaliação de resultado, com "Recuou";
      5. passo de objetivos na revisão semanal.
 
-     **Implementada** no branch `feat/objetivos-telas` (15/12), à espera da avaliação da prévia:
+     **Implementada** e publicada em 16/12 (#136):
      - projetos, rotinas e missões avulsas (DT-3) vinculados nos dois sentidos; a missão de projeto ou rotina mostra o objetivo herdado;
      - "Pôr no dia" e "Pôr na semana" (próximos 7 dias ou outra data) no objetivo, no projeto e na revisão, pelos serviços do Hoje e da Semana (`PlaceTask.svelte`);
      - a revisão semanal mostra os objetivos ativos no passo "A próxima semana", opcional e sem passo novo: esforço, última avaliação, próximo passo e a mesma ficha de avaliação (`ReviewObjectives.svelte`, `AssessmentForm.svelte`);
@@ -854,7 +854,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
-3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (implementado em `feat/planejamento-capacidade`, à espera da avaliação da prévia); B, compatibilidade das repetições (implementado em `feat/recorrencias-compat`); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
+3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
 4. **Fases 4 e 5** em lotes, cada um com prévia. A proposta da Fase 4 está na §8.6, à espera das decisões do autor. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
