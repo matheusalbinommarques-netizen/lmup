@@ -140,6 +140,8 @@ test('repetições de uma versão mais nova aparecem, concluem e resistem à edi
     .filter({ hasText: '10 out' })
     .getByRole('button', { name: 'Pagar aluguel', exact: true })
     .click();
+  // O Hoje também tem botões "Concluir": espera a tela de execução.
+  await expect(page).toHaveURL(/\/executar\//);
   await page.getByRole('button', { name: /^Concluir/ }).click();
   await expect(page.getByText(/concluída/i).first()).toBeVisible();
   await page.goto('/');

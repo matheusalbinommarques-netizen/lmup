@@ -139,6 +139,37 @@ describe('padrões', () => {
       '2029-03-15',
     ]);
   });
+  it('dia da semana no mês: 1ª segunda e última sexta', () => {
+    const nth = (weekday: number, order: number, startDate = '2027-01-01') =>
+      ({
+        kind: 'monthly',
+        startDate,
+        weekday,
+        nth: order,
+      }) as TaskRecurrence;
+    expect(days(nth(1, 1), 3, '2026-12-31')).toEqual([
+      '2027-01-04',
+      '2027-02-01',
+      '2027-03-01',
+    ]);
+    expect(days(nth(5, -1), 4, '2026-12-31')).toEqual([
+      '2027-01-29',
+      '2027-02-26',
+      '2027-03-26',
+      '2027-04-30',
+    ]);
+    // O ciclo mais longo possível (35 dias) continua aberto até a véspera.
+    expect(cycleDate(bare(nth(5, -1)), '2027-04-29')).toBe('2027-03-26');
+    expect(validateRecurrence(nth(5, -1))).toEqual(nth(5, -1));
+    expect(recurrenceLabel({ recurrence: nth(5, -1) })).toBe(
+      'Todo mês · última sexta',
+    );
+    expect(recurrenceLabel({ recurrence: nth(6, 2) })).toBe(
+      'Todo mês · 2º sábado',
+    );
+    for (const value of [nth(7, 1), nth(1, 5), { ...nth(1, 1), monthDay: 3 }])
+      expect(() => validateRecurrence(value)).toThrow();
+  });
   it('intervalo é contado da data inicial, não da última conclusão', async () => {
     const rule = {
       kind: 'interval',
@@ -404,6 +435,12 @@ describe('pendente até resolver (keep)', () => {
     const after = (await db.tasks.get(id))!;
     expect(after.recurrence).toEqual(before.recurrence);
     expect(after.missedPolicy).toBe('keep');
+    // A pendente, aberta desde antes da edição, mostra o nome corrigido.
+    at('2027-02-10');
+    await edit(id, { title: 'Aluguel e condomínio' });
+    expect(
+      (await currentOccurrences('2027-02-10', id)).map((row) => row.title),
+    ).toEqual(['Aluguel e condomínio', 'Aluguel e condomínio']);
   });
   it('pausa e restauração: o período parado não gera pendência e as antigas voltam', async () => {
     const id = await rent();

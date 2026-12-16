@@ -19,7 +19,7 @@ import {
 import { buildHeroModifiersFromOwned } from './gearService';
 import { getActiveCompanionBuffs } from './companionService';
 import { ensureProfile } from './profileService';
-import { occursOn, scheduledOn } from './recurrence';
+import { isWeekdayKind, occursOn, scheduledOn } from './recurrence';
 import {
   executionContext,
   validStartedAt,
@@ -423,6 +423,14 @@ export function projectCurrentOccurrences(
         if (done && origin !== cycle && row.completedLocalDate !== day)
           continue;
       }
+      // Aberta por semanas ou meses: corrigir o nome vale também para ela.
+      if (
+        task.recurrence &&
+        unresolved(row) &&
+        (!isWeekdayKind(task.recurrence.kind) ||
+          missedPolicyAt(task, origin, versions) === 'keep')
+      )
+        row = { ...row, title: task.title };
       if (!isSuperseded(row, task, day, versions)) result.push(row);
     }
   }

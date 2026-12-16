@@ -127,8 +127,9 @@ export type TaskStatus = 'available' | 'todo' | 'completed';
 /**
  * Quando a missão se repete. Os campos de cada tipo só existem nele:
  * - `monthly`: `monthDay` é o dia escolhido (31 cai no último dia dos meses
- *   curtos, sem ser alterado); `every` em meses, contados do mês de
- *   `startDate` (ausente = todo mês).
+ *   curtos, sem ser alterado) ou, no lugar dele, `weekday` com `nth`: a
+ *   primeira (1) a quarta (4) ou a última (-1) daquele dia da semana no mês.
+ *   `every` em meses, contados do mês de `startDate` (ausente = todo mês).
  * - `interval`: a cada `everyDays` dias, sempre contados de `startDate`, nunca
  *   da última conclusão.
  * - `frequency`: meta de `daysPerWeek` DIAS por semana (domingo a sábado), em
@@ -140,6 +141,8 @@ export type TaskRecurrence = {
   startDate: string;
   days?: number[]; // Local calendar weekdays, Sunday = 0.
   monthDay?: number;
+  weekday?: number;
+  nth?: 1 | 2 | 3 | 4 | -1;
   every?: number;
   everyDays?: number;
   daysPerWeek?: number;

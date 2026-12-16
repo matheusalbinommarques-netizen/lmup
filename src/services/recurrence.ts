@@ -35,14 +35,26 @@ export function validateRecurrence(value: TaskRecurrence | null | undefined) {
     throw new Error('Escolha a data inicial da recorrência.');
   const { kind, startDate } = value;
   if (kind === 'monthly') {
-    if (!whole(value.monthDay, 1, 31))
-      throw new Error('Escolha um dia do mês, de 1 a 31.');
+    // Um dos dois: dia do mês ou dia da semana no mês, nunca ambos.
+    const byWeekday = value.weekday !== undefined || value.nth !== undefined;
+    if (
+      byWeekday
+        ? value.monthDay !== undefined ||
+          !whole(value.weekday, 0, 6) ||
+          ![1, 2, 3, 4, -1].includes(value.nth!)
+        : !whole(value.monthDay, 1, 31)
+    )
+      throw new Error(
+        'Escolha um dia do mês, de 1 a 31, ou um dia da semana no mês.',
+      );
     if (value.every !== undefined && !whole(value.every, 1, 12))
       throw new Error('Escolha um intervalo de 1 a 12 meses.');
     return {
       kind,
       startDate,
-      monthDay: value.monthDay,
+      ...(byWeekday
+        ? { weekday: value.weekday, nth: value.nth }
+        : { monthDay: value.monthDay }),
       ...((value.every ?? 1) > 1 ? { every: value.every } : {}),
     } as TaskRecurrence;
   }
@@ -101,15 +113,21 @@ function inPattern(rule: TaskRecurrence, day: string): boolean {
   const [year, month, date] = day.split('-').map(Number);
   const [startYear, startMonth] = rule.startDate.split('-').map(Number);
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const onDay =
+    rule.weekday === undefined
+      ? date === Math.min(rule.monthDay!, last)
+      : new Date(`${day}T12:00:00Z`).getUTCDay() === rule.weekday &&
+        (rule.nth === -1 ? date + 7 > last : Math.ceil(date / 7) === rule.nth);
   return (
-    date === Math.min(rule.monthDay!, last) &&
+    onDay &&
     ((year - startYear) * 12 + month - startMonth) % (rule.every ?? 1) === 0
   );
 }
 
 /** Quantos dias cobrem um ciclo inteiro; 7 para tudo que é por semana. */
 export function cycleSpan(rule: TaskRecurrence | null | undefined): number {
-  if (rule?.kind === 'monthly') return 31 * (rule.every ?? 1) + 1;
+  // Uma semana a mais: "1ª sexta" varia até 6 dias de um mês para o outro.
+  if (rule?.kind === 'monthly') return 31 * (rule.every ?? 1) + 7;
   if (rule?.kind === 'interval') return Math.max(7, rule.everyDays ?? 0);
   return 7;
 }
@@ -175,17 +193,29 @@ export function nextPlannedDate(task: Task, day: string): string | null {
   return null;
 }
 
+/** "dia 31", "última sexta", "2º sábado". */
+function monthlyDay({ monthDay, weekday, nth }: TaskRecurrence): string {
+  if (weekday === undefined) return `dia ${monthDay}`;
+  const name = WEEKDAYS.find((day) => day.value === weekday)?.label;
+  const masculine = weekday === 0 || weekday === 6;
+  const order =
+    nth === -1
+      ? masculine
+        ? 'último'
+        : 'última'
+      : `${nth}${masculine ? 'º' : 'ª'}`;
+  return `${order} ${name?.toLocaleLowerCase('pt-BR')}`;
+}
+
 export function recurrenceLabel(
   task: Pick<Task, 'recurrence' | 'reviewEnabled'>,
 ): string {
   if (task.reviewEnabled) return 'Revisão espaçada';
   if (!task.recurrence) return 'Sem repetição';
   if (task.recurrence.kind === 'daily') return 'Diariamente';
-  const { kind, monthDay, every = 1, everyDays, daysPerWeek } = task.recurrence;
+  const { kind, every = 1, everyDays, daysPerWeek } = task.recurrence;
   if (kind === 'monthly')
-    return every > 1
-      ? `A cada ${every} meses · dia ${monthDay}`
-      : `Todo mês · dia ${monthDay}`;
+    return `${every > 1 ? `A cada ${every} meses` : 'Todo mês'} · ${monthlyDay(task.recurrence)}`;
   if (kind === 'interval')
     return everyDays === 1 ? 'Diariamente' : `A cada ${everyDays} dias`;
   if (kind === 'frequency')
