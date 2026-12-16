@@ -25,6 +25,7 @@
   import Button from '$lib/ui/Button.svelte';
   import { dateKey } from '$services/rewardService';
   import { plannedMinutes } from '$services/dayLoad';
+  import { isFrequencyGoal } from '$services/recurrence';
   import { moveBlock, MOVE_BLOCK_TEXT } from '$services/operationalPlanning';
   import type { Task } from '$services/db';
   import DayHint from './DayHint.svelte';
@@ -175,7 +176,9 @@
   // Uma repetição só muda de dia dentro do próprio ciclo, como na Semana.
   const blocked = $derived(
     row && date && date !== row.plannedDate
-      ? moveBlock(ownTask, row.originDate, date)
+      ? isFrequencyGoal(ownTask)
+        ? 'goal'
+        : moveBlock(ownTask, row.originDate, date)
       : null,
   );
   async function reschedule() {
@@ -453,7 +456,8 @@
           >
         </div>
         {#if date && date !== row.plannedDate}<p class="lmu-hint">
-            {#if blocked}Esse dia {blocked === 'before'
+            {#if blocked === 'goal'}O dia de uma meta muda na Semana, no ⋯ da
+              atividade.{:else if blocked}Esse dia {blocked === 'before'
                 ? 'fica '
                 : ''}{MOVE_BLOCK_TEXT[blocked]}. Escolha outro.{:else if date >= dateKey()}<DayHint
                 {date}

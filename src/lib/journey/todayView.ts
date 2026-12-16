@@ -93,8 +93,19 @@ export function todayView(
           ? row.completedLocalDate === day
           : completedIds.has(row.taskId))),
   );
+  // Pendentes da mesma missão: da mais antiga para a mais nova, no lugar dela.
+  const inOrder = current.map((row) => {
+    if (!several.has(row.taskId)) return row;
+    const same = current
+      .filter((item) => item.taskId === row.taskId)
+      .sort((a, b) => a.originDate.localeCompare(b.originDate));
+    const at = current
+      .filter((item) => item.taskId === row.taskId)
+      .indexOf(row);
+    return same[at];
+  });
   const ordered = orderDay(
-    current,
+    inOrder,
     day,
     dateKey(now) === day
       ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`

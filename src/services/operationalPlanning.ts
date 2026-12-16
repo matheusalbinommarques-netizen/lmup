@@ -121,9 +121,10 @@ export function moveBlock(
   versions: PlanVersion[] = [],
 ): 'before' | 'next' | null {
   if (!task?.recurrence) return null;
+  // Cada dia de uma meta tem a própria ocorrência: trocar o dia troca qual
+  // delas está planejada (`moveGoalDay`).
+  if (isFrequencyGoal(task)) return null;
   if (day < originDate) return 'before';
-  // Cada dia de uma meta tem a própria ocorrência: muda-se o dia planejado.
-  if (isFrequencyGoal(task)) return day > originDate ? 'next' : null;
   // Pendente até resolver: a próxima não a substitui.
   if (missedPolicyAt(task, originDate, versions) === 'keep') return null;
   const next = nextPlannedDate({ ...task, skippedDate: null }, originDate);

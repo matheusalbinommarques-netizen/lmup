@@ -31,6 +31,7 @@
   import DayOptions from './DayOptions.svelte';
   import DayTimeDialog from './DayTimeDialog.svelte';
   import ReplanDialog from './ReplanDialog.svelte';
+  import DismissDialog from './DismissDialog.svelte';
   import UndoNotice from './UndoNotice.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
   import CaptureField from './CaptureField.svelte';
@@ -44,6 +45,9 @@
   import DayRow from '$lib/ui/DayRow.svelte';
   import InvalidTasksNotice from './InvalidTasksNotice.svelte';
   import { dayLabel } from '$services/capture';
+  import { goalCount, recentTally, weekGoal } from '$services/frequency';
+  import { isFrequencyGoal } from '$services/recurrence';
+  import { missedPolicyAt } from '$services/operationalPlanning';
   import { canCompleteInline, inFocus, staleDays } from '$services/dayRow';
   import { completeTask, undoTask } from '$services/taskService';
   import { pendingMeasurement, readTimer, saveTimer } from './executionTimer';
@@ -271,6 +275,39 @@
     canComplete: boolean;
     support: string;
   };
+  // Meta: dias feitos nesta semana. Hábito: as últimas datas, sem sequência.
+  function repeatNote(task: JourneySnapshot['tasks'][number]) {
+    if (!data || !task.recurrence) return '';
+    if (isFrequencyGoal(task)) {
+      const goal = weekGoal(
+        task,
+        today,
+        data.occurrences,
+        data.versions,
+        today,
+      );
+      return goal ? `${goalCount(goal)} na semana` : '';
+    }
+    if (task.missedPolicy !== 'expire') return '';
+    const { done, total } = recentTally(
+      task,
+      data.occurrences,
+      data.versions,
+      today,
+    );
+    return total > 1 ? `${done} das últimas ${total}` : '';
+  }
+  // Pendente até resolver, sem progresso: pode ser dispensada.
+  let dismissing = $state<Occurrence>();
+  const canDismiss = (row: Occurrence) => {
+    const task = data?.tasks.find((item) => item.id === row.taskId);
+    return (
+      !!task?.recurrence &&
+      !task.routineId &&
+      row.value === 0 &&
+      missedPolicyAt(task, row.originDate, data?.versions) === 'keep'
+    );
+  };
   function rowInfo(row: Occurrence): RowInfo {
     const task = data?.tasks.find((item) => item.id === row.taskId);
     const area =
@@ -295,6 +332,7 @@
           : '',
         row.estimatedMinutes ? `${row.estimatedMinutes} min` : '',
         area,
+        task ? repeatNote(task) : '',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -349,8 +387,52 @@
   const doneCount = $derived(
     dayList.filter((row) => row.status === 'completed').length,
   );
+  // Com mais de três pendentes da mesma missão, só as três mais antigas.
+  const PENDING_SHOWN = 3;
+  let openPending = $state<number[]>([]);
+  const extraPending = $derived(
+    new Map(
+      [
+        ...new Set(
+          dayList
+            .filter((row) => rowInfos.get(row.id)?.recurring)
+            .map((row) => row.taskId),
+        ),
+      ]
+        .map(
+          (taskId) =>
+            [
+              taskId,
+              dayList.filter(
+                (row) => row.taskId === taskId && row.status !== 'completed',
+              ),
+            ] as const,
+        )
+        .filter(([, rows]) => rows.length > PENDING_SHOWN),
+    ),
+  );
+  const hiddenPending = $derived(
+    new Set(
+      [...extraPending]
+        .filter(([taskId]) => !openPending.includes(taskId))
+        .flatMap(([, rows]) => rows.slice(PENDING_SHOWN).map((row) => row.id)),
+    ),
+  );
+  /** Depois de qual linha fica o "mais N" de cada missão. */
+  const pendingMore = $derived(
+    new Map(
+      [...extraPending].map(([taskId, rows]) => [
+        (openPending.includes(taskId) ? rows.at(-1)! : rows[PENDING_SHOWN - 1])
+          .id,
+        { taskId, title: rows[0].title, count: rows.length - PENDING_SHOWN },
+      ]),
+    ),
+  );
   const visibleDay = $derived(
-    hideDone ? dayList.filter((row) => row.status !== 'completed') : dayList,
+    dayList.filter(
+      (row) =>
+        !(hideDone && row.status === 'completed') && !hiddenPending.has(row.id),
+    ),
   );
   const dayHours = $derived(dayHoursOf(data?.profile));
   const timeline = $derived(dayTimeline(dayList, now, dayHours));
@@ -970,7 +1052,12 @@
                         disabled={busy}
                         onclick={() => chooseAction(row, 'remove')}
                         >{removalLabel(removalOf(row))}</Button
-                      ><Button
+                      >{#if canDismiss(row)}<Button
+                          variant="quiet"
+                          disabled={busy}
+                          onclick={() => (dismissing = row)}
+                          >Dispensar esta data</Button
+                        >{/if}<Button
                         variant="quiet"
                         disabled={busy}
                         onclick={() => chooseAction(row, 'reschedule')}
@@ -1019,6 +1106,23 @@
                       >{/if}
                   </li>{/if}
                 {#if !foldedRows.has(row.id)}{@render planRow(row, true)}{/if}
+                {#if pendingMore.has(row.id)}{@const more = pendingMore.get(
+                    row.id,
+                  )!}
+                  <li class="pending-more">
+                    <Button
+                      variant="quiet"
+                      size="s"
+                      aria-expanded={openPending.includes(more.taskId)}
+                      onclick={() =>
+                        (openPending = openPending.includes(more.taskId)
+                          ? openPending.filter((id) => id !== more.taskId)
+                          : [...openPending, more.taskId])}
+                      >{openPending.includes(more.taskId)
+                        ? 'Mostrar só as três mais antigas'
+                        : `Mais ${more.count} de “${more.title}”`}</Button
+                    >
+                  </li>{/if}
               {/each}
             </ul>
             {#if stalled.length}<div
@@ -1199,6 +1303,14 @@
   {/if}
 </div>
 
+<DismissDialog
+  bind:row={dismissing}
+  {today}
+  ondone={(text, id) => {
+    notice = text;
+    planUndo = { id, text };
+  }}
+/>
 <Dialog
   bind:open={actionOpen}
   title={dayAction?.action === 'remove'
@@ -1543,6 +1655,11 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+  .day-plan li.pending-more {
+    display: flex;
+    min-height: 0;
+    padding: 0 0 4px 12px;
   }
   .day-plan li.block-head {
     display: flex;

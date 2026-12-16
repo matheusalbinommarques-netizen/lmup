@@ -170,6 +170,128 @@ describe('parseCapture', () => {
   });
 });
 
+describe('repetições na frase', () => {
+  const rule = (text: string) => {
+    const { title, recurrence, plannedDate } = parseCapture(text, today);
+    if (!recurrence) return null;
+    const { startDate, ...rest } = recurrence;
+    expect(startDate).toBe(today);
+    expect(plannedDate).toBe(recurrence.kind === 'frequency' ? null : today);
+    return [title, rest];
+  };
+
+  it('lê os padrões do mês', () => {
+    for (const text of [
+      'Pagar aluguel todo dia 10',
+      'Pagar aluguel todo mês dia 10',
+      'Pagar aluguel dia 10 de cada mês',
+      'Pagar aluguel todo dia 10 do mês',
+    ])
+      expect(rule(text)).toEqual([
+        'Pagar aluguel',
+        { kind: 'monthly', monthDay: 10 },
+      ]);
+    expect(rule('Fechar contas última sexta do mês')).toEqual([
+      'Fechar contas',
+      { kind: 'monthly', weekday: 5, nth: -1 },
+    ]);
+    expect(rule('Reunião na 1ª segunda de cada mês')).toEqual([
+      'Reunião',
+      { kind: 'monthly', weekday: 1, nth: 1 },
+    ]);
+    expect(rule('Feira segunda sexta do mês')).toEqual([
+      'Feira',
+      { kind: 'monthly', weekday: 5, nth: 2 },
+    ]);
+    expect(rule('Nada todo dia 45')).toEqual(['Nada 45', { kind: 'daily' }]);
+  });
+
+  it('lê intervalos e metas; "3x" vira dias por semana', () => {
+    expect(rule('Trocar lençol a cada 15 dias')).toEqual([
+      'Trocar lençol',
+      { kind: 'interval', everyDays: 15 },
+    ]);
+    expect(rule('Regar cada 2 semanas')).toEqual([
+      'Regar',
+      { kind: 'interval', everyDays: 14 },
+    ]);
+    for (const text of [
+      'Treinar 3 dias por semana',
+      'Treinar 3x por semana',
+      'Treinar 3x/semana',
+      'Treinar três vezes por semana',
+    ])
+      expect(rule(text)).toEqual([
+        'Treinar',
+        { kind: 'frequency', daysPerWeek: 3 },
+      ]);
+    expect(parseCapture('Treinar 9x por semana', today).recurrence).toBeNull();
+  });
+
+  it('lê dias da semana', () => {
+    expect(rule('Alongar todo dia')).toEqual(['Alongar', { kind: 'daily' }]);
+    expect(rule('Varrer toda segunda, quarta e sexta')).toEqual([
+      'Varrer',
+      { kind: 'weekdays', days: [1, 3, 5] },
+    ]);
+    expect(rule('Lixo todas as terças')).toEqual([
+      'Lixo',
+      { kind: 'weekly', days: [2] },
+    ]);
+    expect(rule('Ler dias úteis')).toEqual([
+      'Ler',
+      { kind: 'weekdays', days: [1, 2, 3, 4, 5] },
+    ]);
+    expect(rule('Arrumar toda a casa')).toBeNull();
+  });
+
+  it('diz a primeira data, com hora, duração e início', () => {
+    const rent = parseCapture('Aluguel todo dia 10 às 9h 15min', today);
+    expect(rent).toMatchObject({
+      title: 'Aluguel',
+      plannedTime: '09:00',
+      estimatedMinutes: 15,
+      destination: { kind: 'repeat', first: '2026-12-10' },
+    });
+    expect(destinationLabel(rent, today)).toBe(
+      'Todo mês · dia 10 · a partir de quinta, 10 dez., 09:00',
+    );
+    expect(
+      parseCapture('Regar a cada 3 dias amanhã', today).recurrence,
+    ).toMatchObject({ startDate: '2026-11-15' });
+    expect(
+      destinationLabel(parseCapture('Treinar 3x por semana', today), today),
+    ).toBe('3 dias por semana · os dias você escolhe na Semana');
+  });
+
+  it('lê só hora e duração no nome de uma missão de rotina (PRD-061)', () => {
+    expect(
+      parseCapture('Café sexta 7h30 15min', today, 'inbox', false, [
+        'time',
+        'duration',
+      ]),
+    ).toMatchObject({
+      title: 'Café sexta',
+      plannedTime: '07:30',
+      estimatedMinutes: 15,
+      recurrence: null,
+    });
+  });
+
+  it('"sem dia" manda para a caixa, mesmo no Hoje (PRD-028)', () => {
+    const capture = parseCapture('Comprar lâmpada sem dia', today, 'today');
+    expect(capture).toMatchObject({
+      title: 'Comprar lâmpada',
+      plannedDate: null,
+      someday: false,
+      destination: { kind: 'inbox' },
+    });
+    expect(
+      parseCapture('Ler todo dia', today, 'inbox', true).recurrence,
+    ).toBeNull();
+  });
+});
+
 describe('labels', () => {
   it('names days and durations', () => {
     expect(dayLabel(today, today)).toBe('Hoje');

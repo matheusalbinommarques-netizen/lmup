@@ -8,6 +8,7 @@
   import ObjectiveForm from './ObjectiveForm.svelte';
   import AssessmentForm from './AssessmentForm.svelte';
   import PlaceTask from './PlaceTask.svelte';
+  import { goalCount } from '$services/frequency';
   import UndoNotice from '$lib/journey/UndoNotice.svelte';
   import type { PlanUndo } from '$lib/journey/planUndo';
   import {
@@ -553,7 +554,10 @@
                 >
               </div>
               <div class="objective-row-next">
-                {#if row.repeats}<span class="objective-muted objective-small"
+                {#if row.goal}<span class="objective-muted objective-small"
+                    >Esforço nesta semana</span
+                  ><span>{goalCount(row.goal)}</span>{:else if row.repeats}<span
+                    class="objective-muted objective-small"
                     >Últimos 30 dias</span
                   ><span
                     >{row.completions}

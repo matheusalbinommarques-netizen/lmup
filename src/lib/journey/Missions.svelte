@@ -58,6 +58,7 @@
     isFrequencyGoal,
     nextPlannedDate,
     recurrenceLabel,
+    recurrenceEnded,
   } from '$services/recurrence';
   import { formatCalendar } from '$services/calendar';
   import type { Task } from '$services/db';
@@ -1135,12 +1136,13 @@
                       ? ` · ${task.estimatedMinutes} min`
                       : ''} · {done
                       ? task.recurrence
-                        ? isFrequencyGoal(task)
+                        ? isFrequencyGoal(task) || !nextPlannedDate(task, today)
                           ? `Concluída hoje · ${recurrenceLabel(task)}`
                           : `Concluída hoje · Próxima ${formatCalendar(nextPlannedDate(task, today) ?? today)}`
                         : 'Concluída'
                       : task.recurrence
-                        ? isFrequencyGoal(task)
+                        ? isFrequencyGoal(task) ||
+                          recurrenceEnded(task.recurrence, today)
                           ? recurrenceLabel(task)
                           : `${todayRows.length ? 'Hoje' : formatCalendar(nextPlannedDate(task, today) ?? task.recurrence.startDate)} · ${recurrenceLabel(task)}`
                         : task.plannedDate

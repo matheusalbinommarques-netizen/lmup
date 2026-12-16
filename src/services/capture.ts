@@ -1,4 +1,7 @@
 import { addCalendarDays, calendarDate } from './calendar';
+import type { TaskRecurrence } from './db';
+import { recurrenceLabel } from './recurrence';
+import { upcomingDates } from './recurrenceDraft';
 
 /**
  * Captura em linguagem natural (lote 5a). Lê do texto o dia, a hora e a
@@ -9,10 +12,12 @@ export type CaptureDestination =
   | { kind: 'today'; date: string }
   | { kind: 'day'; date: string }
   | { kind: 'inbox' }
-  | { kind: 'someday' };
+  | { kind: 'someday' }
+  /** Repete: a primeira data prevista; null na meta semanal, que não tem dia. */
+  | { kind: 'repeat'; first: string | null };
 
 export type CaptureToken = {
-  kind: 'date' | 'time' | 'duration' | 'someday';
+  kind: 'date' | 'time' | 'duration' | 'someday' | 'repeat' | 'undated';
   start: number;
   end: number;
   text: string;
@@ -25,6 +30,7 @@ export type Capture = {
   someday: boolean;
   plannedTime: string | null;
   estimatedMinutes: number | null;
+  recurrence: TaskRecurrence | null;
   tokens: CaptureToken[];
 };
 
@@ -44,6 +50,114 @@ const WEEKDAYS: [string, number][] = [
   ['qui(?:nta)?(?:-feira)?', 4],
   ['sex(?:ta)?(?:-feira)?', 5],
   ['s[áa]b(?:ado)?', 6],
+];
+const anyWeekday = `(?:${WEEKDAYS.map(([body]) => body).join('|')}|ter(?:-feira)?)`;
+const weekdayValue = (text: string) =>
+  WEEKDAYS.find(([body]) =>
+    new RegExp(`^(?:${body})$`, 'iu').test(text),
+  )?.[1] ?? 2;
+const ORDINALS: [string, 1 | 2 | 3 | 4 | -1][] = [
+  ['primeir[ao]|1[ªºao]', 1],
+  ['segund[ao]|2[ªºao]', 2],
+  ['terceir[ao]|3[ªºao]', 3],
+  ['quart[ao]|4[ªºao]', 4],
+  ['[úu]ltim[ao]', -1],
+];
+const NUMBERS: Record<string, number> = {
+  um: 1,
+  uma: 1,
+  dois: 2,
+  duas: 2,
+  três: 3,
+  tres: 3,
+  quatro: 4,
+  cinco: 5,
+  seis: 6,
+  sete: 7,
+};
+const NUMBER = `\\d{1,3}|${Object.keys(NUMBERS).join('|')}`;
+const toNumber = (text: string) =>
+  NUMBERS[text.toLocaleLowerCase('pt-BR')] ?? Number(text);
+const MONTHLY = '(?:todo\\s+m[êe]s|todos\\s+os\\s+meses|cada\\s+m[êe]s)';
+
+type RepeatRule = Omit<TaskRecurrence, 'startDate'>;
+const within = (value: number, min: number, max: number) =>
+  Number.isInteger(value) && value >= min && value <= max;
+
+/** Padrões de repetição, do mais específico para o mais geral. */
+const REPEATS: {
+  pattern: RegExp;
+  read: (match: RegExpExecArray) => RepeatRule | null;
+}[] = [
+  {
+    // "última sexta do mês", "1ª segunda de cada mês".
+    pattern: rx(
+      `(?:(?:na|no|tod[ao])\\s+)?(${ORDINALS.map(([body]) => body).join('|')})\\s+(${anyWeekday})\\s+(?:do\\s+m[êe]s|de\\s+${MONTHLY})`,
+    ),
+    read: (match) => ({
+      kind: 'monthly',
+      weekday: weekdayValue(match[2]),
+      nth: ORDINALS.find(([body]) =>
+        new RegExp(`^(?:${body})$`, 'iu').test(match[1]),
+      )![1],
+    }),
+  },
+  {
+    // "todo dia 10", "todo mês dia 10", "dia 10 de cada mês".
+    pattern: rx(
+      `todo\\s+dia\\s+(\\d{1,2})(?:\\s+(?:do\\s+m[êe]s|de\\s+${MONTHLY}))?|${MONTHLY}\\s*,?\\s*(?:no\\s+)?dia\\s+(\\d{1,2})|(?:no\\s+)?dia\\s+(\\d{1,2})\\s+de\\s+${MONTHLY}`,
+    ),
+    read: (match) => {
+      const monthDay = Number(match[1] ?? match[2] ?? match[3]);
+      return within(monthDay, 1, 31) ? { kind: 'monthly', monthDay } : null;
+    },
+  },
+  {
+    // "3 dias por semana", "3x por semana", "3x/semana": sempre dias.
+    pattern: rx(
+      `(${NUMBER})\\s*(?:x|vez(?:es)?|dias?)\\s*(?:(?:por|na|a\\s+cada)\\s+|/\\s*)semana`,
+    ),
+    read: (match) => {
+      const daysPerWeek = toNumber(match[1]);
+      return within(daysPerWeek, 1, 7)
+        ? { kind: 'frequency', daysPerWeek }
+        : null;
+    },
+  },
+  {
+    // "a cada 15 dias", "a cada 2 semanas".
+    pattern: rx(`(?:a\\s+)?cada\\s+(${NUMBER})\\s+(dias?|semanas?)`),
+    read: (match) => {
+      const everyDays = toNumber(match[1]) * (/^s/i.test(match[2]) ? 7 : 1);
+      return within(everyDays, 1, 366) ? { kind: 'interval', everyDays } : null;
+    },
+  },
+  {
+    pattern: rx(
+      '(?:todos\\s+os\\s+|em\\s+|nos\\s+)?dias\\s+[úu]teis|todo\\s+dia\\s+[úu]til',
+    ),
+    read: () => ({ kind: 'weekdays', days: [1, 2, 3, 4, 5] }),
+  },
+  {
+    // "toda segunda", "toda seg, qua e sex".
+    pattern: rx(
+      `tod[ao]s?\\s+(?:[ao]s?\\s+)?(${anyWeekday}s?(?:(?:\\s*,\\s*|\\s+e\\s+)${anyWeekday}s?)*)`,
+    ),
+    read: (match) => {
+      const days = [
+        ...new Set(
+          match[1]
+            .split(/\s*,\s*|\s+e\s+/iu)
+            .map((name) => weekdayValue(name.replace(/s$/iu, ''))),
+        ),
+      ].sort();
+      return { kind: days.length === 1 ? 'weekly' : 'weekdays', days };
+    },
+  },
+  {
+    pattern: rx('todos\\s+os\\s+dias|todo\\s+dia|diariamente'),
+    read: () => ({ kind: 'daily' }),
+  },
 ];
 const PREFIX = '(?:(?:na|no|nesta|neste|pr[óo]xima|pr[óo]ximo)\\s+)?';
 
@@ -77,11 +191,21 @@ function safeDate(year: number, month: number, dayOfMonth: number) {
 type Rule = {
   kind: CaptureToken['kind'];
   pattern: RegExp;
-  read: (match: RegExpExecArray, today: string) => string | number | null;
+  read: (
+    match: RegExpExecArray,
+    today: string,
+  ) => string | number | RepeatRule | null;
 };
 
 function rules(): Rule[] {
   return [
+    // Antes das datas: "todo dia 10" não é só o próximo dia 10.
+    ...REPEATS.map((repeat): Rule => ({ kind: 'repeat', ...repeat })),
+    {
+      kind: 'undated',
+      pattern: rx('sem\\s+(?:dia|data)'),
+      read: () => 'undated',
+    },
     { kind: 'someday', pattern: rx('algum\\s+dia'), read: () => 'someday' },
     {
       kind: 'date',
@@ -172,14 +296,18 @@ function findFree(
   rule: Rule,
   today: string,
   taken: CaptureToken[],
-): { match: RegExpExecArray; value: string | number } | null {
+): { match: RegExpExecArray; value: string | number | RepeatRule } | null {
   const global = new RegExp(rule.pattern.source, rule.pattern.flags + 'g');
   let match: RegExpExecArray | null;
   while ((match = global.exec(text))) {
     const start = match.index;
     const end = start + match[0].length;
     if (!match[0].length) global.lastIndex++;
-    if (taken.some((token) => start < token.end && end > token.start)) continue;
+    if (taken.some((token) => start < token.end && end > token.start)) {
+      // "às 9h 15min": o 9h já é a hora; o que vem depois ainda conta.
+      global.lastIndex = start + 1;
+      continue;
+    }
     const value = rule.read(match, today);
     if (value !== null) return { match, value };
   }
@@ -195,16 +323,24 @@ export function parseCapture(
   today: string,
   fallback: CaptureFallback = 'inbox',
   literal = false,
+  /** Só estes trechos são lidos; o resto fica no nome. */
+  kinds?: CaptureToken['kind'][],
 ): Capture {
   const tokens: CaptureToken[] = [];
   let plannedDate: string | null = null;
   let plannedTime: string | null = null;
   let estimatedMinutes: number | null = null;
-  let someday = false;
+  let someday = false,
+    undated = false;
+  let repeat: RepeatRule | null = null;
   if (!literal) {
     for (const rule of rules()) {
-      if (rule.kind === 'someday' && someday) continue;
-      if (rule.kind === 'date' && (plannedDate || someday)) continue;
+      if (kinds && !kinds.includes(rule.kind)) continue;
+      // Uma repetição tem as próprias datas: "sem dia" não se aplica a ela.
+      if (rule.kind === 'repeat' && repeat) continue;
+      if (rule.kind === 'undated' && (repeat || undated)) continue;
+      if (rule.kind === 'someday' && (someday || repeat || undated)) continue;
+      if (rule.kind === 'date' && (plannedDate || someday || undated)) continue;
       if (rule.kind === 'time' && (plannedTime || someday)) continue;
       if (rule.kind === 'duration' && estimatedMinutes) continue;
       const found = findFree(text, rule, today, tokens);
@@ -216,7 +352,9 @@ export function parseCapture(
         end: match.index + match[0].length,
         text: match[0],
       });
-      if (rule.kind === 'someday') someday = true;
+      if (rule.kind === 'repeat') repeat = value as RepeatRule;
+      else if (rule.kind === 'undated') undated = true;
+      else if (rule.kind === 'someday') someday = true;
       else if (rule.kind === 'date') plannedDate = value as string;
       else if (rule.kind === 'time') plannedTime = value as string;
       else estimatedMinutes = value as number;
@@ -235,15 +373,36 @@ export function parseCapture(
     .replace(/(?:^|\s)(?:às|as|na|no|em|para|pra|de|,|-)\s*$/iu, '')
     .replace(/^[\s,;:-]+|[\s,;:-]+$/g, '')
     .trim();
-  // Hora sem dia: vale para hoje.
-  if (!plannedDate && plannedTime && !someday) plannedDate = today;
+  // Hora sem dia: vale para hoje. Com "sem dia", a hora espera o dia.
+  if (!plannedDate && plannedTime && !someday && !undated) plannedDate = today;
+  const recurrence = repeat
+    ? ({
+        ...(repeat as RepeatRule),
+        startDate: plannedDate ?? today,
+      } as TaskRecurrence)
+    : null;
+  if (recurrence)
+    return {
+      title,
+      destination: {
+        kind: 'repeat',
+        first: upcomingDates(recurrence, recurrence.startDate, 1)[0] ?? null,
+      },
+      plannedDate:
+        recurrence.kind === 'frequency' ? null : recurrence.startDate,
+      someday: false,
+      plannedTime,
+      estimatedMinutes,
+      recurrence,
+      tokens,
+    };
   const destination: CaptureDestination = someday
     ? { kind: 'someday' }
     : plannedDate
       ? plannedDate === today
         ? { kind: 'today', date: today }
         : { kind: 'day', date: plannedDate }
-      : fallback === 'today'
+      : fallback === 'today' && !undated
         ? { kind: 'today', date: today }
         : { kind: 'inbox' };
   return {
@@ -251,10 +410,11 @@ export function parseCapture(
     destination,
     plannedDate: someday
       ? null
-      : (plannedDate ?? (fallback === 'today' ? today : null)),
+      : (plannedDate ?? (fallback === 'today' && !undated ? today : null)),
     someday,
     plannedTime: someday ? null : plannedTime,
     estimatedMinutes,
+    recurrence: null,
     tokens,
   };
 }
@@ -339,6 +499,12 @@ export function destinationLabel(capture: Capture, today: string): string {
   const { destination } = capture;
   if (destination.kind === 'someday') return 'Algum dia';
   if (destination.kind === 'inbox') return 'Sem dia';
+  if (destination.kind === 'repeat') {
+    const rule = recurrenceLabel({ recurrence: capture.recurrence });
+    return destination.first
+      ? `${rule} · a partir de ${dayLabel(destination.first, today).toLocaleLowerCase('pt-BR')}${capture.plannedTime ? `, ${capture.plannedTime}` : ''}`
+      : `${rule} · os dias você escolhe na Semana`;
+  }
   const base = dayLabel(destination.date, today);
   return capture.plannedTime ? `${base}, ${capture.plannedTime}` : base;
 }

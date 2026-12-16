@@ -4,7 +4,7 @@
   import { guardUpdates } from './guardUpdates';
   import type { MissionStarter } from '$lib/content/experience';
   import { untrack, tick } from 'svelte';
-  import type { Task } from '$services/db';
+  import type { MissedPolicy, Task, TaskRecurrence } from '$services/db';
   import { EFFORTS, effortDefinition, type Effort } from '$services/effort';
   import { calculateReward } from '$services/rewardService';
   import { createQuickTask } from '$services/journeyService';
@@ -18,12 +18,15 @@
   import type { Planning } from '$services/productivityTypes';
   import { dateKey } from '$services/rewardService';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
+  import { routineRecurrenceLabel } from '$services/recurrence';
   import {
-    isWeekdayKind,
-    recurrenceLabel,
-    routineRecurrenceLabel,
-  } from '$services/recurrence';
+    draftRule,
+    recurrenceDraft,
+    sameRule,
+    type RecurrenceDraft,
+  } from '$services/recurrenceDraft';
   import { formatCalendar } from '$services/calendar';
+  import { minutesLabel, parseCapture } from '$services/capture';
   import { areaIconKey } from '$services/areaIcons';
   let {
     open = $bindable(false),
@@ -37,7 +40,10 @@
     defaultPlannedDate,
     routineContext,
     allowSaveAnother = true,
+    initialSection = 'general',
   }: {
+    /** Aba aberta ao editar. */
+    initialSection?: 'general' | 'planning';
     defaultAreaId?: number;
     /** Data inicial de uma missão nova; '' deixa a missão sem dia. Padrão: hoje. */
     defaultPlannedDate?: string;
@@ -64,8 +70,8 @@
     error = $state('');
   let plannedDate = $state('');
   let planning = $state<Planning>({});
-  let recurrenceKind = $state('none');
-  let recurrenceDays = $state<number[]>([1]);
+  let recurrence = $state<RecurrenceDraft>(recurrenceDraft(null, dateKey()));
+  let missed = $state('');
   let areasOpen = $state(false);
   let pinned = $state(false);
   let today = $state(true),
@@ -103,8 +109,8 @@
       general: JSON.stringify([title, area, description, effort]),
       planning: JSON.stringify([
         plannedDate,
-        recurrenceKind,
-        recurrenceDays,
+        recurrence,
+        missed,
         planning.plannedTime,
         planning.importance,
         planning.deadline,
@@ -113,6 +119,16 @@
       details: JSON.stringify([steps, project, projectStage, pinned]),
     };
   }
+  // Numa rotina os dias são dela, mas "Café 7h30 15min" já diz hora e duração.
+  let literal = $state(false);
+  const readTitle = (text: string) =>
+    routineContext && !editTask && !literal
+      ? parseCapture(text, dateKey(), 'inbox', false, ['time', 'duration'])
+      : null;
+  const spoken = $derived.by(() => {
+    const found = readTitle(title);
+    return found?.tokens.length && found.title ? found : null;
+  });
   const changed = $derived.by(() => {
     const current = groups();
     return sections.filter(
@@ -165,7 +181,7 @@
   $effect(() => {
     if (open)
       untrack(() => {
-        section = 'general';
+        section = initialSection;
         savedNotice = '';
         confirmDiscard = false;
         title = editTask?.title ?? starter?.title ?? '';
@@ -179,10 +195,13 @@
         projectStage = editTask?.projectStageId ?? defaultStageId ?? '';
         area = String(editTask?.areaId ?? defaultAreaId ?? 0);
         plannedDate = editTask
-          ? (editTask.plannedDate ?? editTask.recurrence?.startDate ?? '')
+          ? (editTask.recurrence?.startDate ?? editTask.plannedDate ?? '')
           : (defaultPlannedDate ?? dateKey());
-        recurrenceKind = editTask?.recurrence?.kind ?? 'none';
-        recurrenceDays = [...(editTask?.recurrence?.days ?? [1])];
+        recurrence = recurrenceDraft(
+          editTask?.recurrence,
+          editTask?.recurrence ? dateKey() : plannedDate || dateKey(),
+        );
+        missed = editTask?.missedPolicy ?? '';
         pinned = editTask?.pinned ?? false;
         planning = {
           plannedTime: editTask?.plannedTime,
@@ -194,17 +213,12 @@
         today = true;
         requestId = crypto.randomUUID();
         saveAnother = false;
+        literal = false;
         effort = editTask?.effort ?? (editTask ? 'legacy' : 'small');
         definitionRevision = editTask?.definitionRevision ?? 0;
         initialGroups = groups();
       });
   });
-  // Mensal, intervalo e meta ainda não são editados aqui; salvar os preserva.
-  const keptRecurrence = $derived(
-    editTask?.recurrence && !isWeekdayKind(editTask.recurrence.kind)
-      ? editTask.recurrence
-      : null,
-  );
   const stages = $derived(
     snapshot.projects.find((item) => item.id === Number(project))?.stages ?? [],
   );
@@ -233,11 +247,28 @@
       document.getElementById(`${uid}-title`)?.focus();
       return;
     }
+    const start = plannedDate || dateKey();
+    let rule: TaskRecurrence | null;
+    try {
+      rule = inheritedRoutine ? null : draftRule(recurrence, start);
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : 'Confira a repetição.';
+      section = 'planning';
+      return;
+    }
+    // Sem mudança na regra, salvar não mexe nela (nem no fim, nem nos pulos).
+    const keepsRule =
+      !!editTask &&
+      (!!editTask.routineId ||
+        (!!editTask.recurrence && sameRule(rule, editTask.recurrence)));
     busy = true;
     error = '';
     // Snapshot what is being saved: with "save and create another" the user
     // may keep typing the next title while this one is still being written.
-    const savedTitle = title.trim();
+    const read = readTitle(title);
+    const savedTitle = read?.title || title.trim();
+    const plannedTime =
+      planning.plannedTime ?? (read?.title ? read.plannedTime : null);
     const savedStepsDescription = { steps, description };
     const continuing = !editTask && saveAnother;
     if (continuing) {
@@ -248,6 +279,10 @@
     try {
       const id = await createQuickTask({
         ...planning,
+        plannedTime,
+        estimatedMinutes:
+          planning.estimatedMinutes ??
+          (read?.title ? read.estimatedMinutes : undefined),
         title: savedTitle,
         requestId,
         steps: savedStepsDescription.steps.map((step) => step.label),
@@ -257,27 +292,22 @@
         areaId: Number(area),
         planToday: today,
         plannedDate:
-          keptRecurrence?.kind === recurrenceKind
-            ? (editTask?.plannedDate ?? null)
-            : plannedDate,
+          keepsRule && editTask
+            ? (editTask.plannedDate ?? null)
+            : rule?.kind === 'frequency'
+              ? null
+              : plannedDate,
         pinned,
-        recurrence:
-          recurrenceKind === 'none'
-            ? null
-            : keptRecurrence?.kind === recurrenceKind
-              ? undefined
-              : {
-                  kind: recurrenceKind as 'daily' | 'weekdays' | 'weekly',
-                  startDate: plannedDate || dateKey(),
-                  // O fim não é editado aqui; salvar o mantém.
-                  endDate: editTask?.recurrence?.endDate,
-                  days: recurrenceDays,
-                },
+        recurrence: keepsRule ? undefined : rule,
+        missedPolicy:
+          inheritedRoutine || (editTask?.missedPolicy ?? '') === missed
+            ? undefined
+            : ((missed || null) as MissedPolicy | null),
         effort: effort === 'legacy' ? undefined : effort,
         editId: editTask?.id,
         expectedRevision: definitionRevision,
       });
-      await oncreated?.(id, planning.plannedTime ?? null);
+      await oncreated?.(id, plannedTime);
       if (continuing) {
         // Preserve area, effort and schedule for fast planning of several
         // missions; whatever was typed meanwhile stays in the field.
@@ -307,7 +337,11 @@
           : 'Não foi possível salvar. Seu rascunho continua aqui.';
       if (/meta|acompanhamento|duração/i.test(error)) section = 'tracking';
       else if (/projeto|etapa|passos/i.test(error)) section = 'details';
-      else if (/data|recorrência|calendário|horário|dias/i.test(error))
+      else if (
+        /data|recorrência|repetição|calendário|horário|dias|mês|meses/i.test(
+          error,
+        )
+      )
         section = 'planning';
     } finally {
       busy = false;
@@ -377,6 +411,18 @@
               maxlength={160}
               placeholder="Ex.: fazer exercício físico"
             />
+            {#if spoken}<p class="lmu-hint" aria-live="polite">
+                Lido do nome: {spoken.title}{spoken.plannedTime
+                  ? ` · às ${spoken.plannedTime}`
+                  : ''}{spoken.estimatedMinutes
+                  ? ` · ${minutesLabel(spoken.estimatedMinutes)}`
+                  : ''}.
+                <Button
+                  size="s"
+                  variant="quiet"
+                  onclick={() => (literal = true)}>Usar só o texto</Button
+                >
+              </p>{/if}
             <div class="area-field">
               <label class="journey-label"
                 >Área<select bind:value={area}
@@ -474,16 +520,10 @@
                   <legend class="sr-only">Calendário da missão</legend
                   ><ScheduleFields
                     bind:plannedDate
-                    bind:kind={recurrenceKind}
-                    bind:days={recurrenceDays}
+                    bind:draft={recurrence}
+                    bind:missed
                     review={!!editTask?.reviewEnabled}
-                    current={keptRecurrence && editTask
-                      ? {
-                          kind: keptRecurrence.kind,
-                          label: recurrenceLabel(editTask),
-                        }
-                      : null}
-                    missed={editTask?.missedPolicy}
+                    saved={editTask?.recurrence}
                     minutes={planning.estimatedMinutes}
                     taskId={editTask?.id}
                   />

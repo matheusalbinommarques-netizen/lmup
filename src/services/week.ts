@@ -5,6 +5,8 @@ import { dateKey, progressTransaction } from './rewardService';
 import { orderDay } from './dayOrder';
 import { changeOccurrence, ensureOccurrence } from './occurrenceService';
 import { setTaskDay } from './inbox';
+import { moveGoalDay } from './recurrenceActions';
+import { isFrequencyGoal, isWeekdayKind } from './recurrence';
 import { isOpenSession } from './sessionLifecycle';
 import { cycleDate, moveBlock, MOVE_BLOCK_TEXT } from './operationalPlanning';
 import {
@@ -24,6 +26,10 @@ export type WeekItem = {
   movable: boolean;
   /** Pode voltar para a caixa de entrada ("Sem dia"). */
   toInbox: boolean;
+  /** Dia marcado de uma meta semanal: pode sair do dia, a meta continua. */
+  goal: boolean;
+  /** Faz parte de uma repetição. */
+  repeats: boolean;
 };
 export type WeekRoutine = {
   id: string;
@@ -40,12 +46,15 @@ export type WeekDay = {
   rows: Occurrence[];
   /** As que entram na conta: `rows` sem as paradas. */
   counted: Occurrence[];
-  /** Missões avulsas: o que a Semana planeja. */
+  /**
+   * O que a Semana planeja: avulsas, dias de meta, pendentes até resolver e
+   * repetições mensais ou por intervalo, que não são ruído de todo dia.
+   */
   items: WeekItem[];
   routines: WeekRoutine[];
-  /** Repetições fora de rotina; aparecem com "Mostrar rotinas". */
+  /** Repetições por dia da semana; aparecem com "Mostrar rotinas". */
   recurring: WeekItem[];
-  /** Contagens só das avulsas. */
+  /** Contagens de `items`. */
   pending: number;
   done: number;
   /** A carga do dia inteiro, a mesma do Hoje e dos seletores. */
@@ -141,11 +150,19 @@ export function weekView(input: {
       }
       const open = !done && date >= input.today;
       const single = !!task && !task.recurrence && !task.reviewEnabled;
-      (single ? items : recurring).push({
+      const goal = isFrequencyGoal(task);
+      const listed =
+        single ||
+        (!!task?.recurrence &&
+          (!isWeekdayKind(task.recurrence.kind) ||
+            task.missedPolicy === 'keep'));
+      (listed ? items : recurring).push({
         row,
         done,
         movable: open && !task?.reviewEnabled,
         toInbox: open && single && row.value === 0,
+        goal: open && goal && row.value === 0,
+        repeats: !!task?.recurrence,
       });
     }
     const pending = items.filter((item) => !item.done);
@@ -249,6 +266,7 @@ export async function moveToDay(
       throw new Error(
         'Repetições de revisão mudam de dia pela própria missão.',
       );
+    if (isFrequencyGoal(task)) return moveGoalDay(row, day, requestId);
     const stored = await db.occurrences.get(row.id);
     if (stored?.status === 'completed' || (!task.recurrence && task.completed))
       throw new Error('Missão concluída não muda de dia.');

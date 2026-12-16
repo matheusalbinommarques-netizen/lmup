@@ -18,6 +18,7 @@
     type DayFit,
   } from '$services/capacity';
   import { noDurationLabel, plannedLabel } from '$services/dayLoad';
+  import { moveGoalDay } from '$services/recurrenceActions';
   import { inboxView, setTaskDay } from '$services/inbox';
   import { dayLabel, minutesLabel, sentence } from '$services/capture';
   import {
@@ -38,8 +39,11 @@
   import DayTimeDialog from './DayTimeDialog.svelte';
   import ReplanDialog from './ReplanDialog.svelte';
   import UndoNotice from './UndoNotice.svelte';
+  import WeekGoals from './WeekGoals.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
   import { todayView } from './todayView';
+  import { weekGoals } from '$services/frequency';
+  import { weekStart } from '$services/weeklyReview';
 
   // Missões › Semana (lote 5b, design P1 desktop e S1 mobile).
   let { snapshot }: { snapshot: JourneySnapshot } = $props();
@@ -182,6 +186,26 @@
     }
   });
 
+  // Metas são por semana de domingo a sábado; os 7 dias da tela podem tocar
+  // duas. A segunda começa recolhida.
+  const firstWeek = $derived(weekStart(start));
+  const secondWeek = $derived(
+    start === firstWeek ? null : addCalendarDays(firstWeek, 7),
+  );
+  const secondGoals = $derived(
+    secondWeek ? weekGoals(snapshot, secondWeek, today).length : 0,
+  );
+  function placed(text: string, id: string) {
+    error = '';
+    notice = text;
+    undo = id ? { id, text } : null;
+  }
+  async function leaveDay(item: WeekItem) {
+    await run(
+      (undoId) => moveGoalDay(item.row, null, undoId),
+      `${item.row.title} saiu deste dia. A meta da semana continua.`,
+    );
+  }
   function navigate(date: string | null) {
     const url = new URL(page.url.href);
     url.searchParams.set('view', 'agenda');
@@ -358,7 +382,12 @@
         class="item-title"
         href={`/missao/${item.row.taskId}`}
         onkeydown={(event) => keys(event, day, item)}>{item.row.title}</a
-      >
+      >{#if item.repeats && item.row.originDate < item.row.plannedDate}<span
+          class="item-origin"
+          >de {dayLabel(item.row.originDate, today).toLocaleLowerCase(
+            'pt-BR',
+          )}</span
+        >{/if}
       <span class="item-minutes"
         >{itemMinutes(item) ?? '15 min*'}{#if !itemMinutes(item)}<span
             class="sr-only"
@@ -394,6 +423,10 @@
                 type="button"
                 class="menu-action"
                 onclick={() => toInbox(item)}>Sem dia</button
+              >{/if}{#if item.goal}<button
+                type="button"
+                class="menu-action"
+                onclick={() => leaveDay(item)}>Tirar deste dia</button
               >{/if}
             <button
               type="button"
@@ -616,7 +649,25 @@
     onerror={(text) => (error = text)}
     onundone={() => (error = '')}
   />
-  {#if loaded}{@render weekSummary()}{/if}
+  {#if loaded}{@render weekSummary()}
+    <WeekGoals
+      {snapshot}
+      {today}
+      week={firstWeek}
+      onplaced={placed}
+      onfail={(text) => (error = text)}
+    />
+    {#if secondWeek && secondGoals}<details class="next-goals">
+        <summary>Metas da semana seguinte ({secondGoals})</summary>
+        <WeekGoals
+          {snapshot}
+          {today}
+          week={secondWeek}
+          title="Semana seguinte"
+          onplaced={placed}
+          onfail={(text) => (error = text)}
+        />
+      </details>{/if}{/if}
 
   {#if !loaded}<p>Abrindo a semana…</p>{:else if narrow}
     {@render undatedLink()}
@@ -814,6 +865,17 @@
   .week-nav {
     display: flex;
     gap: 6px;
+  }
+  .item-origin {
+    flex-basis: 100%;
+    color: var(--lmu-muted, #a6b9a6);
+    font-size: 0.75rem;
+  }
+  .next-goals summary {
+    min-height: 32px;
+    color: var(--lmu-muted, #a6b9a6);
+    font-size: 0.85rem;
+    cursor: pointer;
   }
   .week-tip {
     margin: 0;
