@@ -47,6 +47,9 @@
   import { executionHref } from './dayQueue';
   import RecurrenceSection from './RecurrenceSection.svelte';
   import WaitingLine from './WaitingLine.svelte';
+  import StepsDialog from './StepsDialog.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import type { PlanUndo } from './planUndo';
   import { isContinuousContribution } from '$services/projectRules';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   let {
@@ -119,6 +122,15 @@
   });
   const task = $derived(data?.tasks.find((item) => item.id === id));
   const steps = $derived(task ? taskSteps(task) : []);
+  // Dividir em passo menor, sem abrir a edição (lote 5A).
+  let splitting = $state<Task>(),
+    stepNotice = $state(''),
+    stepUndo = $state<PlanUndo | null>(null);
+  const dayMarks = $derived(
+    task?.recurrence && task.occurrenceSession !== today
+      ? []
+      : (task?.completedSubtasks ?? []),
+  );
   const event = $derived(
     requestedReceipt
       ? data?.events.find(
@@ -577,6 +589,38 @@
           onclick={() => startCurrent(task)}>Retomar</Button
         >
       </div>{/if}
+    {#if !sessionMode && !task.archived && !task.reviewEnabled && !finished}<section
+        class="mission-steps"
+        aria-label="Passos"
+      >
+        {#if steps.length}<h2>
+            Passos <small
+              >{steps.filter((step) => dayMarks.includes(step.index)).length} de {steps.length}</small
+            >
+          </h2>
+          <ol>
+            {#each steps as step (step.index)}<li
+                class:done={dayMarks.includes(step.index)}
+              >
+                {step.label}{#if dayMarks.includes(step.index)}<span
+                    class="sr-only"
+                  >
+                    (feito)</span
+                  >{/if}
+              </li>{/each}
+          </ol>{/if}
+        <UndoNotice
+          bind:notice={stepNotice}
+          bind:undo={stepUndo}
+          onerror={(text) => (error = text)}
+        />
+        <Button
+          variant="secondary"
+          size="s"
+          disabled={busy}
+          onclick={() => (splitting = task)}>Dividir em passo menor</Button
+        >
+      </section>{/if}
     {#if !canExecute}<p class="journey-banner">
         {task.reviewEnabled
           ? 'Sua próxima revisão ainda não está disponível.'
@@ -806,6 +850,14 @@
   >
 </Dialog>
 
+<StepsDialog
+  bind:task={splitting}
+  ondone={(undo) => {
+    stepNotice = undo.text;
+    stepUndo = undo;
+  }}
+/>
+
 <style>
   .mission-management {
     border-top: 1px solid #8d744a55;
@@ -913,5 +965,30 @@
   }
   .compact :global(.journey-heading h1) {
     font-size: 1.5rem;
+  }
+  .mission-steps {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin: 0 0 1rem;
+  }
+  .mission-steps h2 {
+    margin: 0;
+    font: 600 1.0625rem var(--lmu-font);
+  }
+  .mission-steps h2 small {
+    color: var(--lmu-muted);
+    font-weight: 400;
+  }
+  .mission-steps ol {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding-left: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+  .mission-steps .done {
+    color: var(--lmu-muted);
+    text-decoration: line-through;
   }
 </style>

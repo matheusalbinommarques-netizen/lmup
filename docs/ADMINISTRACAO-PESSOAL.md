@@ -747,7 +747,7 @@ O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha
 - **Encerrar com resultado** ganhou "O que resultou" e "O que aprendi", opcionais, que também podem ser escritos depois. Com objetivo ligado, há um atalho para avaliá-lo. O bônus é o mesmo com ou sem texto.
 - **Deixar de lado** é a saída para o projeto que não vai continuar: motivo opcional, pendentes arquivadas com a marca que permite voltar, nenhuma conclusão e nenhum bônus. Fica em "Encerrados" com a data e o motivo. Na lista, ocupa o lugar de "Arquivar" nos projetos abertos, que deixava atividades no plano; "Arquivar" continua nos concluídos. As regras da §8.4 não mudam.
 
-#### 8.6.4 Lote 4C: o que merece atenção
+#### 8.6.4 Lote 4C: o que merece atenção (#142, publicado em 16/12)
 
 Regras em ordem fixa, sem nota nem pontuação (`projectAttention.ts`). A primeira que valer dá o motivo, com os dados usados. No máximo três itens, pela ordem das regras e, nela, pela ordem da pessoa. Cada um tem uma ação e "Agora não".
 
@@ -806,6 +806,63 @@ Cenário C4 da auditoria (dois projetos disputam o mesmo tempo), com dados sint�
 | P3  | **Pausa:** "Sem dia" sugerido, mediante confirmação e com a lista do que muda. Prazos e rotinas não mudam sozinhos; retomar devolve só o que a pausa mudou; arquivadas e concluídas preservadas; dá para desfazer          |
 | P4  | **Excesso:** por capacidade e esforço, não por quantidade. As cinco medidas ficam separadas, sem comparar o total de um projeto longo com uma semana, sem contar atividade duas vezes e sem precisão que os dados não deem |
 | —   | **Ordem de entrega:** 4A primeiro, sobre o Lote C. Direção do 4B e do 4C aprovada; qualidade visual faz parte da entrega                                                                                                   |
+
+### 8.7 Fase 5: controle e melhoria (planejada em 16/12/2026)
+
+O autor autorizou em 16/12 a implementação, a integração e a publicação dos lotes previstos, cada um com testes, CI e ensaio de volta. Só voltam a ele risco de perda de dados, mudança estrutural, mudança de escopo ou decisão fora do planejamento.
+
+#### 8.7.1 Os quatro lotes
+
+| Lote | Entrega utilizável sozinha                                                                      | Achados e oportunidades                             |
+| ---- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 5A   | Voltar depois de uma ausência e destravar uma atividade sem sair do lugar                       | PRD-012, PRD-024, OP-11, OP-12                      |
+| 5B   | A revisão semanal passa por focos, objetivos, projetos e capacidade, com um sinal só para áreas | PRD-011, PRD-026, PRD-027, D-02, D-09, OP-06, OP-10 |
+| 5C   | Controle: esforço, progresso e resultado por projeto, objetivo e foco; tempo por área           | PRD-005, PRD-010, PRD-036, OP-05, OP-09, OP-14      |
+| 5D   | Revisão estratégica opcional, aberta pela pessoa ou na periodicidade que ela escolher           | D-02, F-I                                           |
+
+#### 8.7.2 Lote 5A: retomar e destravar
+
+**Retomar.** Depois de 7 dias sem nenhum registro (conclusão, execução, captura ou edição), e se houver algo aberto de antes, o Hoje mostra um ponto de partida (`comeback.ts`):
+
+- **Começar com uma só:** abre a execução da próxima missão.
+- **Arrumar o que ficou:** lista as avulsas sem progresso de dias passados e as datas pendentes de repetições. A pessoa marca quais e manda todas para Algum dia, Sem dia ou o arquivo; as datas de repetição podem ser dispensadas. Nada vem marcado, e uma ação se desfaz inteira.
+- **Revisar a semana:** abre a revisão.
+- **"Agora não"** esconde o ponto de partida desta ausência, só neste navegador. Ele também some quando algo é concluído ou registrado hoje.
+
+Atividade com progresso, de rotina ou numa sessão aberta fica fora da lista e continua no Hoje. A arrumação em lote não escolhe dia: levar tudo para outra data esconderia o excesso. O mesmo lote abre pelo grupo "Paradas há mais tempo". O cabeçalho do Hoje deixa de contar as paradas como o que falta fazer hoje.
+
+**Destravar.** "Dividir em passo menor" abre uma ficha no próprio lugar (⋯ do Hoje, página da missão e revisão). Os passos novos entram antes do primeiro ainda não feito, as marcas já feitas continuam nos mesmos passos, e há desfazer. O próximo passo aparece na linha do Hoje, e a lista de passos, na página da missão.
+
+#### 8.7.3 Lote 5B: revisão semanal integrada
+
+- **Continuam três passos.** A versão publicada recusa um passo que não conhece, então um passo novo gravado impediria a volta. O passo 2 passa a se chamar "Direção" e reúne objetivos, projetos e áreas.
+- **Projetos:** para cada ativo, o que andou na semana e, se houver, o motivo e a ação da §8.6.4.
+- **Áreas, um sinal só:** "sem registro há 19 dias", só para área em foco e com algo aberto. Vale na Evolução e na revisão. Sai o rótulo "negligenciada" (5.5: ausência de registro não é negligência).
+- **Capacidade da próxima semana** abre o passo 3, com a conta da Semana.
+- **Focos:** uma frase só, sem limite (D-09). Quando a próxima semana já passa do tempo informado, ela diz isso junto do número de focos.
+- **Sair e voltar** retoma o mesmo passo (PRD-024).
+
+#### 8.7.4 Lote 5C: controle
+
+- Os indicadores ganham página própria, dentro da Evolução e igual nas três camadas. `/progresso` fica com o extrato do jogo; na Desligada, continua levando aos indicadores.
+- Esforço, progresso e resultado em colunas separadas, por projeto, objetivo e foco, sem nota nem causa (5.4).
+- Tempo por área, dizendo quanto foi medido e quanto é estimado, e quais áreas estão em foco. Sem proporção ideal (5.5).
+- Cada bloco mostra o resumo, e o detalhe abre sob demanda (PRD-036).
+
+#### 8.7.5 Lote 5D: revisão estratégica
+
+- Opcional. A pessoa abre quando quiser ou escolhe ser lembrada a cada mês ou trimestre, por uma linha na Evolução. Sem contagem de atraso.
+- Percorre focos, objetivos e resultados do período e guarda uma nota curta, em um campo opcional do perfil. Sem schema novo e sem mudar o formato do backup. Antes de publicar, o ensaio confere que a versão anterior aceita e preserva esse campo; se não aceitar, a leitura sai numa versão antes da escrita.
+
+#### 8.7.6 Dados, volta e aceite
+
+Os lotes 5A a 5C não criam campo novo. Saldos e recibos não mudam em nenhum deles. Cada lote fecha com ida e volta contra a versão publicada, usando os builds reais e dados sintéticos.
+
+- [ ] Voltar depois de 3 semanas: ponto de partida claro, arrumação em lote e nenhuma contagem de atraso como culpa (C5)
+- [ ] Dividir em passo menor sem sair da tela, com o próximo passo visível no Hoje
+- [ ] A revisão semanal passa por focos, objetivos, projetos e capacidade, e retoma no mesmo passo (C6)
+- [ ] Esforço, progresso e resultado separados por projeto, objetivo e foco, sem ver o jogo
+- [ ] Revisão estratégica opcional, sem cobrança
 
 ## 9. Decisões técnicas ainda indispensáveis
 
@@ -878,7 +935,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140) e 4B (#141) publicados em 16/12; o 4C está implementado. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

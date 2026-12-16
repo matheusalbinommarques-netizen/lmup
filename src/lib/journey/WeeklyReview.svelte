@@ -43,6 +43,7 @@
   import Button from '$lib/ui/Button.svelte';
   import DayPicker from './DayPicker.svelte';
   import UndoNotice from './UndoNotice.svelte';
+  import StepsDialog from './StepsDialog.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
   import { guardUpdates } from './guardUpdates';
   import WeekGoals from './WeekGoals.svelte';
@@ -279,6 +280,13 @@
     undo = id ? { id, text } : null;
     undoDecision = '';
   }
+  // Dividir no lugar (lote 5A): a pessoa não sai da revisão.
+  let splitting = $state<Task>(),
+    splitId = '';
+  function split(task: Task, id: string) {
+    splitId = id;
+    splitting = task;
+  }
   const decline = (id: string, done: string) =>
     run(
       () => recordDecision(week, { id, outcome: 'declined' }).then(() => {}),
@@ -352,6 +360,7 @@
         someday: 'Feito: foi para Algum dia.',
         day: 'Feito: ganhou um dia.',
         archive: 'Feito: arquivada.',
+        split: 'Feito: dividida em passos.',
       }[item.action ?? ''] ?? 'Feito.'
     );
   };
@@ -674,9 +683,11 @@
           {#if decided.has(idea.id)}<p class="decided">
               {decisionText(idea.id)}
             </p>{:else}<div class="choices">
-              <a
-                class="lmu-button lmu-button--secondary"
-                href={`/missao/${idea.task.id}`}>Dividir em passo menor</a
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onclick={() => split(idea.task, idea.id)}
+                >Dividir em passo menor</Button
               >
               {#if idea.somedayOption}<Button
                   variant="secondary"
@@ -788,9 +799,12 @@
                           (undoId) => moveToDay(item.row, day, undoId),
                           `${item.task.title} foi para ${dayLabel(day, today)}`,
                         )}
-                    /><a
-                      class="lmu-button lmu-button--secondary lmu-button--s"
-                      href={`/missao/${item.task.id}`}>Dividir em passo menor</a
+                    /><Button
+                      variant="secondary"
+                      size="s"
+                      disabled={busy}
+                      onclick={() => split(item.task, id)}
+                      >Dividir em passo menor</Button
                     ><Button
                       variant="quiet"
                       size="s"
@@ -852,6 +866,24 @@
     {/if}
   </main>
 </div>
+
+<StepsDialog
+  bind:task={splitting}
+  ondone={(change) => {
+    const id = splitId;
+    error = '';
+    notice = change.text;
+    undo = change;
+    undoDecision = id;
+    void run(() =>
+      recordDecision(week, {
+        id,
+        outcome: 'accepted',
+        action: 'split',
+      }).then(() => {}),
+    );
+  }}
+/>
 
 <style>
   .review {
