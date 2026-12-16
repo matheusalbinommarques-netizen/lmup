@@ -71,6 +71,59 @@ export function projectProgress(project: HeroProject, tasks: Task[]) {
   };
 }
 
+/** Projetos abertos; "ativo" é o aberto que não está pausado. */
+export const OPEN_PROJECT: HeroProject['status'][] = [
+  'em_andamento',
+  'planejando',
+  'pausado',
+];
+export const isOpenProject = (project: HeroProject) =>
+  OPEN_PROJECT.includes(project.status);
+export const isActiveProject = (project: HeroProject) =>
+  isOpenProject(project) && project.status !== 'pausado';
+
+/** A ordem da pessoa; projeto ainda sem lugar entra no fim, o mais novo por último. */
+export const sortProjects = (projects: HeroProject[]) =>
+  [...projects].sort(
+    (a, b) =>
+      (a.rank ?? Infinity) - (b.rank ?? Infinity) || (a.id ?? 0) - (b.id ?? 0),
+  ) as HeroProject[];
+
+/**
+ * Nova ordem dos projetos abertos depois de mudar a de alguns (`ids`). Os que
+ * não estão em `ids` (pausados, ou criados em outra aba) ficam onde estavam.
+ */
+export function mergeOrder(projects: HeroProject[], ids: number[]): number[] {
+  const current = sortProjects(projects.filter(isOpenProject)).map(
+    (project) => project.id!,
+  );
+  const moving = ids.filter(
+    (id, index) => current.includes(id) && ids.indexOf(id) === index,
+  );
+  const slots = new Set(moving);
+  let at = 0;
+  return current.map((id) => (slots.has(id) ? moving[at++] : id));
+}
+
+/**
+ * A próxima ação de um projeto: a primeira atividade que dá para fazer, na
+ * ordem das etapas. Fica de fora o que está feito, o que a pessoa deixou para
+ * "Algum dia" e o ritmo (rotina, repetição e revisão), que já tem o seu dia.
+ * Única regra para a central, a Evolução, o objetivo e a página do projeto.
+ */
+export function nextActivity(project: HeroProject, tasks: Task[]): Task | null {
+  const order = new Map(
+    (project.stages ?? []).map((stage, index) => [stage.id, index]),
+  );
+  const rank = (task: Task) =>
+    order.get(task.projectStageId ?? '') ?? order.size;
+  return (
+    finiteActivities(tasks)
+      .filter((task) => !isActivityDone(task) && !task.someday)
+      .sort((a, b) => rank(a) - rank(b) || (a.id ?? 0) - (b.id ?? 0))[0] ?? null
+  );
+}
+
 /** Rotina, recorrência ou revisão: contribui sempre, nunca conclui (§8.4.2). */
 export function isContinuousContribution(task: Task): boolean {
   return !!task.recurrence || !!task.routineId || !!task.reviewEnabled;

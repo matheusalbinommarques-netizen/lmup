@@ -48,7 +48,7 @@ test('projeto criado no navegador abre por URL interna e após recarga', async (
     .getByRole('button', { name: 'Criar projeto', exact: true })
     .click();
   const details = page.getByRole('link', {
-    name: 'Detalhes do projeto',
+    name: 'Projeto de teste de produção',
     exact: true,
   });
   await expect(details).toBeVisible();

@@ -310,7 +310,7 @@ test('conclusão real distingue bônus de projeto e desfaz os dois eventos junto
     .getByRole('button', { name: 'Criar projeto', exact: true })
     .click();
   await expect(
-    page.getByRole('link', { name: 'Detalhes do projeto', exact: true }),
+    page.getByRole('link', { name: 'Minha primeira entrega', exact: true }),
   ).toBeVisible();
   await create(
     page,

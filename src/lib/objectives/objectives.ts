@@ -14,6 +14,7 @@ import {
   finiteActivities,
   isActivityDone,
   isContinuousContribution,
+  nextActivity,
 } from '$services/projectRules';
 
 export type ObjectiveStatus = 'ativo' | 'pausado' | 'alcancado' | 'encerrado';
@@ -144,22 +145,6 @@ export type ObjectiveInput = {
 
 export const WINDOW_DAYS = 30;
 
-function nextTask(project: HeroProject, tasks: Task[]) {
-  const order = new Map(
-    (project.stages ?? []).map((stage, index) => [stage.id, index]),
-  );
-  const rank = (task: Task) =>
-    task.projectStageId && order.has(task.projectStageId)
-      ? order.get(task.projectStageId)!
-      : order.size;
-  // Próxima ação é avulsa: missões de rotina e recorrentes já têm o seu dia.
-  return (
-    tasks
-      .filter((task) => !task.completed && !task.routineId && !task.recurrence)
-      .sort((a, b) => rank(a) - rank(b) || (a.id ?? 0) - (b.id ?? 0))[0] ?? null
-  );
-}
-
 /**
  * Esforço, progresso e resultado de um objetivo, sempre separados:
  * - esforço: o que foi feito nos vínculos (conclusões e tempo medido), 30 dias;
@@ -237,7 +222,7 @@ export function objectiveView(
       const tasks = input.tasks.filter(
         (task) => task.projectId === project.id && !task.archived,
       );
-      const next = nextTask(project, tasks);
+      const next = nextActivity(project, tasks);
       // Mesma contagem da página do projeto (§8.4): só atividades finitas;
       // rotinas e recorrências contribuem com esforço, não com conclusão.
       const finite = finiteActivities(tasks);

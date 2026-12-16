@@ -591,6 +591,13 @@ export function validateBackup(input: unknown): JourneyBackup {
     )
       fail('encerramento de projeto inválido.');
     date(project.closedAt, 'projects.closedAt', true);
+    // Ordem e estimativa da pessoa (lote 4A), opcionais.
+    if (project.rank != null) integer(project.rank, 'projects.rank', 1);
+    if (project.effortLeft != null) {
+      const estimate = object(project.effortLeft, 'estimativa do projeto');
+      integer(estimate.extra, 'projects.effortLeft', 1);
+      date(estimate.at, 'projects.effortLeft.at');
+    }
   }
   for (const pet of lists.companions) {
     text(pet.name, 'companions.name');

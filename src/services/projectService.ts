@@ -2,7 +2,12 @@ import { db, type HeroProjectStatus } from './db';
 import { completeProjectIfReady } from './taskService';
 import { closureMark, reopenProjectForWork } from './projectLifecycle';
 import { calendarDate } from './calendar';
-import { finiteActivities, projectClosurePlan } from './projectRules';
+import {
+  finiteActivities,
+  mergeOrder,
+  projectClosurePlan,
+  sortProjects,
+} from './projectRules';
 import { grantReward, progressTransaction } from './rewardService';
 import { buildHeroModifiersFromOwned } from './gearService';
 import { setRoutineStatus } from './routineService';
@@ -25,8 +30,12 @@ export type CreateHeroProjectInput = {
   stages?: { id: string; title: string }[];
   /** Área opcional: 0 = Geral; null = sem área; ausente = não muda. */
   areaId?: number | null;
+  /** Minutos que faltam além das atividades; null apaga; ausente = não muda. */
+  extraEffort?: number | null;
   requestId?: string;
 };
+/** Teto da estimativa: 2.000 h. */
+export const MAX_EXTRA_EFFORT = 120_000;
 export async function saveHeroProject(
   input: CreateHeroProjectInput,
   id?: number,
@@ -53,6 +62,19 @@ export async function saveHeroProject(
     throw new Error(
       'Use até 50 etapas com nomes preenchidos e identificadores distintos.',
     );
+  const extra = input.extraEffort;
+  if (
+    extra != null &&
+    (!Number.isSafeInteger(extra) || extra < 0 || extra > MAX_EXTRA_EFFORT)
+  )
+    throw new Error('Estime até 2.000 horas para o que ainda falta detalhar.');
+  // `at` marca de quando é a estimativa: o detalhado depois desconta dela.
+  const estimate =
+    extra === undefined
+      ? {}
+      : {
+          effortLeft: extra ? { extra, at: new Date().toISOString() } : null,
+        };
   return db.transaction('rw', db.tables, async () => {
     const current = id ? await db.projects.get(id) : undefined;
     if (id && !current) throw new Error('O projeto não está mais disponível.');
@@ -94,6 +116,7 @@ export async function saveHeroProject(
         targetDate,
         stages,
         areaId: areaId ?? null,
+        ...estimate,
         updatedAt: new Date(),
         revision: (current.revision ?? 0) + 1,
       });
@@ -105,6 +128,7 @@ export async function saveHeroProject(
       targetDate,
       stages,
       areaId: areaId ?? null,
+      ...estimate,
       status: 'planejando',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -119,6 +143,24 @@ export async function saveHeroProject(
 }
 export async function createHeroProject(input: CreateHeroProjectInput) {
   return saveHeroProject(input);
+}
+/**
+ * Grava a ordem escolhida pela pessoa. Só `rank` muda: não mexe em revisão,
+ * estado, missões nem recompensa, e repetir a mesma ordem não grava nada.
+ * Devolve a ordem anterior dos mesmos projetos, para desfazer.
+ */
+export async function saveProjectOrder(ids: number[]): Promise<number[]> {
+  return db.transaction('rw', db.projects, async () => {
+    const projects = await db.projects.toArray();
+    const before = sortProjects(projects)
+      .map((project) => project.id!)
+      .filter((id) => ids.includes(id));
+    const order = mergeOrder(projects, ids);
+    for (const [index, id] of order.entries())
+      if (projects.find((project) => project.id === id)?.rank !== index + 1)
+        await db.projects.update(id, { rank: index + 1 });
+    return before;
+  });
 }
 export async function changeProjectStatus(
   id: number,

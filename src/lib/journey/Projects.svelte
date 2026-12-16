@@ -1,37 +1,62 @@
 <script lang="ts">
+  // Projetos (Fase 4, lote 4A): a central para comparar e decidir. A ordem é da
+  // pessoa; prazo, esforço, tempo e progresso aparecem separados.
+  import { onMount, tick } from 'svelte';
   import { guardUpdates } from './guardUpdates';
-  import { onMount } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
-  import {
-    finiteActivities,
-    isActivityDone,
-    projectProgress,
-  } from '$services/projectRules';
-  import { formatCalendar } from '$services/calendar';
-  import { changeProjectStatus } from '$services/projectService';
+  import type { DayPlan } from '$services/dayLoads';
   import type { HeroProject } from '$services/db';
-  import { remainingWork } from '$services/dayLoad';
-  import { minutesLabel } from '$services/capture';
+  import type { BoardProject } from '$services/projectBoard';
+  import {
+    changeProjectStatus,
+    saveProjectOrder,
+  } from '$services/projectService';
+  import { finiteActivities, isActivityDone } from '$services/projectRules';
+  import { dateKey } from '$services/rewardService';
+  import { dayLabel, sentence } from '$services/capture';
+  import { replanTask } from '$services/replan';
+  import { objectives } from '$lib/objectives/store';
+  import { boardOf, watchPlans } from './projectBoardData';
+  import { effortLabel, plural, shortDate } from './projectText';
+  import { newPlanId, type PlanUndo } from './planUndo';
   import ProjectForm from './ProjectForm.svelte';
-  import Card from '$lib/ui/Card.svelte';
+  import ProjectOverview from './ProjectOverview.svelte';
+  import ProjectRow from './ProjectRow.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import ContextMenu from '$lib/ui/ContextMenu.svelte';
+  import Dialog from '$lib/ui/Dialog.svelte';
   import Field from '$lib/ui/Field.svelte';
   import Icon from '$lib/ui/Icon.svelte';
-  import Dialog from '$lib/ui/Dialog.svelte';
-  let data = $state.raw<JourneySnapshot>();
-  let open = $state(false),
+
+  type View = 'active' | 'paused' | 'closed';
+  /** Com poucos projetos a busca só ocuparia espaço. */
+  const SEARCH_FROM = 8;
+  let data = $state.raw<JourneySnapshot>(),
+    plans = $state.raw<DayPlan[]>(),
+    today = $state(dateKey());
+  let view = $state<View>('active'),
     search = $state(''),
-    archived = $state(false),
+    ordering = $state(false),
+    expanded = $state<number | null>(null),
     error = $state(''),
     notice = $state(''),
+    undo = $state<PlanUndo | null>(null),
+    orderUndo = $state<{ ids: number[]; text: string } | null>(null),
     busy = $state(false),
-    archiveOpen = $state(false);
-  let selected = $state<HeroProject>();
+    formOpen = $state(false),
+    archiveOpen = $state(false),
+    dragId = $state<number | null>(null),
+    dropAt = $state<number | null>(null);
+  let selected = $state.raw<HeroProject>();
+  let list = $state<HTMLElement>();
   guardUpdates(() => !data || busy);
   onMount(() => {
     const sub = journeyQuery().subscribe({
       next: (value) => {
         data = value;
+        today = dateKey();
       },
       error: () => {
         error = 'Não foi possível ler seus projetos.';
@@ -39,193 +64,583 @@
     });
     return () => sub.unsubscribe();
   });
-  const projects = $derived(
-    data?.projects
-      .filter(
-        (project) =>
-          (project.status === 'arquivado') === archived &&
-          project.name
-            .toLocaleLowerCase('pt-BR')
-            .includes(search.toLocaleLowerCase('pt-BR')),
-      )
-      .sort((a, b) => (b.id ?? 0) - (a.id ?? 0)) ?? [],
+  $effect(() => watchPlans(today, (value) => (plans = value)));
+
+  const board = $derived(data && plans ? boardOf(data, plans, today) : null);
+  const matches = (project: HeroProject) =>
+    project.name
+      .toLocaleLowerCase('pt-BR')
+      .includes(search.trim().toLocaleLowerCase('pt-BR'));
+  const active = $derived(
+    board?.active.filter((row) => matches(row.project)) ?? [],
   );
-  async function archive() {
-    if (!selected?.id || busy) return;
+  const paused = $derived(
+    board?.paused.filter((row) => matches(row.project)) ?? [],
+  );
+  const stamp = (project: HeroProject) =>
+    new Date(
+      project.closedAt ?? project.updatedAt ?? project.createdAt,
+    ).getTime();
+  const closedAll = $derived(
+    data?.projects
+      .filter((project) => ['concluido', 'arquivado'].includes(project.status))
+      .sort((a, b) => stamp(b) - stamp(a)) ?? [],
+  );
+  const closed = $derived(closedAll.filter(matches));
+  const doneOf = (id: number) => {
+    const finite = finiteActivities(
+      data?.tasks.filter((task) => task.projectId === id) ?? [],
+    );
+    return {
+      done: finite.filter(isActivityDone).length,
+      total: finite.length,
+    };
+  };
+  const scale = $derived(
+    Math.max(1, ...(board?.active.map((row) => row.effort.total) ?? [])),
+  );
+  const tabs = $derived<{ key: View; label: string; count: number }[]>([
+    { key: 'active', label: 'Ativos', count: board?.active.length ?? 0 },
+    { key: 'paused', label: 'Pausados', count: board?.paused.length ?? 0 },
+    { key: 'closed', label: 'Encerrados', count: closedAll.length },
+  ]);
+  const movable = $derived(
+    view === 'active' && !search.trim() && (board?.active.length ?? 0) > 1,
+  );
+
+  function say(text: string) {
+    error = '';
+    undo = null;
+    orderUndo = null;
+    notice = text;
+  }
+  function fail(cause: unknown, fallback: string) {
+    notice = '';
+    error = cause instanceof Error ? cause.message : fallback;
+  }
+  /** Uma ação por vez; o erro aparece na tela e nada fica pela metade. */
+  async function run(action: () => Promise<void>, fallback: string) {
+    if (busy) return;
     busy = true;
     try {
-      await changeProjectStatus(selected.id, 'arquivado');
-      archiveOpen = false;
-      notice =
-        'Projeto arquivado. Missões, histórico e recompensas foram preservados.';
+      await action();
     } catch (cause) {
-      error =
-        cause instanceof Error ? cause.message : 'Não foi possível arquivar.';
+      fail(cause, fallback);
     } finally {
       busy = false;
     }
   }
+  const reorder = (ids: number[], text: string, undoable = true) =>
+    run(async () => {
+      const before = await saveProjectOrder(ids);
+      say(text);
+      if (undoable) orderUndo = { ids: before, text };
+    }, 'Não foi possível mudar a ordem. Nada foi alterado.');
+  async function moveTo(
+    row: BoardProject,
+    to: number,
+    control?: 'up' | 'down',
+  ) {
+    const ids = board!.active.map((item) => item.id);
+    const from = ids.indexOf(row.id);
+    const target = Math.max(0, Math.min(ids.length - 1, to));
+    if (busy || from < 0 || from === target) return;
+    ids.splice(target, 0, ...ids.splice(from, 1));
+    await reorder(ids, `“${row.project.name}” agora é o ${target + 1}º.`);
+    if (!control) return;
+    // A linha mudou de lugar: o foco acompanha, na seta que ainda serve.
+    for (let i = 0; i < 40 && board?.active[target]?.id !== row.id; i++)
+      await new Promise((done) => setTimeout(done, 25));
+    await tick();
+    const [up, down] = ['up', 'down'].map((key) =>
+      list?.querySelector<HTMLButtonElement>(
+        `[data-project="${row.id}"] [data-move="${key}"]`,
+      ),
+    );
+    const [same, other] = control === 'up' ? [up, down] : [down, up];
+    (same && !same.disabled ? same : other)?.focus();
+  }
+  function dragOver(event: DragEvent, row: BoardProject) {
+    if (dragId === null) return;
+    event.preventDefault();
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const below = event.clientY > box.top + box.height / 2;
+    dropAt = row.position - (below ? 0 : 1);
+  }
+  function endDrag() {
+    dragId = null;
+    dropAt = null;
+  }
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    const row = board?.active.find((item) => item.id === dragId);
+    const at = dropAt;
+    endDrag();
+    if (row && at !== null) void moveTo(row, at >= row.position ? at - 1 : at);
+  }
+  const dropMark = (row: BoardProject) =>
+    dragId === null || dropAt === null
+      ? null
+      : dropAt === row.position - 1
+        ? ('before' as const)
+        : dropAt === row.position && row.position === active.length
+          ? ('after' as const)
+          : null;
+  const place = (row: BoardProject, day: string) =>
+    run(async () => {
+      const id = newPlanId();
+      await replanTask(row.next!.taskId, day, id);
+      const text =
+        day === today
+          ? `“${row.next!.title}” está no dia de hoje.`
+          : sentence(`“${row.next!.title}” foi para ${dayLabel(day, today)}`);
+      say(text);
+      undo = { id, text };
+    }, 'Não foi possível planejar. Nada foi alterado.');
+  const status = (project: HeroProject, value: 'arquivado' | 'em_andamento') =>
+    run(async () => {
+      archiveOpen = false;
+      await changeProjectStatus(project.id!, value);
+      say(
+        value === 'arquivado'
+          ? 'Projeto arquivado. Missões, histórico e recompensas foram preservados.'
+          : `“${project.name}” voltou aos ativos, no lugar que tinha na ordem.`,
+      );
+    }, 'Não foi possível atualizar o projeto.');
+  function askArchive(project: HeroProject) {
+    selected = project;
+    archiveOpen = true;
+  }
+  function edit(project?: HeroProject) {
+    selected = project;
+    formOpen = true;
+  }
 </script>
 
+{#snippet more(project: HeroProject)}<ContextMenu
+    label={`Mais ações para ${project.name}`}
+    ><a href={`/projetos/${project.id}`}>Abrir projeto</a><Button
+      variant="quiet"
+      onclick={() => edit(project)}>Editar projeto</Button
+    ><Button variant="quiet" onclick={() => askArchive(project)}
+      >Arquivar</Button
+    ></ContextMenu
+  >{/snippet}
+
 <svelte:head><title>Projetos · Level Me Up</title></svelte:head>
-<header class="journey-heading">
-  <div>
-    <p class="lmu-eyebrow">Uma direção para seus passos</p>
+<div class="projects">
+  <header class="head">
     <h1>Projetos</h1>
-    <p>Transforme uma intenção em algo que você consegue começar.</p>
-  </div>
-  <Button
-    onclick={() => {
-      selected = undefined;
-      open = true;
-    }}><Icon name="plus" size={18} />Novo projeto</Button
-  >
-</header>
-<Field label="Buscar projeto" type="search" bind:value={search} />
-<div class="journey-filters">
-  <Button
-    variant="secondary"
-    aria-pressed={!archived}
-    onclick={() => {
-      archived = false;
-    }}>Meus projetos</Button
-  ><Button
-    variant="secondary"
-    aria-pressed={archived}
-    onclick={() => {
-      archived = true;
-    }}>Arquivados</Button
-  >
-</div>
-{#if error}<p role="alert" class="journey-error">{error}</p>{/if}
-<p role="status" class="journey-save-status">{notice}</p>
-{#if !data}<p>Abrindo seus projetos…</p>{:else}<div class="projects-grid">
-    {#each projects as project (project.id)}{@const tasks = data.tasks.filter(
-        (task) => task.projectId === project.id && !task.archived,
-      )}{@const finite = finiteActivities(tasks)}
-      {@const continuous = tasks.length - finite.length}
-      {@const work = remainingWork(
-        finite.filter((task) => !isActivityDone(task)),
-        data.occurrences,
-      )}
-      {@const progress = projectProgress(project, finite)}<Card
-        class="project-list-card"
-        ><p class="lmu-eyebrow">
-          {{
-            planejando: 'Planejando',
-            em_andamento: 'Em andamento',
-            pausado: 'Pausado',
-            concluido: 'Concluído',
-            arquivado: 'Arquivado',
-          }[project.status]}
+    <Button onclick={() => edit()}
+      ><Icon name="plus" size={18} />Novo projeto</Button
+    >
+  </header>
+  {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
+  {#if !data || !board}<p>Abrindo seus projetos…</p>
+  {:else if !data.projects.length}
+    <section class="first">
+      <ApprovedIcon name="projetos_navegacao" size={48} />
+      <div>
+        <h2>O que você quer construir?</h2>
+        <p>
+          Projeto é o que leva mais de um dia. Basta um nome para começar;
+          etapas, prazo e durações entram quando ajudarem.
         </p>
-        <h2>
-          <a class="project-name" href={`/projetos/${project.id}`}
-            >{project.name}</a
-          >
-        </h2>
-        <p class="lmu-muted">
-          {project.vision || 'Um resultado para construir, passo a passo.'}
-        </p>
-        <p class="lmu-hint">
-          {project.areaId == null
-            ? 'Sem área'
-            : project.areaId === 0
-              ? 'Geral'
-              : (data.areas.find((area) => area.id === project.areaId)?.nome ??
-                'Sem área')} · {formatCalendar(project.targetDate)} · {finite.filter(
-            isActivityDone,
-          ).length}/{finite.length}
-          missões{continuous
-            ? ` · ${continuous} ${continuous === 1 ? 'rotina' : 'rotinas'}`
-            : ''} ·
-          {project.stages?.length ?? 0} etapas
-        </p>
-        {#if work.count && !['concluido', 'arquivado'].includes(project.status)}<p
-            class="project-left"
-          >
-            Falta <strong>{minutesLabel(work.minutes)}</strong>{work.planned
-              ? ` · ${minutesLabel(work.planned)} já com dia`
-              : ' · nada com dia ainda'}{work.noDuration
-              ? ` · ${work.noDuration} sem duração`
-              : ''}
-          </p>{/if}
-        <progress
-          value={progress.value}
-          max={progress.max}
-          aria-label={`${progress.label}: ${project.name}`}
-        ></progress><a
-          class="journey-link"
-          href={`/projetos/${project.id}`}
-          aria-label="Detalhes do projeto"
-          >Abrir projeto<Icon name="arrow" size={18} /></a
-        >{#if project.status !== 'arquivado'}<div class="journey-actions">
-            <Button
-              variant="quiet"
-              onclick={() => {
-                selected = project;
-                open = true;
-              }}>Editar projeto</Button
-            ><Button
-              variant="quiet"
-              onclick={() => {
-                selected = project;
-                archiveOpen = true;
-              }}>Arquivar</Button
-            >
-          </div>{/if}</Card
-      >{/each}
-  </div>
-  {#if !projects.length}<Card
-      ><div class="journey-empty">
-        <Icon name="projects" size={36} />
-        <h2>
-          {archived
-            ? 'Nenhum projeto arquivado.'
-            : 'O que você quer construir?'}
-        </h2>
-        <p class="lmu-muted">
-          Comece com um resultado possível e acrescente etapas quando precisar.
-        </p>
-        {#if !archived}<Button
-            variant="secondary"
+        <Button variant="secondary" onclick={() => edit()}
+          >Criar meu primeiro projeto</Button
+        >
+      </div>
+    </section>
+  {:else}
+    {#if board.active.length}<ProjectOverview {board} />{/if}
+
+    <div class="bar">
+      <div class="tabs" role="group" aria-label="Quais projetos mostrar">
+        {#each tabs as tab (tab.key)}<button
+            type="button"
+            aria-pressed={view === tab.key}
             onclick={() => {
-              selected = undefined;
-              open = true;
-            }}>Criar meu primeiro projeto</Button
-          >{/if}
-      </div></Card
-    >{/if}{/if}<ProjectForm
-  bind:open
+              view = tab.key;
+              ordering = false;
+            }}>{tab.label} <span>{tab.count}</span></button
+          >{/each}
+      </div>
+      {#if data.projects.length >= SEARCH_FROM}<div class="search">
+          <Field
+            label="Buscar projeto"
+            type="search"
+            bind:value={search}
+            placeholder="Buscar projeto"
+          />
+        </div>{/if}
+      {#if movable}<button
+          type="button"
+          class="order-toggle"
+          aria-pressed={ordering}
+          onclick={() => (ordering = !ordering)}
+          >{ordering ? 'Pronto' : 'Mudar a ordem'}</button
+        >{/if}
+    </div>
+
+    <div class="notice" class:shown={!!notice}>
+      <UndoNotice
+        bind:notice
+        bind:undo
+        onerror={(text) => (error = text)}
+      />{#if orderUndo && orderUndo.text === notice}<Button
+          variant="quiet"
+          size="s"
+          disabled={busy}
+          onclick={() =>
+            reorder(orderUndo!.ids, 'A ordem voltou ao que era.', false)}
+          >Desfazer ordem</Button
+        >{/if}
+    </div>
+
+    {#if view === 'active'}
+      {#if active.length}<div class="columns" aria-hidden="true">
+          <span>Ordem</span><span>Projeto</span><span>Próxima ação</span><span
+            >Falta fazer <span class="keys"
+              ><i class="dated"></i>com dia <i></i>sem dia</span
+            ></span
+          ><span>Prazo e tempo livre</span><span></span>
+        </div>
+        <ol class="rows" bind:this={list}>
+          {#each active as row (row.id)}<ProjectRow
+              {row}
+              {scale}
+              {today}
+              {movable}
+              {ordering}
+              {busy}
+              last={row.position === board.active.length}
+              task={data.tasks.find((task) => task.id === row.next?.taskId)}
+              objective={$objectives.find((item) =>
+                item.projectIds.includes(row.id),
+              )}
+              expanded={expanded === row.id}
+              dragging={dragId === row.id}
+              drop={dropMark(row)}
+              onmove={(to, control) => moveTo(row, to, control)}
+              ontoggle={() => (expanded = expanded === row.id ? null : row.id)}
+              onplace={(day) => place(row, day)}
+              onedit={() => edit(row.project)}
+              onarchive={() => askArchive(row.project)}
+              ondragstart={(event) => {
+                dragId = row.id;
+                event.dataTransfer?.setData('text/plain', row.project.name);
+                if (event.dataTransfer)
+                  event.dataTransfer.effectAllowed = 'move';
+              }}
+              ondragend={endDrag}
+              ondragover={(event) => dragOver(event, row)}
+              ondrop={drop}
+            />{/each}
+        </ol>
+      {:else}<p class="none">
+          {search.trim()
+            ? 'Nenhum projeto ativo com esse nome.'
+            : 'Nenhum projeto ativo agora.'}
+        </p>{/if}
+    {:else if view === 'paused'}
+      {#if paused.length}<ul class="simple">
+          {#each paused as row (row.id)}<li>
+              <div>
+                <h2><a href={`/projetos/${row.id}`}>{row.project.name}</a></h2>
+                <p>
+                  <span>{row.areaName}</span>{#if row.activities.total}<span
+                      >{row.activities.done} de {plural(
+                        row.activities.total,
+                        'atividade feita',
+                        'atividades feitas',
+                      )}</span
+                    >{/if}{#if row.effort.total}<span
+                      >falta {effortLabel(row)}</span
+                    >{/if}{#if row.deadline}<span
+                      >prazo {shortDate(row.deadline, today)}</span
+                    >{/if}
+                </p>
+              </div>
+              <div class="simple-tools">
+                <Button
+                  variant="secondary"
+                  size="s"
+                  disabled={busy}
+                  aria-label={`Retomar ${row.project.name}`}
+                  onclick={() => status(row.project, 'em_andamento')}
+                  >Retomar</Button
+                >{@render more(row.project)}
+              </div>
+            </li>{/each}
+        </ul>{:else}<p class="none">
+          {search.trim()
+            ? 'Nenhum projeto pausado com esse nome.'
+            : 'Nenhum projeto pausado. Você pausa na página do projeto.'}
+        </p>{/if}
+    {:else if closed.length}<ul class="simple">
+        {#each closed as project (project.id)}{@const count = doneOf(
+            project.id!,
+          )}
+          <li>
+            <div>
+              <h2><a href={`/projetos/${project.id}`}>{project.name}</a></h2>
+              <p>
+                <span
+                  >{project.status === 'concluido' ? 'Concluído' : 'Arquivado'} em
+                  {shortDate(dateKey(new Date(stamp(project))), today)}</span
+                >{#if count.total}<span
+                    >{count.done} de {plural(
+                      count.total,
+                      'atividade feita',
+                      'atividades feitas',
+                    )}</span
+                  >{/if}
+              </p>
+            </div>
+            {#if project.status !== 'arquivado'}{@render more(project)}{/if}
+          </li>{/each}
+      </ul>{:else}<p class="none">
+        {search.trim()
+          ? 'Nenhum projeto encerrado com esse nome.'
+          : 'Projeto concluído ou arquivado aparece aqui.'}
+      </p>{/if}
+  {/if}
+</div>
+
+<ProjectForm
+  bind:open={formOpen}
   project={selected}
-  onSaved={() => {
-    notice = 'Projeto salvo neste navegador.';
-  }}
+  onSaved={() => say('Projeto salvo neste navegador.')}
 /><Dialog
   bind:open={archiveOpen}
   dismissible={!busy}
   title="Arquivar projeto?"
   description="O projeto sai da lista principal. Suas missões, vínculos, histórico e recompensas continuam guardados; você pode restaurá-lo depois."
   ><div class="journey-actions">
-    <Button
-      variant="quiet"
-      onclick={() => {
-        archiveOpen = false;
-      }}>Cancelar</Button
-    ><Button variant="secondary" loading={busy} onclick={archive}
+    <Button variant="quiet" onclick={() => (archiveOpen = false)}
+      >Cancelar</Button
+    ><Button
+      variant="secondary"
+      loading={busy}
+      onclick={() => selected && status(selected, 'arquivado')}
       >Arquivar projeto</Button
     >
   </div></Dialog
 >
 
 <style>
-  .project-left {
+  .projects {
+    --project-grid: 64px minmax(0, 1.35fr) minmax(0, 1.25fr) minmax(0, 0.95fr)
+      minmax(0, 1.15fr) 138px;
+    display: grid;
+    gap: 16px;
+    container: projects / inline-size;
+    max-width: 1240px;
+    padding: 12px 16px 48px;
+    color: var(--lmu-text);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  h1 {
     margin: 0;
-    font-size: 0.9rem;
+    font: 500 2.5rem/1.1 var(--lmu-display);
+    color: #fff1d6;
+  }
+  .first {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 18px 20px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 10px;
+    background: var(--lmu-surface);
+  }
+  .first h2 {
+    margin: 0;
+    font: 500 1.5rem/1.2 var(--lmu-display);
+    color: #f1ead6;
+  }
+  .first p {
+    margin: 6px 0 12px;
+    max-width: 60ch;
+    color: #c9d3cc;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .tabs button,
+  .order-toggle {
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: #c9d3cc;
+    font: 600 0.9375rem var(--lmu-font);
+    cursor: pointer;
+  }
+  .tabs span {
+    margin-left: 2px;
+    color: var(--lmu-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .tabs button[aria-pressed='true'] {
+    border-bottom-color: var(--lmu-action);
+    color: var(--lmu-text);
+  }
+  .tabs button:hover,
+  .order-toggle:hover {
+    color: var(--lmu-action);
+  }
+  .order-toggle {
+    display: none;
+    margin-left: auto;
+    font-size: 0.875rem;
+  }
+  .search {
+    flex: 0 1 260px;
+    margin-left: auto;
+  }
+  .search :global(label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .notice {
+    display: none;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+  }
+  .notice.shown {
+    display: flex;
+  }
+  .notice :global(.journey-save-status) {
+    margin: 0;
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: var(--project-grid);
+    align-items: end;
+    gap: 0 20px;
+    padding: 0 8px 8px;
+    border-bottom: 1px solid var(--lmu-line);
+    font-size: 0.75rem;
+    color: var(--lmu-muted);
+  }
+  .keys {
+    white-space: nowrap;
+  }
+  .keys i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 0 6px;
+    border-radius: 2px;
+    background: #4d655e;
+  }
+  .keys .dated {
+    background: var(--lmu-positive);
+  }
+  .rows,
+  .simple {
+    list-style: none;
+    margin: -16px 0 0;
+    padding: 0;
+  }
+  .simple {
+    margin: 0;
+    border-top: 1px solid var(--lmu-line);
+  }
+  .simple li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 8px;
+    border-bottom: 1px solid var(--lmu-raised);
+  }
+  .simple h2 {
+    margin: 0;
+    font: 600 1.0625rem/1.35 var(--lmu-font);
+    overflow-wrap: anywhere;
+  }
+  .simple a {
+    color: var(--lmu-text);
+    text-decoration: none;
+  }
+  .simple a:hover {
+    color: var(--lmu-action);
+    text-decoration: underline;
+  }
+  .simple p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 4px 0 0;
+    font-size: 0.8125rem;
     color: var(--lmu-muted);
     font-variant-numeric: tabular-nums;
   }
-  .project-left strong {
-    color: var(--lmu-text);
+  .simple-tools {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .none {
+    margin: 0;
+    padding: 24px 8px;
+    color: var(--lmu-muted);
+  }
+  /* Em telas menores, um cartão curto por projeto, na mesma ordem de leitura. */
+  @media (max-width: 900px) {
+    .projects {
+      padding: 8px 0 32px;
+    }
+  }
+  @container projects (max-width: 54rem) {
+    h1 {
+      font-size: 2rem;
+    }
+    .columns {
+      display: none;
+    }
+    .rows {
+      margin: 0;
+      border-top: 1px solid var(--lmu-line);
+    }
+    .order-toggle {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 6px 0;
+    }
+    .tabs button {
+      min-height: 44px;
+      padding: 6px 8px;
+    }
+    .search {
+      flex: 1 1 10rem;
+      margin-left: 0;
+    }
+    .first {
+      align-items: flex-start;
+    }
   }
 </style>

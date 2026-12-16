@@ -404,6 +404,13 @@ export interface HeroProject {
   /** Como foi encerrado (§8.4): conclusão automática ou resultado alcançado. */
   closure?: 'auto' | 'result';
   closedAt?: string;
+  /** Lugar na ordem escolhida pela pessoa (lote 4A); ausente = no fim. */
+  rank?: number;
+  /**
+   * O que ainda falta além das atividades listadas, estimado em `at`. O que
+   * for detalhado depois de `at` desconta daqui (`extraEffort`).
+   */
+  effortLeft?: { extra: number; at: string } | null;
 }
 
 export type ActivityKind =

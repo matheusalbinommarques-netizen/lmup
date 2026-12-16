@@ -14,7 +14,10 @@ import { completeTask } from './taskService';
 import { changeToday } from './dailyPlanningService';
 import { readJourneySnapshot } from './journeyQuery';
 import { readDayPlans } from './dayLoads';
-import { dayLoad, remainingWork, stalledRows } from './dayLoad';
+import { dayLoad, stalledRows } from './dayLoad';
+import { projectBoard } from './projectBoard';
+import { createHeroProject } from './projectService';
+import type { EvolutionInput } from './evolution';
 import { saveWeekCapacity } from './capacity';
 import { setTaskDay } from './inbox';
 import { moveToDay } from './week';
@@ -173,13 +176,19 @@ describe('carga do dia', () => {
 
 describe('o que falta num projeto', () => {
   it('usa o restante do que começou e conta cada missão uma vez', async () => {
+    const projectId = await createHeroProject({ name: 'Projeto' });
     const partial = await create('Ler', {
+      projectId,
       estimatedMinutes: 40,
       plannedDate: TODAY,
       tracking: { method: 'time', target: 40 },
     });
-    await create('Escrever', { estimatedMinutes: 30, plannedDate: FRIDAY });
-    await create('Sem dia', {});
+    await create('Escrever', {
+      projectId,
+      estimatedMinutes: 30,
+      plannedDate: FRIDAY,
+    });
+    await create('Sem dia', { projectId });
     const row = await ensureOccurrence(partial, TODAY);
     await recordProgress({
       occurrenceId: row.id,
@@ -189,13 +198,35 @@ describe('o que falta num projeto', () => {
       requestId: 'ler-parcial',
       expectedRevision: row.revision,
     });
-    const tasks = await db.tasks.toArray();
-    expect(remainingWork(tasks, await db.occurrences.toArray())).toEqual({
+    const plans = await readDayPlans(TODAY, 28);
+    const board = projectBoard(
+      {
+        profile: (await db.profile.get(1))!,
+        areas: [],
+        tasks: await db.tasks.toArray(),
+        events: [],
+        routines: [],
+        occurrences: await db.occurrences.toArray(),
+        projects: await db.projects.toArray(),
+        executionRecords: await db.executionRecords.toArray(),
+        plannedToday: [],
+      } as EvolutionInput,
+      plans,
+      TODAY,
+    );
+    expect(board.active[0].effort).toMatchObject({
       count: 3,
-      minutes: 30 + 30 + 15,
-      planned: 60,
+      total: 30 + 30 + 15,
+      week: 60,
+      undated: 15,
       noDuration: 1,
     });
+    // A conta fecha com a Semana: os mesmos dias, com os mesmos totais.
+    expect(board.active[0].effort.week).toBe(
+      plans
+        .slice(0, 7)
+        .reduce((sum, day) => sum + day.load.projects.minutes, 0) - 10, // o que já foi feito hoje conta no dia, não no que falta
+    );
   });
 });
 

@@ -221,7 +221,7 @@ describe('Evolução: projetos ativos', () => {
     expect(byId.get(1)?.staleDays).toBe(23);
     expect(byId.get(2)?.staleDays).toBeNull(); // 13 dias
     expect(byId.get(3)?.staleDays).toBeNull(); // concluiu há 5 dias
-    expect(byId.get(4)?.staleDays).toBeNull(); // pausado não é parado
+    expect(byId.has(4)).toBe(false); // pausado não é ativo nem parado
   });
 
   it('conclusão estornada não conta como ação no projeto', () => {
