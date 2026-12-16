@@ -83,6 +83,8 @@ async function seed(page: Page) {
 async function day(page: Page, label: string) {
   const region = page.getByRole('region', { name: label, exact: true });
   const toggle = region.locator('.fold-toggle');
+  // `count` não espera: antes de a Semana aparecer, o dia ficaria fechado.
+  await expect(region).toBeVisible();
   if (
     (await toggle.count()) &&
     (await toggle.getAttribute('aria-expanded')) === 'false'
