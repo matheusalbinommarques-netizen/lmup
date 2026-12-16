@@ -70,3 +70,100 @@ export function projectProgress(project: HeroProject, tasks: Task[]) {
     label: 'Etapas concluídas',
   };
 }
+
+/** Rotina, recorrência ou revisão: contribui sempre, nunca conclui (§8.4.2). */
+export function isContinuousContribution(task: Task): boolean {
+  return !!task.recurrence || !!task.routineId || !!task.reviewEnabled;
+}
+/**
+ * Atividades finitas do projeto (§8.4.2): missões não arquivadas sem
+ * recorrência, rotina ou revisão. Única fonte para conclusão, bônus e estorno.
+ */
+export function finiteActivities(tasks: Task[]): Task[] {
+  return tasks.filter(
+    (task) => !task.archived && !isContinuousContribution(task),
+  );
+}
+export function isActivityDone(task: Task): boolean {
+  return !!task.completed || task.status === 'completed';
+}
+/**
+ * XP-base do bônus (P2): 10% + equipamento sobre o XP do primeiro recibo de
+ * cada atividade finita informada. Quem chama escolhe quais entram: todas na
+ * conclusão automática, só as concluídas no encerramento por resultado.
+ */
+export function projectBonusBaseXp(
+  finite: Task[],
+  events: ActivityEvent[],
+  extraFraction: number,
+): number {
+  const budget = projectRewardTasks(finite, events);
+  return Math.floor(
+    getProjectBaseXp(budget) *
+      (getProjectDifficultyInfoForTasks(budget).bonusXpFraction +
+        extraFraction),
+  );
+}
+export type ClosureLink = {
+  /** `routine:{id}` ou `task:{id}`; chave da escolha no encerramento. */
+  key: string;
+  kind: 'routine' | 'mission';
+  title: string;
+  routineId?: string;
+  taskId?: number;
+};
+/**
+ * Rotinas ativas e missões contínuas avulsas ligadas ao projeto, para a
+ * escolha "Manter ativa" / "Encerrar junto" (P4). Rotinas já pausadas ou
+ * arquivadas ficam de fora: não há o que encerrar.
+ */
+export function closureLinks(
+  tasks: Task[],
+  routines: { id: string; name: string; status: string }[],
+): ClosureLink[] {
+  const links: ClosureLink[] = [];
+  for (const task of tasks) {
+    if (task.archived || !isContinuousContribution(task)) continue;
+    if (task.routineId) {
+      const routine = routines.find((row) => row.id === task.routineId);
+      if (
+        routine?.status === 'active' &&
+        !links.some((link) => link.routineId === routine.id)
+      )
+        links.push({
+          key: `routine:${routine.id}`,
+          kind: 'routine',
+          title: routine.name,
+          routineId: routine.id,
+        });
+      continue;
+    }
+    links.push({
+      key: `task:${task.id}`,
+      kind: 'mission',
+      title: task.title,
+      taskId: task.id,
+    });
+  }
+  return links;
+}
+/**
+ * O que "Encerrar com resultado alcançado" fará (P3/P4): finitas feitas
+ * (base do bônus), pendentes que serão arquivadas e vínculos contínuos.
+ * Mesma função para a prévia da tela e para o serviço.
+ */
+export function projectClosurePlan(
+  tasks: Task[],
+  routines: { id: string; name: string; status: string }[],
+  events: ActivityEvent[],
+  extraFraction: number,
+) {
+  const finite = finiteActivities(tasks);
+  const done = finite.filter(isActivityDone);
+  return {
+    done,
+    pending: finite.filter((task) => !isActivityDone(task)),
+    links: closureLinks(tasks, routines),
+    bonusBaseXp: projectBonusBaseXp(done, events, extraFraction),
+  };
+}

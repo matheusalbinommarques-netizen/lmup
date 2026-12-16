@@ -11,10 +11,12 @@ import {
 } from './rewardService';
 import { buildHeroModifiersFromOwned } from './gearService';
 import {
-  getProjectBaseXp,
-  getProjectDifficultyInfoForTasks,
-  projectRewardTasks,
+  finiteActivities,
+  isActivityDone,
+  isContinuousContribution,
+  projectBonusBaseXp,
 } from './projectRules';
+import { reopenClosedProject } from './projectLifecycle';
 import { addCalendarDays } from './calendar';
 import { dateKey } from './rewardService';
 import { reviewDueDate as dueDateForReview } from './reviewRules';
@@ -71,7 +73,8 @@ export async function previewTaskUndo(taskId: number, eventId?: string) {
     const project = task.projectId
       ? await db.projects.get(task.projectId)
       : undefined;
-    if (!remains && project?.rewardGranted) {
+    // Contribuição contínua nunca estorna o bônus do projeto (P6).
+    if (!remains && project?.rewardGranted && !isContinuousContribution(task)) {
       if (!project.rewardEventId)
         throw new Error('O bônus legado não permite correção exata.');
       const source = await db.activityEvents.get(project.rewardEventId);
@@ -91,35 +94,29 @@ export async function completeProjectIfReady(
 ): Promise<ActivityEvent | null> {
   return progressTransaction(async () => {
     const project = await db.projects.get(projectId);
+    // Encerrado (inclusive por resultado, sem recibo) não recebe complemento (P5).
     if (
       !project ||
       project.rewardGranted ||
-      ['pausado', 'arquivado'].includes(project.status)
+      ['pausado', 'arquivado', 'concluido'].includes(project.status)
     )
       return null;
-    const tasks = (
-      await db.tasks.where('projectId').equals(projectId).toArray()
-    ).filter((task) => !task.archived);
-    if (
-      !tasks.length ||
-      !tasks.every((task) => task.completed || task.status === 'completed')
-    )
-      return null;
+    // P1: só atividades finitas decidem; rotinas nunca são requisito.
+    const finite = finiteActivities(
+      await db.tasks.where('projectId').equals(projectId).toArray(),
+    );
+    if (!finite.length || !finite.every(isActivityDone)) return null;
     if (
       project.stages?.some(
-        (stage) => !tasks.some((task) => task.projectStageId === stage.id),
+        (stage) => !finite.some((task) => task.projectStageId === stage.id),
       )
     )
       return null;
     const mods = await buildHeroModifiersFromOwned();
-    const budgetTasks = projectRewardTasks(
-      tasks,
+    const bonus = projectBonusBaseXp(
+      finite,
       await db.activityEvents.toArray(),
-    );
-    const bonus = Math.floor(
-      getProjectBaseXp(budgetTasks) *
-        (getProjectDifficultyInfoForTasks(budgetTasks).bonusXpFraction +
-          mods.projectBonusExtraFraction),
+      mods.projectBonusExtraFraction,
     );
     if (bonus <= 0) return null;
     const result = await grantReward({
@@ -132,6 +129,8 @@ export async function completeProjectIfReady(
       status: 'concluido',
       rewardGranted: true,
       rewardEventId: result.event.id,
+      closure: 'auto',
+      closedAt: new Date().toISOString(),
       updatedAt: new Date(),
       revision: (project.revision ?? 0) + 1,
     });
@@ -397,22 +396,16 @@ export async function undoTask(
     const remainsCompleted = reviewUndo && (before?.completed ?? !!previous);
     const projectId = source.projectId ?? task.projectId;
     const project = projectId ? await db.projects.get(projectId) : undefined;
-    const ids = [source.id];
-    let reversedProject = false;
-    if (!remainsCompleted && projectId) {
-      if (project?.rewardGranted && !project.rewardEventId)
-        throw new Error(
-          'O bônus deste projeto é antigo e não tem registro suficiente para um estorno seguro.',
-        );
-      const bonus = (
-        await db.activityEvents.where('projectId').equals(projectId).toArray()
-      ).find((event) => event.kind === 'project' && !event.reversedAt);
-      if (bonus) {
-        ids.push(bonus.id);
-        reversedProject = true;
-      }
-    }
-    await revokeRewards(ids);
+    // P6/P7: só a atividade finita reabre o projeto e estorna o bônus.
+    const reopenProject =
+      !remainsCompleted &&
+      !!project?.rewardGranted &&
+      !isContinuousContribution(task);
+    if (reopenProject && !project!.rewardEventId)
+      throw new Error(
+        'O bônus deste projeto é antigo e não tem registro suficiente para um estorno seguro.',
+      );
+    await revokeRewards([source.id]);
     const started = before
       ? (before.reviewStartedAt ?? task.createdAt)
       : (previous?.occurredAt ?? task.createdAt);
@@ -447,17 +440,7 @@ export async function undoTask(
         : {}),
       updatedAt: new Date(),
     });
-    if (project && reversedProject)
-      await db.projects.update(project.id!, {
-        status: ['arquivado', 'pausado'].includes(project.status)
-          ? project.status
-          : 'em_andamento',
-        rewardGranted: false,
-        rewardEventId: null,
-        rewardRevision: (project.rewardRevision ?? 0) + 1,
-        revision: (project.revision ?? 0) + 1,
-        updatedAt: new Date(),
-      });
+    if (reopenProject) await reopenClosedProject(project!);
   });
 }
 
@@ -544,25 +527,15 @@ async function undoOccurrence(task: Task, source: ActivityEvent) {
     .sort((a, b) => b.sequence - a.sequence);
   const projectId = source.projectId ?? task.projectId;
   const project = projectId ? await db.projects.get(projectId) : undefined;
-  const ids = [source.id];
-  if (!remaining.length && project?.rewardGranted) {
-    if (!project.rewardEventId)
-      throw new Error(
-        'O bônus antigo deste projeto não permite estorno seguro.',
-      );
-    ids.push(project.rewardEventId);
-  }
-  await revokeRewards(ids);
-  if (ids.length > 1 && project)
-    await db.projects.update(project.id!, {
-      rewardGranted: false,
-      rewardEventId: null,
-      rewardRevision: (project.rewardRevision ?? 0) + 1,
-      revision: (project.revision ?? 0) + 1,
-      status: ['arquivado', 'pausado'].includes(project.status)
-        ? project.status
-        : 'em_andamento',
-    });
+  // Ocorrência de rotina é contribuição contínua: não estorna o projeto (P6).
+  const reopenProject =
+    !remaining.length &&
+    !!project?.rewardGranted &&
+    !isContinuousContribution(task);
+  if (reopenProject && !project!.rewardEventId)
+    throw new Error('O bônus antigo deste projeto não permite estorno seguro.');
+  await revokeRewards([source.id]);
+  if (reopenProject) await reopenClosedProject(project!);
   const latest = remaining[0];
   await db.tasks.update(task.id!, {
     completed: !!latest,

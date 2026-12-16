@@ -121,6 +121,8 @@ describe('Evolução: projetos ativos', () => {
           task(11, { projectId: 1, projectStageId: 'a', completed: true }),
           task(12, { projectId: 1, projectStageId: 'a' }),
           task(13, { projectId: 1, archived: true }),
+          // Rotina do projeto: contribui, mas não entra na contagem (§8.4).
+          task(14, { projectId: 1, routineId: 'r' }),
         ],
       }),
       TODAY,
@@ -130,6 +132,7 @@ describe('Evolução: projetos ativos', () => {
       areaName: 'Casa',
       done: 1,
       total: 3,
+      routines: 1,
       next: { taskId: 12, title: 'Missão 12' },
       when: null,
     });

@@ -2,6 +2,9 @@
   import { gameLayer } from '$services/gameLayer';
   import { guardUpdates } from './guardUpdates';
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
+  import ObjectivesSection from '$lib/objectives/ObjectivesSection.svelte';
+  import ObjectiveDetail from '$lib/objectives/ObjectiveDetail.svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { evolutionView } from '$services/evolution';
   import { planTask } from '$services/journeyService';
@@ -58,6 +61,20 @@
         )
       : null,
   );
+  // Objetivos (Fase 2b): seção da Evolução e página ?objetivo=<id>.
+  const objectiveId = $derived(page.url.searchParams.get('objetivo'));
+  const objectiveProps = $derived(
+    data && view
+      ? {
+          snapshot: data,
+          today,
+          focusKeys: view.focus.map((focus) => focus.key),
+          plannedTodayTaskIds: new Set(
+            todayView(data, today).planned.map((row) => row.taskId),
+          ),
+        }
+      : null,
+  );
   const short = (day: string) =>
     new Intl.DateTimeFormat('pt-BR', {
       day: 'numeric',
@@ -107,7 +124,10 @@
 </script>
 
 <svelte:head><title>Evolução · Level Me Up</title></svelte:head>
-<div class="evolution">
+{#if objectiveId && objectiveProps}<div class="evolution">
+    <ObjectiveDetail {...objectiveProps} id={objectiveId} />
+  </div>{/if}
+<div class="evolution" style:display={objectiveId ? 'none' : undefined}>
   <header class="evolution-head">
     <h1>Evolução</h1>
     <p>
@@ -202,6 +222,8 @@
         </div>{/if}
     </section>
 
+    {#if objectiveProps}<ObjectivesSection {...objectiveProps} />{/if}
+
     <section class="evolution-section" aria-labelledby="evolution-projects">
       <div class="evolution-section-head evolution-ruled">
         <h2 id="evolution-projects">Projetos ativos</h2>
@@ -251,7 +273,9 @@
                   >{:else}<span class="evolution-muted"
                     >{project.total
                       ? 'Todas concluídas'
-                      : 'Nenhuma missão ainda'}</span
+                      : project.routines
+                        ? 'Só rotinas por enquanto'
+                        : 'Nenhuma missão ainda'}</span
                   >{/if}
               </div>
               <div class="evolution-project-action">

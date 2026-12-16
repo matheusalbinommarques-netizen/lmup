@@ -2,6 +2,7 @@ import type { ActivityEvent, Area, HeroProject, Task } from './db';
 import type { ExecutionRecord, Occurrence } from './productivityTypes';
 import { addCalendarDays, calendarDate } from './calendar';
 import { wheelView, type WheelInput } from './lifeWheelService';
+import { finiteActivities, isActivityDone } from './projectRules';
 
 /**
  * Evolução (lote 4, design "LMUP Evolução" E1/E2/E4): leitura pura dos
@@ -37,6 +38,8 @@ export type EvolutionProject = {
   status: HeroProject['status'];
   done: number;
   total: number;
+  /** Rotinas e repetições ligadas ao projeto, fora da contagem. */
+  routines: number;
   next: { taskId: number; title: string } | null;
   /** 'today' = já está no dia de hoje; data = planejada; null = sem dia. */
   when: 'today' | string | null;
@@ -126,6 +129,8 @@ export function evolutionProjects(
         (task) => task.projectId === project.id && !task.archived,
       );
       const ids = new Set(tasks.map((task) => task.id));
+      // Mesma contagem da página do projeto (§8.4): só atividades finitas.
+      const finite = finiteActivities(tasks);
       const next = nextTask(project, tasks);
       const lastAction = [
         dayOf(project.createdAt),
@@ -151,8 +156,9 @@ export function evolutionProjects(
         name: project.name,
         areaName: areaLabel(project.areaId, input.areas),
         status: project.status,
-        done: tasks.filter((task) => task.completed).length,
-        total: tasks.length,
+        done: finite.filter(isActivityDone).length,
+        total: finite.length,
+        routines: tasks.length - finite.length,
         next: next ? { taskId: next.id!, title: next.title } : null,
         when: !next
           ? null

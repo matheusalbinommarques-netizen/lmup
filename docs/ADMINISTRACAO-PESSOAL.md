@@ -419,6 +419,20 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
 - Recuperação de **dados produzidos depois**: a N exporta os dados atuais em formato 4, sem objetivos, vínculos e avaliações (contados no aviso). A 6 importa e as demais tabelas ficam iguais às da N.
 - Não é reversão garantida: objetivos só voltam por um backup formato 5 numa versão ≥ N, e substituir ou apagar o banco continua sendo decisão do autor.
 
+**Volta da N+1 para a N, medida em 15/12** (builds reais N `924f6db6` e N+1 `38e4965c`, mesma origem, dados sintéticos criados pela interface da N+1; roteiro em `.claude/evidencias-reversao-n1`):
+
+- A N abre o mesmo banco, é usada (missão nova, projeto vinculado pausado) e as três tabelas ficam idênticas. O formato 5 exportado na N+1 ou na N volta na N, em banco vazio, sem diferença.
+- Reaberta, a N+1 mostra o objetivo, os três vínculos (projeto, rotina e missão avulsa) e as avaliações, e aceita uma nova.
+- Um projeto encerrado com resultado na N+1 atravessa a N (uso e backup) com os campos da §8.4 intactos; reabrir na N+1 restaura só as pendentes daquele encerramento.
+- **Limite:** reabrir esse projeto **dentro da N**, que não conhece a regra nova, não perde nenhuma missão, mas as pendentes continuam arquivadas, também depois de voltar à N+1. É preciso restaurá-las à mão.
+
+**Procedimento de volta e limitação aceita pelo autor (15/12).** Numa reversão da N+1 para a N, objetivos, vínculos, avaliações e encerramentos ficam guardados, e a limitação acima vale enquanto estas condições se mantiverem, todas medidas no mesmo roteiro (etapas 8 e 9):
+
+- nenhum registro é perdido: a contagem de missões do projeto não muda ao reabrir na N;
+- as pendentes continuam localizáveis em Missões › Ferramentas › Arquivadas, e "Restaurar", no menu da linha, devolve cada uma;
+- o bônus é estornado pelo recibo exato ao reabrir na N, e encerrar de novo na N+1 gera um recibo novo: um só ativo, os anteriores estornados;
+- para evitar o passo manual, reabra o projeto depois de voltar à N+1, que restaura sozinha as pendentes daquele encerramento.
+
 **Testes obrigatórios da release N:**
 
 - upgrade de um banco 6 sintético com todas as tabelas, sem perda (contagem e hash por tabela);
@@ -454,6 +468,7 @@ Por isso a N sai pequena e fica em uso antes da N+1. Uma eventual reversão cai 
   - um teste garante que os dois anúncios acompanham `db.verno`, então um build que migra o banco nunca passa pela trava sem querer;
   - incluir o 7 no `local-release-store.mjs` (e no agente instalado) **é** a autorização de migração do banco pessoal e fica para o autor.
 - **Liberação em 15/12/2026:** com a migração da release N autorizada pelo autor, `local-release-store.mjs` passou a aceitar 5, 6 e 7, com teste de publicação do 7, de volta ao 6 e de recusa do 8. O agente instalado recebe a mudança pelo `update-agent`, a partir da `main`. Os schemas 5 e 6 continuam publicáveis para recuperação.
+- **Migração do banco pessoal, concluída em 15/12/2026:** versão `4d15883d98cc783f` (merge `03426ac`, #135), publicada depois da cópia em formato 4 guardada fora do navegador. Nessa ordem: a versão nova ficou em espera com o banco ainda em 60; fechadas as abas e reaberto o app, o banco passou a 70, uma única vez. As 18 tabelas de dados anteriores ficaram com o mesmo conteúdo (hash por tabela) e `recoverySnapshots` ganhou a cópia `migration-v6`.
 - **PWA instalado:** uma instalação no schema 6 vê "Há uma nova versão com mudança de dados" (`compatible = false`) e não aplica a atualização sozinha. O caminho é o que o próprio app pede em Configurações: exportar um backup, fechar **todas** as abas do aplicativo e abrir de novo. O navegador ativa a versão nova quando a última aba fecha, e o upgrade roda uma vez, na primeira abertura.
 
 ### 8.3 Projetos e rotinas (decisão do autor, 08/12/2026)
@@ -471,9 +486,9 @@ Na Fase 2:
 
 **Antes de mexer em `completeProjectIfReady` ou em qualquer regra de bônus e estorno:** apresentar especificação direcionada que preserve investimentos, recibos e idempotência (§8.4). Hoje a conclusão automática exige todas as missões do projeto concluídas. Uma rotina conta como concluída depois da primeira ocorrência feita, então bloqueia enquanto nunca foi feita e pode liberar o bônus sozinha (correção de 08/12: a versão anterior desta frase dizia que ela nunca conclui). G1–G15 e a Economia 2.0 continuam fora.
 
-### 8.4 Especificação direcionada: conclusão de projeto, bônus e estorno (para aprovação)
+### 8.4 Especificação direcionada: conclusão de projeto, bônus e estorno (aprovada e implementada, §8.4.8)
 
-Esta seção atende à exigência da §8.3. Nada dela vira código antes da aprovação do autor. G1–G15, a Economia 2.0, a fração do bônus (10% + equipamento) e o valor das recompensas por missão continuam como estão.
+Esta seção atende à exigência da §8.3. O autor aprovou as regras e as decisões E1–E3; o que foi implementado está na §8.4.8. G1–G15, a Economia 2.0, a fração do bônus (10% + equipamento) e o valor das recompensas por missão continuam como estão.
 
 #### 8.4.1 Como funciona hoje (conferido no código e nos testes)
 
@@ -561,6 +576,15 @@ Reversão para uma versão sem a regra:
 
 Entra na release N+1 (2b), com a exibição da §8.3. Não depende do schema 7.
 
+#### 8.4.8 Implementado (09/12/2026, branch `feat/projeto-conclusao`)
+
+Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e estas precisões:
+
+- **E1, rotinas no encerramento:** rotinas e recorrentes do projeto não são encerradas automaticamente. O diálogo pergunta, para cada rotina ativa ou missão contínua avulsa, "Manter ativa" (padrão) ou "Encerrar junto" (pausa a rotina inteira; a missão contínua avulsa é arquivada, sem a marca). A escolha fica no `productivityAudit`. Reabrir não reativa o que foi encerrado por escolha explícita.
+- **P8, reabertura:** só as missões com `archivedByClosure` da revisão estornada voltam, pela mesma regra de "Restaurar": data planejada vencida vira "sem dia". Restaurar uma delas à mão limpa a marca e não reabre o projeto. Desfazer uma finita de projeto encerrado por resultado também devolve as pendentes, porque reabre o projeto.
+- **P5:** projeto "concluído" (inclusive por resultado, sem recibo) não recebe bônus depois.
+- **Onde:** `finiteActivities`, `projectBonusBaseXp`, `closureLinks` e `projectClosurePlan` em `projectRules.ts`; `closeProjectWithResult` em `projectService.ts`; `reopenClosedProject` em `projectLifecycle.ts`; botão e diálogo em `ProjectDetail.svelte`, sem termos de recompensa na camada Desligada. Testes em `projectClosure.test.ts`; `organizer.test.ts` passou a esperar que a rotina não conclua nem estorne.
+
 ## 9. Decisões técnicas ainda indispensáveis
 
 Só o que falta para começar a Fase 2. As decisões de produto D-01 a D-13 já estão tomadas.
@@ -616,6 +640,12 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      3. execução no Hoje como já é;
      4. avaliação de resultado, com "Recuou";
      5. passo de objetivos na revisão semanal.
+
+     **Implementada** no branch `feat/objetivos-telas` (15/12), à espera da avaliação da prévia:
+     - projetos, rotinas e missões avulsas (DT-3) vinculados nos dois sentidos; a missão de projeto ou rotina mostra o objetivo herdado;
+     - "Pôr no dia" e "Pôr na semana" (próximos 7 dias ou outra data) no objetivo, no projeto e na revisão, pelos serviços do Hoje e da Semana (`PlaceTask.svelte`);
+     - a revisão semanal mostra os objetivos ativos no passo "A próxima semana", opcional e sem passo novo: esforço, última avaliação, próximo passo e a mesma ficha de avaliação (`ReviewObjectives.svelte`, `AssessmentForm.svelte`);
+     - a lista de projetos e a Evolução contam só atividades finitas, como a página do projeto; rotinas aparecem à parte.
 
      Progresso do projeto pela §8.3, só na exibição: atividades finitas separadas de rotinas, etapas próprias, esforço, progresso e resultado separados.
 
