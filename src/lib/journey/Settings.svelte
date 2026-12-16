@@ -197,9 +197,13 @@
           'Cópia de antes da atualização gerada. Ela não tem o que foi feito depois.';
       } else {
         const omitted = await exportForPreviousVersion();
-        const left = omitted.objectives + omitted.reviews;
+        const left = omitted.objectives + omitted.reviews + omitted.recurrences;
         notice = left
-          ? `Arquivo para a versão anterior gerado. Ficaram de fora ${omitted.objectives} objetivo(s), ${omitted.links} vínculo(s) e ${omitted.reviews} avaliação(ões): guarde também um backup normal.`
+          ? `Arquivo para a versão anterior gerado. Ficaram de fora ${omitted.objectives} objetivo(s), ${omitted.links} vínculo(s) e ${omitted.reviews} avaliação(ões)${
+              omitted.recurrences
+                ? `; ${omitted.recurrences} missão(ões) com repetição mensal, por intervalo ou meta semanal vão pausadas`
+                : ''
+            }: guarde também um backup normal.`
           : 'Arquivo para a versão anterior gerado.';
       }
     } catch (cause) {

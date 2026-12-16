@@ -589,13 +589,13 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 
 #### 8.5.1 Decisões
 
-| Tema                          | Decisão                                                                                                                                                                                                             |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Disponibilidade               | Um total por dia da semana, com cópia entre dias e exceções por data. Zero é diferente de não informado. O início e o fim do dia (`dayHours`) são outro conceito e nunca geram disponibilidade                      |
-| Hábitos e metas na carga      | Hábito com dias entra na carga desses dias. Meta de frequência só entra quando planejada; as sessões ainda sem dia aparecem à parte na Semana (Lote C), sem contar de novo o já planejado e sem virar atraso diário |
-| Margem                        | Opcional e desligada. A reserva é parte do tempo disponível: o plano usa primeiro o tempo livre, depois a reserva, e só então passa. Nunca é descontada duas vezes                                                  |
-| Repetições (Lote C)           | O padrão (quando se repete) é separado do tratamento de quem não foi feito (não acumula, adiável, pendente até resolver, meta do período). Mudar a regra vale dali em diante                                        |
-| Várias execuções no mesmo dia | Proposta para metas de frequência: **conta no máximo uma sessão por dia**. As outras ficam registradas como esforço, sem nova recompensa, como já é hoje (`mission:<id>:<data>`)                                    |
+| Tema                     | Decisão                                                                                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disponibilidade          | Um total por dia da semana, com cópia entre dias e exceções por data. Zero é diferente de não informado. O início e o fim do dia (`dayHours`) são outro conceito e nunca geram disponibilidade                       |
+| Hábitos e metas na carga | Hábito com dias entra na carga desses dias. Meta de frequência só entra quando planejada; os dias que faltam aparecem à parte na Semana (Lote C), sem contar de novo o já planejado e sem virar atraso diário        |
+| Margem                   | Opcional e desligada. A reserva é parte do tempo disponível: o plano usa primeiro o tempo livre, depois a reserva, e só então passa. Nunca é descontada duas vezes                                                   |
+| Repetições (Lote C)      | O padrão (quando se repete) é separado do tratamento de quem não foi feito (não acumula, adiável, pendente até resolver, meta do período). Mudar a regra vale dali em diante                                         |
+| Metas de frequência      | Realizar em X **dias** por semana e fazer X **sessões** por semana são conceitos diferentes. Entra primeiro o de dias, escrito "X dias por semana"; várias execuções no mesmo dia contam um dia, sem nova recompensa |
 
 #### 8.5.2 Lote A: o que existe (branch `feat/planejamento-capacidade`)
 
@@ -608,29 +608,69 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 - **Dados:** campo opcional `profile.dayCapacity`, validado no backup. O schema continua 7.
 - **Volta para a versão anterior**, medida com os builds reais da 2b e deste lote no mesmo banco: a 2b abre, mantém as mudanças de dia, grava no perfil sem apagar o campo e só deixa de mostrar a comparação; ao voltar para esta versão, tudo reaparece.
 
-#### 8.5.3 Lote B: compatibilidade das repetições (análise; nada implementado)
+#### 8.5.3 Lote B: compatibilidade das repetições (branch `feat/recorrencias-compat`)
 
-**Precisa de schema novo no banco? Não.** A repetição fica dentro da missão (`tasks.recurrence`) e das versões do plano (`planVersions.definition`), sem índice próprio. O que muda é o que o app aceita ler.
+Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exporta e importa** as repetições novas; nenhuma tela as cria. O schema continua 7 e o backup, no formato 5: a repetição já vivia dentro da missão (`tasks.recurrence`) e das versões do plano, sem índice próprio.
 
-Medido em 15/12, com dados sintéticos, gravando cada forma direto no banco e usando as regras atuais, que são as mesmas da versão publicada:
+| O que se guarda                | Forma                                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mensal                         | `kind: 'monthly'` com `monthDay` (1 a 31) **ou** `weekday` + `nth` (1ª a 4ª, última); `every` em meses, opcional                                             |
+| Intervalo                      | `kind: 'interval'` com `everyDays`, contado sempre de `startDate`                                                                                            |
+| Meta semanal                   | `kind: 'frequency'` com `daysPerWeek`: **X dias por semana**, de domingo a sábado                                                                            |
+| O que fazer quando não é feita | `task.missedPolicy`, ao lado da repetição: ausente = fica aberta até a próxima (o de sempre); `expire` = só vale no dia; `keep` = pendente até ser resolvida |
 
-| Forma de guardar                                            | Na versão atual                                                                                                                                                           |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tipo novo em `recurrence.kind` (ex.: mensal)                | O app abre. A missão não aparece no dia, não conclui e não pode ser editada. O backup é exportado, mas **a importação recusa o arquivo inteiro** ("recorrência inválida") |
-| Campo novo **dentro** de `recurrence`, com tipo conhecido   | Funciona e o backup é aceito, mas **editar a missão apaga o campo**                                                                                                       |
-| Campo novo **ao lado**, na missão                           | Funciona, o backup é aceito e a edição preserva o campo                                                                                                                   |
-| Repetição nova só num campo ao lado, com `recurrence` vazio | A versão atual trata como missão única: **concluir encerra a missão para sempre**, sem aviso                                                                              |
+**Por que assim** (medido em 15/12 na versão atual): um tipo desconhecido em `recurrence.kind` deixa a missão parada e intacta; um campo desconhecido dentro de `recurrence` é apagado ao editar; um campo ao lado, na missão, é preservado; e uma repetição guardada só ao lado, com `recurrence` vazio, seria concluída para sempre.
 
-**Recomendação:**
+**Regras:**
 
-1. O **padrão** novo (mensal, intervalo, meta por período) entra em `recurrence.kind`. Numa versão antiga a missão fica parada e intacta, em vez de ser concluída por engano.
-2. O **tratamento do não realizado** vira campo opcional ao lado da repetição. Ausente significa o comportamento de hoje, então nada existente muda.
-3. O backup continua no formato 5: sem repetição nova, o arquivo segue valendo nos dois sentidos.
-4. **Publicar primeiro a versão que lê** (Lote B, sem tela) e só depois a que cria (Lote C), como na N e N+1. Assim, voltar uma versão não perde nem esconde nada.
+- **Dia 31** cai no último dia dos meses curtos e volta ao 31: o dia escolhido nunca é alterado.
+- **Intervalo** é contado das datas planejadas. Concluir com atraso ou usar "fazer hoje" não move a próxima.
+- **A regra do não feito é a que valia na data de cada ocorrência** (versão do plano). Mudar a repetição vale dali em diante; o que já estava pendente continua pendente. Só o nome corrigido aparece também nas ocorrências ainda abertas.
+- **Pendente até resolver:** cada data é uma ocorrência, com a própria conclusão e o próprio recibo. A próxima não substitui a anterior. Sai da lista quando é concluída ou dispensada; "tirar de hoje" só adia. Nada é criado antes de a missão existir nem durante uma pausa; o que já estava pendente volta ao retomar.
+- **Meta:** não ocupa dia nenhum até ser planejada, não entra na carga e não vira atraso. `weekGoal` (`frequency.ts`) conta os dias diferentes com conclusão. Várias execuções no mesmo dia são um dia. Uma meta por **sessões** seria outro campo, sem reinterpretar este.
+- **Recompensa:** nenhuma regra mudou. Vale uma por ocorrência (`mission:<id>:<data>`), com o mesmo valor de qualquer missão do mesmo esforço. Cumprir a meta não concede nada e passar dela não bloqueia nada. A conquista de dias seguidos ignora metas, porque três dias por semana não são uma sequência.
+- **Fim da repetição:** `recurrence.endDate`, opcional em qualquer tipo, é o último dia em que ela vale. Depois dele nada novo aparece, mas o que ficou aberto continua aberto (inclusive no tratamento padrão, que sem uma próxima não é substituído). Esta versão só lê e preserva o campo; quem o grava é "Encerrar a repetição", do Lote C.
+- **Rotinas** continuam só por dias da semana. Uma missão que entra numa rotina guarda a repetição e a regra anteriores e as recebe de volta ao sair.
+- **Arquivo para o app de schema 6:** ele recusaria o arquivo inteiro por um tipo desconhecido e ignoraria o fim de uma repetição; nesse arquivo a missão vai pausada e sem repetição, com o histórico, e a exportação avisa quantas.
 
-**Alterações que o Lote B faria:** `validateRecurrence`, a validação do backup e a cópia bruta; `cycleDate` e `nextPlannedDate`, que hoje procuram só 7 dias e precisam calcular pelo padrão; e os rótulos. Testes: ida e volta do backup em banco vazio, edição sem perda do campo, dia 31 em meses curtos, mudança de regra sem alterar o passado e volta para a versão anterior com os builds reais.
+**Voltar de versão**, medido em 16/12 com os builds reais dos Lotes A e B no mesmo banco. Nenhuma tela deste lote cria os tipos novos, então voltar dele para o Lote A não tem dados a perder. Depois do Lote C, a volta segura é para esta versão. Voltar **duas** versões, até o Lote A, deixa mensal, intervalo e meta parados e intactos, mas uma repetição por dia da semana marcada como pendente até resolver volta a ser substituída pela próxima, e as ocorrências dela já gravadas ficam marcadas como substituídas.
 
-**Depende do autor:** aprovar essa forma de guardar e a ordem de publicação.
+#### 8.5.4 Lote C: o que fazer (especificação; nada implementado)
+
+**Só começa a ser publicado depois de o Lote B estar integrado, publicado e validado.**
+
+**Criar e editar.** Duas perguntas separadas, com o resultado escrito antes de salvar ("Todo mês, dia 31; em fevereiro, dia 28. Próximas: 31/01, 28/02, 31/03"):
+
+1. **Quando?** Dias da semana, todo mês, a cada X dias, ou X dias por semana.
+2. **Se eu não fizer no dia…** (não aparece na meta semanal)
+
+| Escolha                            | Guarda   | O que acontece                                                         |
+| ---------------------------------- | -------- | ---------------------------------------------------------------------- |
+| Pode ficar para depois (padrão)    | ausente  | Fica aberta até a próxima, como hoje                                   |
+| Só vale naquele dia (hábito, aula) | `expire` | Sai no fim do dia, sem pendência. Mostra "4 das últimas 7", sem quebra |
+| Precisa ser feita (conta, prazo)   | `keep`   | Continua pendente, com a data de origem, até concluir ou dispensar     |
+
+"Dia específico" e "hábito" guardam a mesma coisa; a diferença entre eles é só o texto, por isso são uma escolha.
+
+**Uma vez ou sempre.** Toda ação diz o alcance, e só a última coluna muda a regra:
+
+| Ação                        | Só esta ocorrência                                  | A repetição, dali em diante                   |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| Mudar o dia                 | "Remarcar" (já existe); a próxima continua no lugar | Editar a repetição                            |
+| Não fazer                   | "Pular" (volátil) ou "Dispensar" (pendente)         | "Encerrar a repetição"                        |
+| Mudar hora, duração, título | Hora pela linha do dia                              | Editar a missão; o passado guarda o que valia |
+
+Encerrar uma repetição com pendências pergunta antes o que fazer com elas: manter abertas ou dispensar. Elas nunca somem junto.
+
+**Pendentes no Hoje.** Uma linha por data ("de 10 out."), da mais antiga para a mais nova. Com mais de três da mesma missão, mostra as três mais antigas e "mais N". Dispensar pede um motivo opcional e pode ser desfeito.
+
+**Metas.** Na Semana, uma faixa à parte: "Treinar · 1 de 3 dias · faltam 2", com "Planejar". Planejar cria a ocorrência daquele dia, que entra na carga uma vez; mudar de dia troca a ocorrência planejada. Semana encerrada mostra "2 de 3 dias", sem punição, e a seguinte começa do zero. A primeira semana incompleta é dita como tal.
+
+**Carga, projetos e objetivos.** A carga do dia soma as pendentes uma vez cada, só hoje. A meta vinculada a um objetivo aparece como esforço ("3 de 3 dias nesta semana"), nunca como resultado. Projetos continuam sem contar repetições na conclusão e no bônus.
+
+**Captura rápida.** "todo dia 10", "última sexta do mês", "a cada 15 dias", "3 dias por semana", "sem dia" (PRD-028). "3x por semana" é lido como dias e a prévia escreve "3 dias por semana". O formulário de rotina entende "15min" (PRD-061).
+
+**Aceite.** Além dos testes do Lote B: criar e editar cada tipo pela tela nos dois tamanhos; as mesmas datas na prévia do formulário, no Hoje e na Semana; encerrar com pendências; dispensar e desfazer sem tocar em saldo; planejar, mover e concluir a meta sem duplicar; volta para a versão do Lote B com os builds reais.
 
 ## 9. Decisões técnicas ainda indispensáveis
 

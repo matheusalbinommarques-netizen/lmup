@@ -21,7 +21,7 @@ Rastreia as 13 decisões, os 62 achados e as 20 oportunidades da auditoria de 06
 | D-08 | Concluir, abandonar e arquivar distintos        | —                   | 1 (texto), 4 | D-08    | implementar | Bônus e estornos só com especificação própria  | pendente                              |
 | D-09 | Sem limite rígido de focos; aviso consistente   | —                   | 1 (texto), 5 | D-09    | implementar | Espec. §7 PRD-027                              | pendente                              |
 | D-10 | Data completa com ano antes de confirmar        | —                   | 1            | D-10    | implementar | Espec. §7 PRD-029                              | feito (branch, §7.1)                  |
-| D-11 | Cinco tipos de recorrência; origem visível      | —                   | 1, 3         | D-11    | implementar | Espec. §7 PRD-025; tipos na Fase 3             | pendente                              |
+| D-11 | Cinco tipos de recorrência; origem visível      | —                   | 1, 3         | D-11    | implementar | Espec. §7 PRD-025; tipos na Fase 3             | em curso (§8.5.3)                     |
 | D-12 | Cormorant só em títulos ≥ 22 px; tokens         | —                   | 1, 6         | D-12    | implementar | Componentes base (Fase 1)                      | botões feitos (§7.1); resto na Fase 6 |
 | D-13 | Autor decide; prévias; 3–5 pessoas sem bloquear | —                   | Todas        | D-13    | implementar | Toda fase fecha com prévia avaliada pelo autor | pendente                              |
 
@@ -110,11 +110,11 @@ Rastreia as 13 decisões, os 62 achados e as 20 oportunidades da auditoria de 06
 | OP-10 | Revisão integrada                           | alta                | 5           | D-02       | implementar | Espec. §3 F-H                                                           | pendente            |
 | OP-11 | Retomada após ausência                      | alta                | 5           | D-02       | implementar | Ponto de partida e ação em lote                                         | pendente            |
 | OP-12 | Destravar no lugar                          | alta                | 1, 5        | —          | implementar | PRD-024 na Fase 1; no lugar na Fase 5                                   | pendente            |
-| OP-13 | Frequência flexível; rotina ligada          | essencial           | 2, 3        | D-11       | implementar | Vínculo na Fase 2; frequência na Fase 3                                 | pendente            |
+| OP-13 | Frequência flexível; rotina ligada          | essencial           | 2, 3        | D-11       | implementar | Vínculo na Fase 2; frequência na Fase 3                                 | em curso (§8.5.3)   |
 | OP-14 | Distribuição opcional de dedicação          | alta                | 5           | D-03       | implementar | Opcional, sem equilíbrio obrigatório (5.5)                              | pendente            |
 | OP-15 | Marcos opcionais                            | alta                | 4           | D-08       | implementar | Marcos datados opcionais nas etapas                                     | pendente            |
 | OP-16 | Fechamento diário curto e pulável           | posterior           | Depois da 5 | D-06       | adiado      | Condicionado: só se o uso mostrar sobras sem destino depois da Fase 3   | pendente            |
-| OP-17 | Recorrência mensal                          | alta                | 3           | D-11       | implementar | Estrutura canônica de atividade e ocorrência                            | pendente            |
+| OP-17 | Recorrência mensal                          | alta                | 3           | D-11       | implementar | Estrutura canônica de atividade e ocorrência                            | em curso (§8.5.3)   |
 | OP-18 | Busca global de missões                     | posterior           | 6           | —          | adiado      | Condicionada à evidência de necessidade                                 | pendente            |
 | OP-19 | Durabilidade dos dados                      | essencial           | 1           | —          | implementar | Espec. §7 PRD-039, PRD-090                                              | em andamento (§7.1) |
 | OP-20 | Método no primeiro uso                      | posterior           | 6           | D-13       | adiado      | Depois de o modelo estabilizar; a persona principal já conhece o método | pendente            |
