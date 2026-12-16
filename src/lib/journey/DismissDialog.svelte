@@ -57,7 +57,7 @@
       “{row.title}” de {when} sai das pendências sem contar como feita. As outras
       datas e a repetição não mudam.
     </p>
-    <label class="journey-label"
+    <label class="journey-label lmu-field"
       >Motivo (opcional)<input
         bind:value={reason}
         maxlength="500"

@@ -120,7 +120,7 @@
           ></select
         ></label
       >
-      {#if draft.monthlyBy === 'day'}<label class="journey-label"
+      {#if draft.monthlyBy === 'day'}<label class="journey-label lmu-field"
           >Dia<input
             type="number"
             min="1"
@@ -153,7 +153,7 @@
         ></label
       >
     </div>{:else if draft.kind === 'interval'}<label
-      class="journey-label rule-number"
+      class="journey-label lmu-field rule-number"
       >Intervalo em dias<input
         type="number"
         min="1"
@@ -162,7 +162,7 @@
         bind:value={draft.everyDays}
       /></label
     >{:else if draft.kind === 'frequency'}<label
-      class="journey-label rule-number"
+      class="journey-label lmu-field rule-number"
       >Dias por semana<input
         type="number"
         min="1"

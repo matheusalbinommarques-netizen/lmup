@@ -382,7 +382,7 @@
         class="item-title"
         href={`/missao/${item.row.taskId}`}
         onkeydown={(event) => keys(event, day, item)}>{item.row.title}</a
-      >{#if item.repeats && item.row.originDate < item.row.plannedDate}<span
+      >{#if item.repeats && item.row.originDate < day.date}<span
           class="item-origin"
           >de {dayLabel(item.row.originDate, today).toLocaleLowerCase(
             'pt-BR',
@@ -968,12 +968,15 @@
     /* Cabeçalhos da mesma altura: as barras e as listas ficam alinhadas. */
     grid-row: span 2;
     grid-template-rows: subgrid;
+    /* Sem isto, uma palavra longa alarga a coluna por cima da vizinha. */
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     padding: 2px;
     border-radius: 10px;
   }
   .day-body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     align-content: start;
     min-height: 100px;
@@ -1126,6 +1129,7 @@
   .week-blocks,
   .week-items {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .week-block {
@@ -1167,6 +1171,7 @@
   .item-body {
     display: grid;
     flex: 1;
+    overflow-wrap: anywhere;
     gap: 2px;
     min-width: 0;
   }

@@ -257,6 +257,13 @@ test('pendentes: dispensar uma data, desfazer e encerrar sem tocar em saldo', as
   await expect(rent.first()).toContainText('5 nov');
   await expect(rent.last()).toContainText('5 dez');
 
+  // Datas da mesma conta ficam juntas, e a Semana também diz de quando são.
+  const titles = await list.locator('> li[data-day-row]').allInnerTexts();
+  const rents = titles.flatMap((text, index) =>
+    text.includes('Pagar aluguel') ? [index] : [],
+  );
+  expect(rents[1] - rents[0]).toBe(1);
+
   // Cinco em aberto: as três mais antigas e "mais 2".
   const report = list.locator('> li[data-day-row]', {
     hasText: 'Enviar relatório',
@@ -286,6 +293,10 @@ test('pendentes: dispensar uma data, desfazer e encerrar sem tocar em saldo', as
   await expect(rent).toHaveCount(2);
 
   // Encerrar mantendo as abertas; depois voltar a repetir.
+  await page.goto('/missoes?view=agenda');
+  const today = await weekDay(page, 'Hoje');
+  await expect(today).toContainText('de quinta, 5 nov.');
+  await expect(today).toContainText('de sábado, 5 dez.');
   await page.goto('/missao/9701');
   const section = page.getByRole('region', { name: 'Repetição' });
   await expect(section).toContainText('Em aberto (2)');

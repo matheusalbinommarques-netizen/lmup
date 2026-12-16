@@ -94,15 +94,12 @@ export function todayView(
           : completedIds.has(row.taskId))),
   );
   // Pendentes da mesma missão: da mais antiga para a mais nova, no lugar dela.
-  const inOrder = current.map((row) => {
+  const inOrder = current.flatMap((row) => {
     if (!several.has(row.taskId)) return row;
-    const same = current
-      .filter((item) => item.taskId === row.taskId)
-      .sort((a, b) => a.originDate.localeCompare(b.originDate));
-    const at = current
-      .filter((item) => item.taskId === row.taskId)
-      .indexOf(row);
-    return same[at];
+    const same = current.filter((item) => item.taskId === row.taskId);
+    return same[0] === row
+      ? same.sort((a, b) => a.originDate.localeCompare(b.originDate))
+      : [];
   });
   const ordered = orderDay(
     inOrder,

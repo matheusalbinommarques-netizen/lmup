@@ -506,7 +506,7 @@
             {data.areas.find((area) => area.id === task.areaId)?.nome ??
               'Geral'} ·
             {recurrenceLabel(task)}{task.plannedDate
-              ? ` · ${formatCalendar(task.plannedDate)}`
+              ? ` · ${task.recurrence ? 'desde ' : ''}${formatCalendar(task.plannedDate)}`
               : ''}
           </p>
           {#if task.recurrence && task.routineId}<p class="lmu-hint">
