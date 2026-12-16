@@ -683,7 +683,7 @@ Encerrar uma repetição com pendências pergunta antes o que fazer com elas: ma
 
 **Aceite.** Além dos testes do Lote B: criar e editar cada tipo pela tela nos dois tamanhos; as mesmas datas na prévia do formulário, no Hoje e na Semana; encerrar com pendências; dispensar e desfazer sem tocar em saldo; planejar, mover e concluir a meta sem duplicar; volta para a versão do Lote B com os builds reais.
 
-### 8.6 Fase 4: projetos e prioridades (proposta de 16/12/2026, sem código, à espera do autor)
+### 8.6 Fase 4: projetos e prioridades (aprovada pelo autor em 16/12/2026)
 
 **O que resolve.** Com mais de um projeto aberto, o app ainda não responde três perguntas: cabe tudo no meu tempo, qual vem primeiro e o que está travado. Cobre D-04, D-05, D-07, D-08, OP-04, OP-07, OP-08 e OP-15, mais PRD-007, 008, 017, 022, 040 e 050.
 
@@ -720,12 +720,14 @@ No celular, cada linha vira um cartão curto com a mesma ordem de leitura. Abrir
 - **Respostas possíveis:** "Cabe", "Cabe, usando a margem", "Pede N a mais por semana", "Sem prazo" e "Informe seu tempo". Sem tempo informado, mostra só o ritmo: "cerca de 2h por semana até 19 fev.". Com atividades sem duração, diz "pelo menos".
 - **Detalhe da conta** a um clique: falta, já com dia, livre até o prazo, usado pelos projetos acima.
 - **Estimativa do que falta**, opcional: "Ainda deve faltar mais ou menos: 14h". Vale o maior entre ela e a soma das atividades abertas, com a data em que foi informada. Não muda sozinha.
-- **Projetos demais:** uma frase só, no topo, quando a soma não cabe ("Seus 4 projetos com prazo pedem 9h por semana; sobram 6h."). Não há limite de quantidade, e a frase pode ser dispensada por 30 dias.
+- **Projetos demais:** avaliado por esforço e capacidade, nunca por quantidade. O topo da tela separa cinco medidas: esforço total que falta, planejado na semana, ainda sem dia, atividades sem duração e tempo livre da semana. O total de um projeto longo nunca é comparado com uma semana só: cada prazo é comparado com o tempo até ele. A frase de excesso só aparece quando há prazo, duração e tempo informados; faltando algum, a tela diz o que falta em vez de concluir.
+- **Próxima ação** é a primeira atividade que dá para fazer, na ordem das etapas. Prioridade (ordem da pessoa), prazo, estado e necessidade de atenção são informações separadas; nenhuma muda a outra.
+- **Três progressos, sem misturar:** atividades feitas, etapas completas e resultado do objetivo ligado.
 
 #### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar
 
-- **Pausar** pergunta o destino das atividades abertas: **Sem dia** (sugerido), Algum dia ou Manter nos dias. Cada rotina ligada: Manter (padrão) ou Pausar junto. "Retomar em" é opcional e só gera um lembrete. O projeto sai de "ativos".
-- **Retomar** mostra o que a pausa mudou e oferece devolver só o que ela mexeu. Data passada nunca volta: a atividade fica em Sem dia. Nada é cobrado pelo tempo parado.
+- **Pausar** mostra antes quais atividades serão afetadas e sugere **Sem dia**, mediante confirmação; Algum dia e Manter nos dias são as alternativas. Atividades com prazo final e rotinas não mudam sozinhas: aparecem à parte, com a escolha de cada uma em "Manter". Concluídas e arquivadas não são tocadas. "Retomar em" é opcional e só gera um lembrete. O projeto sai de "ativos", e a pausa inteira pode ser desfeita.
+- **Retomar** devolve só o que a pausa mudou e que a pessoa não mexeu depois. Data passada nunca volta: a atividade fica em Sem dia. Nada é cobrado pelo tempo parado.
 - **Marcos:** numa etapa, "Mais detalhes" abre a data e "O que fica pronto". O marco aparece na linha do projeto e, na Semana, como uma marca no dia, fora da carga.
 - **Esperando por…:** numa atividade, um texto curto e, se quiser, uma data para conferir. Enquanto espera, ela deixa de ser a próxima ação, e o projeto mostra o que espera. Não há dependências entre atividades nem gráfico: a ordem das etapas cobre o uso pessoal (PRD-022).
 - **Encerrar com resultado** ganha dois campos opcionais, "O que resultou" e "O que aprendi". Com objetivo ligado, oferece a ficha de avaliação que já existe.
@@ -733,7 +735,7 @@ No celular, cada linha vira um cartão curto com a mesma ordem de leitura. Abrir
 
 #### 8.6.4 Lote 4C: o que merece atenção
 
-Regras em ordem fixa, sem nota nem pontuação. A primeira que valer dá o motivo. No máximo três itens, cada um com uma ação e "Agora não" (some por 7 dias).
+Regras em ordem fixa, sem nota nem pontuação. A primeira que valer dá o motivo, com os dados usados. No máximo três itens, cada um com uma ação e "Agora não" (some por 7 dias). Falta de dado não é falta de progresso: sem duração ou sem tempo informado, as regras 1 e 2 se calam ou pedem o dado.
 
 | Ordem | Situação do projeto                            | Motivo mostrado                            | Ação                 |
 | ----- | ---------------------------------------------- | ------------------------------------------ | -------------------- |
@@ -775,14 +777,15 @@ Cenário C4 da auditoria (dois projetos disputam o mesmo tempo), com dados sint�
 
 **Fora desta fase:** gráfico de Gantt, dependências em rede, porcentagem como sucesso, replanejamento automático, e o esforço por foco e a revisão semanal integrada (Fase 5).
 
-#### 8.6.7 Decisões do autor
+#### 8.6.7 Decisões do autor (16/12/2026)
 
-| ID  | Pergunta                                    | Recomendação                                                        |
-| --- | ------------------------------------------- | ------------------------------------------------------------------- |
-| P1  | Quem define a prioridade entre projetos?    | A pessoa, por uma ordem única. Notas e pesos criam precisão falsa   |
-| P2  | Dependências: rede ou "Esperando por…"?     | "Esperando por…" e a ordem das etapas; rever se o uso mostrar falta |
-| P3  | Ao pausar, qual destino vem sugerido?       | "Sem dia": libera a agenda e mantém as atividades à vista           |
-| P4  | O aviso de excesso usa quantidade ou tempo? | Tempo. Três projetos pequenos podem caber, e um grande não          |
+| ID  | Decisão                                                                                                                                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | **Prioridade:** ordem manual, nunca automática, fácil de mudar inclusive sem arrastar. Prioridade, urgência, prazo, estado e atenção ficam separados                                                                       |
+| P2  | **Dependências:** "Esperando por…" e a ordem das etapas. Sem rede de dependências, caminho crítico ou Gantt                                                                                                                |
+| P3  | **Pausa:** "Sem dia" sugerido, mediante confirmação e com a lista do que muda. Prazos e rotinas não mudam sozinhos; retomar devolve só o que a pausa mudou; arquivadas e concluídas preservadas; dá para desfazer          |
+| P4  | **Excesso:** por capacidade e esforço, não por quantidade. As cinco medidas ficam separadas, sem comparar o total de um projeto longo com uma semana, sem contar atividade duas vezes e sem precisão que os dados não deem |
+| —   | **Ordem de entrega:** 4A primeiro, sobre o Lote C. Direção do 4B e do 4C aprovada; qualidade visual faz parte da entrega                                                                                                   |
 
 ## 9. Decisões técnicas ainda indispensáveis
 
@@ -855,7 +858,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A proposta da Fase 4 está na §8.6, à espera das decisões do autor. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor; o Lote 4A vem primeiro. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 
