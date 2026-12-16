@@ -69,6 +69,7 @@ export async function readJourneySnapshot() {
       owned,
       inventory,
       tasks,
+      versions: planning.versions,
       areas,
       routines,
       projects,

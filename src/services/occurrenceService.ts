@@ -19,7 +19,12 @@ import {
 import { buildHeroModifiersFromOwned } from './gearService';
 import { getActiveCompanionBuffs } from './companionService';
 import { ensureProfile } from './profileService';
-import { isWeekdayKind, occursOn, scheduledOn } from './recurrence';
+import {
+  isFrequencyGoal,
+  isWeekdayKind,
+  occursOn,
+  scheduledOn,
+} from './recurrence';
 import {
   executionContext,
   validStartedAt,
@@ -962,6 +967,12 @@ export async function changeOccurrence(
       throw new Error('Use a correção para alterar uma conclusão.');
     if (patch.plannedDate && !calendarDate(patch.plannedDate))
       throw new Error('Data inválida.');
+    if (
+      patch.plannedDate &&
+      patch.plannedDate !== current.plannedDate &&
+      isFrequencyGoal(await db.tasks.get(current.taskId))
+    )
+      throw new Error('O dia de uma meta muda na Semana.');
     if (patch.plannedTime !== undefined) validateTime(patch.plannedTime);
     if (
       patch.status &&

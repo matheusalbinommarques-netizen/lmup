@@ -11,7 +11,8 @@ import {
 } from './recurrence';
 import type { Planning } from './productivityTypes';
 import { validatePlanning } from './productivityRules';
-import { savePlanVersion } from './occurrenceService';
+import { currentOccurrences, savePlanVersion } from './occurrenceService';
+import { missedPolicyAt } from './operationalPlanning';
 import { isTaskIconKey } from '$lib/content/visualAssets';
 export type TaskDefinitionInput = Planning & {
   iconKey?: string | null;
@@ -72,6 +73,9 @@ export async function saveTaskDefinition(
         .first();
       if (prior?.id) return prior.id;
     }
+    const versions = current
+      ? await db.planVersions.where('taskId').equals(current.id!).toArray()
+      : [];
     const recurrence =
       input.recurrence === undefined
         ? current?.recurrence
@@ -82,6 +86,19 @@ export async function saveTaskDefinition(
         : input.missedPolicy,
       recurrence,
     );
+    // Sem repetição, as pendentes de outras datas não teriam onde aparecer.
+    if (current?.recurrence && !recurrence && !current.routineId) {
+      const open = (await currentOccurrences(dateKey(), current.id)).filter(
+        (row) =>
+          row.originDate < dateKey() &&
+          !['completed', 'discarded', 'excused'].includes(row.status) &&
+          missedPolicyAt(current, row.originDate, versions) === 'keep',
+      );
+      if (open.length)
+        throw new Error(
+          `Há ${open.length === 1 ? 'uma pendência' : `${open.length} pendências`} desta repetição. Conclua ou dispense antes, ou use “Encerrar a repetição” na página da missão.`,
+        );
+    }
     if (recurrence && current?.reviewEnabled)
       throw new Error(
         'Desative a revisão espaçada antes de configurar uma rotina.',
@@ -241,8 +258,7 @@ export async function saveTaskDefinition(
           after: updated,
         });
       }
-      if (!(await db.planVersions.where('taskId').equals(current.id!).count()))
-        await savePlanVersion(current);
+      if (!versions.length) await savePlanVersion(current);
       if (
         JSON.stringify(current.subtasks ?? []) !== JSON.stringify(steps) &&
         !current.productivityVersion

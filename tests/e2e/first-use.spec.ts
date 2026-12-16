@@ -223,6 +223,9 @@ test('início do dia move as horas ≈ e o fim avisa; limpar volta ao de antes',
     .locator('#dia')
     .getByRole('button', { name: 'Limpar horários' })
     .click();
+  await expect(page.locator('#dia').getByRole('status')).toContainText(
+    'Horários do dia removidos',
+  );
   await page.goto('/');
   await expect(plan).toContainText('≈ 06:10');
   await expect(plan.getByRole('note')).toHaveCount(0);

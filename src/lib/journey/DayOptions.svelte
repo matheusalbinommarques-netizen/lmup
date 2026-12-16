@@ -19,6 +19,8 @@
     row,
     current = null,
     busy = false,
+    dates: only,
+    reasonOf,
     onchoose,
   }: {
     /** Lê os dias só quando o seletor está visível. */
@@ -29,18 +31,23 @@
     /** Dia em que ela já está. */
     current?: string | null;
     busy?: boolean;
+    /** Só estes dias, em vez dos próximos 7 e de "Outro dia". */
+    dates?: string[];
+    /** Por que um dia não serve; vazio quando serve. */
+    reasonOf?: (day: string) => string;
     onchoose: (day: string) => void;
   } = $props();
   const uid = $props.id();
   const today = dateKey();
-  const dates = Array.from({ length: 7 }, (_, index) =>
-    addCalendarDays(today, index),
+  const dates = $derived(
+    only ??
+      Array.from({ length: 7 }, (_, index) => addCalendarDays(today, index)),
   );
   let plans = $state.raw<Map<string, DayPlan>>(new Map());
   let other = $state('');
   $effect(() => {
     if (!active) return;
-    const sub = dayPlansQuery(today, 7).subscribe({
+    const sub = dayPlansQuery(dates[0] ?? today, 7).subscribe({
       next: (value) => (plans = new Map(value.map((day) => [day.date, day]))),
       // Sem a carga, os dias continuam escolhíveis.
       error: () => (plans = new Map()),
@@ -53,6 +60,8 @@
   });
   const minutes = $derived(task ? plannedMinutes(estimate) : 0);
   const blockOf = (day: string) => {
+    const own = reasonOf?.(day);
+    if (own) return own;
     const block = moveBlock(
       task,
       row?.originDate ?? task?.plannedDate ?? today,
@@ -138,27 +147,27 @@
           >&nbsp;{/if}{item.reason || item.after || '…'}</small
       ></button
     >{/each}
-  <div class="day-other">
-    <label for={`${uid}-other`}>Outro dia</label>
-    <input id={`${uid}-other`} type="date" min={today} bind:value={other} />
-    <button
-      type="button"
-      class="day-option day-go"
-      disabled={busy ||
-        !other ||
-        other < today ||
-        other === current ||
-        !!blockOf(other)}
-      onclick={() => onchoose(other)}>Levar</button
-    >
-    {#if other && other >= today}<p class="day-other-hint">
-        {#if blockOf(other)}{`Esse dia ${task && other < (row?.originDate ?? today) ? 'fica ' : ''}${blockOf(other)}.`}{:else}<DayHint
-            date={other}
-            {minutes}
-            taskId={task?.id}
-          />{/if}
-      </p>{/if}
-  </div>
+  {#if !only}<div class="day-other">
+      <label for={`${uid}-other`}>Outro dia</label>
+      <input id={`${uid}-other`} type="date" min={today} bind:value={other} />
+      <button
+        type="button"
+        class="day-option day-go"
+        disabled={busy ||
+          !other ||
+          other < today ||
+          other === current ||
+          !!blockOf(other)}
+        onclick={() => onchoose(other)}>Levar</button
+      >
+      {#if other && other >= today}<p class="day-other-hint">
+          {#if blockOf(other)}{`Esse dia ${task && other < (row?.originDate ?? today) ? 'fica ' : ''}${blockOf(other)}.`}{:else}<DayHint
+              date={other}
+              {minutes}
+              taskId={task?.id}
+            />{/if}
+        </p>{/if}
+    </div>{/if}
 </div>
 
 <style>

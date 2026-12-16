@@ -45,6 +45,7 @@
   import UndoNotice from './UndoNotice.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
   import { guardUpdates } from './guardUpdates';
+  import WeekGoals from './WeekGoals.svelte';
   import ReviewObjectives from '$lib/objectives/ReviewObjectives.svelte';
 
   // Revisão semanal (lote 6a, design R1–R3): três passos opcionais. Nada
@@ -272,6 +273,12 @@
     undo = { id: undoId, text: notice };
     undoDecision = id;
   }
+  function goalPlaced(text: string, id: string) {
+    error = '';
+    notice = text;
+    undo = id ? { id, text } : null;
+    undoDecision = '';
+  }
   const decline = (id: string, done: string) =>
     run(
       () => recordDecision(week, { id, outcome: 'declined' }).then(() => {}),
@@ -376,7 +383,7 @@
       bind:notice
       bind:undo
       onerror={(text) => (error = text)}
-      onundone={() => void dropDecision(week, undoDecision)}
+      onundone={() => undoDecision && void dropDecision(week, undoDecision)}
     />
 
     {#if !data || !summary}<p class="muted">Lendo a semana…</p>
@@ -409,6 +416,13 @@
           >
           <span class="muted small">Esforço é dificuldade, não tempo.</span>
         </div>{/if}
+      <WeekGoals
+        snapshot={data}
+        {today}
+        {week}
+        onplaced={goalPlaced}
+        onfail={(text) => (error = text)}
+      />
       {#if summary.byArea.length}<h2>Por área</h2>
         <ul class="areas">
           {#each summary.byArea as area (area.areaId)}<li>
@@ -523,6 +537,14 @@
         sem você.
       </p>
       <ReviewObjectives snapshot={data} {today} />
+      <WeekGoals
+        snapshot={data}
+        {today}
+        week={addCalendarDays(week, 7)}
+        title="Metas da próxima semana"
+        onplaced={goalPlaced}
+        onfail={(text) => (error = text)}
+      />
       {#if idea}<section class="card" aria-labelledby="suggestion-title">
           <span class="kind" id="suggestion-title"
             >{idea.kind === 'time' ? 'Horário' : 'Duração'} · observação do cronômetro</span

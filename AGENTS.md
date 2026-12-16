@@ -29,6 +29,9 @@ Suba de camada só quando a anterior passar. A CI completa não muda e continua 
 | L3     | Antes do PR     | Specs afetadas nos dois projetos. Se tocar worker, pré-cache ou rotas: `npm run test:pwa`. Se tocar publicação: `npm run test:publication` |
 | L4     | PR              | CI obrigatória                                                                                                                             |
 
+- **Olhe as telas antes da suíte completa final.** Quando o lote muda interface, confira a prévia em desktop e 390 px e corrija o que aparecer; só então rode a suíte inteira. Ajuste visual depois dela obriga a repeti-la.
+- **Estabilizar não é deixar de testar.** Para teste intermitente, espere a tela ou o endereço que prova a ação. `reducedMotion: 'reduce'` só na spec em que a animação não é o assunto; o teste de animação ou interação relevante continua com ela ligada.
+
 ## Branches, worktrees e PRs
 
 - Parta de `origin/main` em um worktree próprio: `git worktree add .claude/worktrees/<lote> -b <branch> origin/main`. Não desenvolva no checkout principal.

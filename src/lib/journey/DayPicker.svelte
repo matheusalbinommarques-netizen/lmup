@@ -14,6 +14,8 @@
     text = 'Escolher dia ▾',
     label,
     extra,
+    dates,
+    reasonOf,
     onchoose,
   }: {
     task?: Task;
@@ -26,6 +28,10 @@
     label?: string;
     /** Ações depois dos dias (o ⋯ da Semana). */
     extra?: Snippet;
+    /** Só estes dias, em vez dos próximos 7 e de "Outro dia". */
+    dates?: string[];
+    /** Por que um dia não serve; vazio quando serve. */
+    reasonOf?: (day: string) => string;
     onchoose: (day: string) => void;
   } = $props();
   let open = $state(false);
@@ -37,7 +43,15 @@
   {text}
   onopen={(value) => (open = value)}
 >
-  <DayOptions active={open} {task} {row} {current} {onchoose} />
+  <DayOptions
+    active={open}
+    {task}
+    {row}
+    {current}
+    {dates}
+    {reasonOf}
+    {onchoose}
+  />
   {#if extra}<div class="day-extra">{@render extra()}</div>{/if}
 </ContextMenu>
 

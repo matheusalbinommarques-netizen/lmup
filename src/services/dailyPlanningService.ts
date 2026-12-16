@@ -10,6 +10,7 @@ import {
 } from './occurrenceService';
 import { calendarDate } from './calendar';
 import { setTaskDay } from './inbox';
+import { isFrequencyGoal } from './recurrence';
 
 /**
  * O que "tirar de hoje" faz com cada linha (PRD-014, decisão de 08/12):
@@ -19,12 +20,20 @@ import { setTaskDay } from './inbox';
  *   um novo dia (antes ela voltava sozinha no dia seguinte).
  * - `today`: avulsa com progresso não cabe em Sem dia; sai só de hoje, guarda
  *   o progresso e volta ao plano no dia seguinte. Remarcar continua possível.
+ * - `later`: pendente até resolver sai só de hoje e segue pendente amanhã.
+ * - `goal`: dia de uma meta semanal sai de hoje; a meta da semana continua.
  */
-export type TodayRemoval = 'skip' | 'inbox' | 'today';
+export type TodayRemoval = 'skip' | 'inbox' | 'today' | 'later' | 'goal';
 export function todayRemovalKind(
   row: Pick<Occurrence, 'value'>,
-  task: Pick<Task, 'recurrence' | 'routineId' | 'reviewEnabled'> | undefined,
+  task:
+    | Pick<Task, 'recurrence' | 'routineId' | 'reviewEnabled' | 'missedPolicy'>
+    | undefined,
 ): TodayRemoval {
+  if (task?.recurrence && !task.routineId) {
+    if (isFrequencyGoal(task)) return 'goal';
+    if (task.missedPolicy === 'keep') return 'later';
+  }
   if (!task || task.recurrence || task.routineId || task.reviewEnabled)
     return 'skip';
   return row.value > 0 ? 'today' : 'inbox';
@@ -236,11 +245,12 @@ export async function changeToday(input: {
             : (row.removedFromDays ?? []).filter((day) => day !== input.day),
         revision: row.revision + 1,
       });
+    const wanted = todayRemovalKind(row, task);
     const kind =
       input.action === 'remove'
-        ? todayRemovalKind(row, task) === 'skip'
-          ? 'skip'
-          : 'today'
+        ? wanted === 'inbox'
+          ? 'today'
+          : wanted
         : undefined;
     await db.productivityAudit.add({
       id: input.requestId,

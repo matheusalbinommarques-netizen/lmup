@@ -1,5 +1,6 @@
 import { cycleDate } from './operationalPlanning';
-import { isWeekdayKind } from './recurrence';
+import { isFrequencyGoal, isWeekdayKind, recurrenceEnded } from './recurrence';
+import { planGoalDay } from './recurrenceActions';
 import { db, type Task } from './db';
 import { dateKey } from './rewardService';
 import { saveTaskDefinition } from './taskDefinitionService';
@@ -80,6 +81,14 @@ export const createQuickTask = saveTaskDefinition;
 export async function planTask(id: number, selected: boolean) {
   await db.transaction('rw', db.tables, async () => {
     const task = await editable(id);
+    if (selected && isFrequencyGoal(task)) {
+      await planGoalDay(id, dateKey(), crypto.randomUUID());
+      return;
+    }
+    if (selected && recurrenceEnded(task.recurrence, dateKey()))
+      throw new Error(
+        'Esta repetição foi encerrada. Abra a missão para voltar a repetir.',
+      );
     await db.tasks.update(id, {
       plannedDate: selected ? dateKey() : null,
       skippedDate: selected ? null : dateKey(),

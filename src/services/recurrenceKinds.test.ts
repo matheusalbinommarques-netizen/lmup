@@ -592,7 +592,17 @@ describe('meta de X dias por semana', () => {
     expect(stored).toMatchObject({ status: 'planned', title: 'Treinar' });
     at('2027-01-06');
     expect(await planned('2027-01-06')).toEqual([['2027-01-06', 'planned']]);
-    await expect(moveToDay(stored, '2027-01-08', 'mover')).rejects.toThrow();
+    // Trocar o dia troca qual ocorrência está planejada, sem duplicar.
+    await moveToDay(
+      (await db.occurrences.get(stored.id))!,
+      '2027-01-08',
+      'mover',
+    );
+    expect(
+      (await db.occurrences.where('taskId').equals(id).toArray()).map(
+        (row) => row.originDate,
+      ),
+    ).toEqual(['2027-01-08']);
   });
   it('conta dias, não execuções: repetir no mesmo dia não soma nem recompensa', async () => {
     const id = await create(goal(2));

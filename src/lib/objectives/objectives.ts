@@ -7,6 +7,8 @@ import type {
   Occurrence,
   Routine,
 } from '$services/productivityTypes';
+import type { PlanVersion } from '$services/productivityTypes';
+import { weekGoal } from '$services/frequency';
 import { addCalendarDays } from '$services/calendar';
 import {
   finiteActivities,
@@ -136,6 +138,8 @@ export type ObjectiveInput = {
   routines: Routine[];
   /** Missões já no dia de hoje (mesma regra de "Pôr no dia"). */
   plannedTodayTaskIds?: Set<number>;
+  /** Regras por data; sem elas a meta usa a regra atual. */
+  versions?: PlanVersion[];
 };
 
 export const WINDOW_DAYS = 30;
@@ -337,6 +341,8 @@ export function objectiveView(
     completions: effortOf(
       input.occurrences.filter((row) => row.taskId === task.id),
     ).completions,
+    /** Meta semanal: esforço desta semana, nunca resultado. */
+    goal: weekGoal(task, today, input.occurrences, input.versions ?? [], today),
     when: input.plannedTodayTaskIds?.has(task.id!)
       ? ('today' as const)
       : (task.plannedDate ?? null),

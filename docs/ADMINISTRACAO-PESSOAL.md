@@ -597,7 +597,7 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 | Repetições (Lote C)      | O padrão (quando se repete) é separado do tratamento de quem não foi feito (não acumula, adiável, pendente até resolver, meta do período). Mudar a regra vale dali em diante                                         |
 | Metas de frequência      | Realizar em X **dias** por semana e fazer X **sessões** por semana são conceitos diferentes. Entra primeiro o de dias, escrito "X dias por semana"; várias execuções no mesmo dia contam um dia, sem nova recompensa |
 
-#### 8.5.2 Lote A: o que existe (branch `feat/planejamento-capacidade`)
+#### 8.5.2 Lote A: o que existe (#137, publicado em 16/12)
 
 - **Um cálculo só.** `dayLoad.ts` soma o dia e `capacity.ts` compara; Hoje, Semana, visão de dia, seletores e replanejamento leem os mesmos valores (`dayLoads.ts`). Cada ocorrência entra uma vez, como rotina, projeto ou avulsa.
 - **O que a tela separa:** planejado, feito, o que falta, tempo registrado, sem duração (15 min provisórios, com a quantidade) e paradas há 14 dias ou mais, que ficam fora da conta e são ditas.
@@ -608,7 +608,7 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 - **Dados:** campo opcional `profile.dayCapacity`, validado no backup. O schema continua 7.
 - **Volta para a versão anterior**, medida com os builds reais da 2b e deste lote no mesmo banco: a 2b abre, mantém as mudanças de dia, grava no perfil sem apagar o campo e só deixa de mostrar a comparação; ao voltar para esta versão, tudo reaparece.
 
-#### 8.5.3 Lote B: compatibilidade das repetições (branch `feat/recorrencias-compat`)
+#### 8.5.3 Lote B: compatibilidade das repetições (#138, publicado em 16/12)
 
 Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exporta e importa** as repetições novas; nenhuma tela as cria. O schema continua 7 e o backup, no formato 5: a repetição já vivia dentro da missão (`tasks.recurrence`) e das versões do plano, sem índice próprio.
 
@@ -635,9 +635,11 @@ Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exp
 
 **Voltar de versão**, medido em 16/12 com os builds reais dos Lotes A e B no mesmo banco. Nenhuma tela deste lote cria os tipos novos, então voltar dele para o Lote A não tem dados a perder. Depois do Lote C, a volta segura é para esta versão. Voltar **duas** versões, até o Lote A, deixa mensal, intervalo e meta parados e intactos, mas uma repetição por dia da semana marcada como pendente até resolver volta a ser substituída pela próxima, e as ocorrências dela já gravadas ficam marcadas como substituídas.
 
-#### 8.5.4 Lote C: o que fazer (especificação; nada implementado)
+#### 8.5.4 Lote C: criar e cuidar das repetições (branch `feat/repeticoes-telas`)
 
-**Só começa a ser publicado depois de o Lote B estar integrado, publicado e validado.**
+**Implementado em 16/12, à espera da avaliação da prévia.** O Lote B, condição para publicá-lo, foi publicado em 16/12 (#138, versão `0d6aee33b2c6139f`). O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
+
+Onde está: regras e desfazer em `recurrenceActions.ts`; rascunho e prévia do formulário em `recurrenceDraft.ts`; metas e "das últimas N" em `frequency.ts`; leitura da frase em `capture.ts`. Nas telas, `ScheduleFields`, `RecurrenceSection` (página da missão), `WeekGoals` (Semana, revisão e missão) e `DismissDialog`.
 
 **Criar e editar.** Duas perguntas separadas, com o resultado escrito antes de salvar ("Todo mês, dia 31; em fevereiro, dia 28. Próximas: 31/01, 28/02, 31/03"):
 
@@ -670,7 +672,120 @@ Encerrar uma repetição com pendências pergunta antes o que fazer com elas: ma
 
 **Captura rápida.** "todo dia 10", "última sexta do mês", "a cada 15 dias", "3 dias por semana", "sem dia" (PRD-028). "3x por semana" é lido como dias e a prévia escreve "3 dias por semana". O formulário de rotina entende "15min" (PRD-061).
 
+**Como ficou, nos pontos em que a especificação deixava escolha:**
+
+- **Encerrar** grava `endDate`: hoje, se a ocorrência de hoje foi feita ou fica aberta; ontem, nos outros casos. "Voltar a repetir" apaga o fim, e os dias parados não viram pendência.
+- **Trocar para "Sem repetição"** com pendências até resolver é recusado, com a indicação de dispensar ou encerrar: sem a repetição elas não teriam onde aparecer.
+- **Salvar sem mudar a regra não mexe nela**: nem no fim, nem no dia pulado.
+- **Dia de meta já feito não muda de lugar.** Só um dia ainda sem progresso pode ser trocado ou retirado; a ocorrência intocada sai do banco e a mudança fica na auditoria.
+- **Semana:** contas, prazos, mensais, intervalos e dias de meta aparecem junto das avulsas; repetições por dia da semana continuam em "Mostrar rotinas". O tempo das metas sem dia aparece só na faixa, fora da carga.
+- **Captura:** a repetição nasce com "Pode ficar para depois"; uma caixa na própria prévia a torna pendente até resolver.
+
 **Aceite.** Além dos testes do Lote B: criar e editar cada tipo pela tela nos dois tamanhos; as mesmas datas na prévia do formulário, no Hoje e na Semana; encerrar com pendências; dispensar e desfazer sem tocar em saldo; planejar, mover e concluir a meta sem duplicar; volta para a versão do Lote B com os builds reais.
+
+### 8.6 Fase 4: projetos e prioridades (aprovada pelo autor em 16/12/2026)
+
+**O que resolve.** Com mais de um projeto aberto, o app ainda não responde três perguntas: cabe tudo no meu tempo, qual vem primeiro e o que está travado. Cobre D-04, D-05, D-07, D-08, OP-04, OP-07, OP-08 e OP-15, mais PRD-007, 008, 017, 022, 040 e 050.
+
+#### 8.6.1 O que já existe e o que falta
+
+| Tema                | Já existe (Fases 1 a 3)                                                                             | Falta                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Visão dos projetos  | Cartões em Projetos; resumo na Evolução com próxima ação, "Parada há N dias" e "Pôr no dia"         | Uma linha por projeto, com as mesmas informações na mesma ordem, para comparar sem abrir     |
+| Prioridade          | Nada: a lista segue a data de criação                                                               | Ordem escolhida pela pessoa                                                                  |
+| Capacidade          | Tempo por dia, margem, carga e "Ver o que pode sair"                                                | Cruzar o que falta nos projetos com o tempo livre até o prazo                                |
+| Próximas ações      | Próxima ação por projeto, com "Pôr no dia" e "Pôr na semana"                                        | Dizer quando o projeto não tem próxima ação ou está esperando algo de fora                   |
+| Esforço restante    | "Falta 6h · 2h já com dia", somando as atividades cadastradas                                       | Estimar o que ainda não virou atividade                                                      |
+| Marcos e entregas   | Etapas com nome e contagem                                                                          | Data e "o que fica pronto", opcionais, em cada etapa                                         |
+| Dependências        | A ordem das etapas decide a próxima ação                                                            | "Esperando por…" numa atividade (resposta, entrega, pessoa)                                  |
+| Pausa e retomada    | O botão muda o estado; as atividades continuam no Hoje e na Semana, e o projeto segue em "ativos"   | Escolher o destino das atividades, sair de "ativos" e retomar sem remontar tudo              |
+| Encerramento        | "Encerrar com resultado alcançado", pendentes arquivadas, rotinas à escolha, reabertura com estorno | Registrar o resultado e o aprendizado; deixar de lado sem fingir que concluiu                |
+| Objetivos e rotinas | Vínculos nos dois sentidos; encerramento trata as rotinas                                           | Ao encerrar, oferecer a avaliação do objetivo; ao pausar, perguntar pelas rotinas            |
+| Recomendações       | Regra interna usada só em "Próximos compromissos", com pontuação                                    | "O que merece atenção" nos projetos e "Por que esta?" no Hoje, por regras em ordem, sem nota |
+
+#### 8.6.2 Lote 4A: comparar e decidir a ordem
+
+**Tela Projetos.** Os ativos viram uma lista comparável; pausados e encerrados ficam em filtros próprios. No desktop, uma linha por projeto:
+
+| #   | Projeto                                 | Próxima ação                | Falta                  | Prazo     | Cabe?                     |
+| --- | --------------------------------------- | --------------------------- | ---------------------- | --------- | ------------------------- |
+| 1   | Certificação em nuvem · _Mudar de área_ | Simulado 2 · qui            | 9h · 2h com dia        | 19 fev.   | Cabe, com 6h de folga     |
+| 2   | Reformar o quarto · _Casa_              | Orçar tinta · sem dia       | 14h (4h em atividades) | 5 abr.    | Pede 1h a mais por semana |
+| 3   | Organizar as finanças                   | Esperando o banco · 20 dez. | 3h                     | sem prazo | –                         |
+
+No celular, cada linha vira um cartão curto com a mesma ordem de leitura. Abrir, editar e arquivar vão para o menu da linha.
+
+- **Ordem:** arrastar ou usar "Subir" e "Descer". É sempre da pessoa; nada reordena sozinho. Projeto novo entra no fim.
+- **"Cabe?"** percorre os projetos na ordem escolhida. Para cada um, compara o que falta e ainda não tem dia com o tempo que sobra até o prazo, depois do que já está planejado, das rotinas, da margem e dos projetos acima. O mesmo tempo nunca é contado duas vezes. Os dias saem de `readDayPlans`, a conta da Semana.
+- **Respostas possíveis:** "Cabe", "Cabe, usando a margem", "Pede N a mais por semana", "Sem prazo" e "Informe seu tempo". Sem tempo informado, mostra só o ritmo: "cerca de 2h por semana até 19 fev.". Com atividades sem duração, diz "pelo menos".
+- **Detalhe da conta** a um clique: falta, já com dia, livre até o prazo, usado pelos projetos acima.
+- **Estimativa do que falta**, opcional: "Ainda deve faltar mais ou menos: 14h". Vale o maior entre ela e a soma das atividades abertas, com a data em que foi informada. Não muda sozinha.
+- **Projetos demais:** avaliado por esforço e capacidade, nunca por quantidade. O topo da tela separa cinco medidas: esforço total que falta, planejado na semana, ainda sem dia, atividades sem duração e tempo livre da semana. O total de um projeto longo nunca é comparado com uma semana só: cada prazo é comparado com o tempo até ele. A frase de excesso só aparece quando há prazo, duração e tempo informados; faltando algum, a tela diz o que falta em vez de concluir.
+- **Próxima ação** é a primeira atividade que dá para fazer, na ordem das etapas. Prioridade (ordem da pessoa), prazo, estado e necessidade de atenção são informações separadas; nenhuma muda a outra.
+- **Três progressos, sem misturar:** atividades feitas, etapas completas e resultado do objetivo ligado.
+
+#### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar
+
+- **Pausar** mostra antes quais atividades serão afetadas e sugere **Sem dia**, mediante confirmação; Algum dia e Manter nos dias são as alternativas. Atividades com prazo final e rotinas não mudam sozinhas: aparecem à parte, com a escolha de cada uma em "Manter". Concluídas e arquivadas não são tocadas. "Retomar em" é opcional e só gera um lembrete. O projeto sai de "ativos", e a pausa inteira pode ser desfeita.
+- **Retomar** devolve só o que a pausa mudou e que a pessoa não mexeu depois. Data passada nunca volta: a atividade fica em Sem dia. Nada é cobrado pelo tempo parado.
+- **Marcos:** numa etapa, "Mais detalhes" abre a data e "O que fica pronto". O marco aparece na linha do projeto e, na Semana, como uma marca no dia, fora da carga.
+- **Esperando por…:** numa atividade, um texto curto e, se quiser, uma data para conferir. Enquanto espera, ela deixa de ser a próxima ação, e o projeto mostra o que espera. Não há dependências entre atividades nem gráfico: a ordem das etapas cobre o uso pessoal (PRD-022).
+- **Encerrar com resultado** ganha dois campos opcionais, "O que resultou" e "O que aprendi". Com objetivo ligado, oferece a ficha de avaliação que já existe.
+- **Deixar de lado** é a saída para o projeto que não vai continuar: motivo opcional, pendentes arquivadas com a marca que permite voltar, nenhuma conclusão e nenhum bônus. Fica em "Encerrados" como "Deixado de lado". As regras da §8.4 não mudam.
+
+#### 8.6.4 Lote 4C: o que merece atenção
+
+Regras em ordem fixa, sem nota nem pontuação. A primeira que valer dá o motivo, com os dados usados. No máximo três itens, cada um com uma ação e "Agora não" (some por 7 dias). Falta de dado não é falta de progresso: sem duração ou sem tempo informado, as regras 1 e 2 se calam ou pedem o dado.
+
+| Ordem | Situação do projeto                            | Motivo mostrado                            | Ação                 |
+| ----- | ---------------------------------------------- | ------------------------------------------ | -------------------- |
+| 1     | Marco ou prazo em até 7 dias, com algo sem dia | "Entrega na sexta; 1h30 ainda sem dia"     | Pôr no dia           |
+| 2     | Não cabe até o prazo                           | "Pede 1h a mais por semana até 5 abr."     | Ver a conta          |
+| 3     | Data de conferir uma espera chegou             | "Esperando o banco; você ia conferir hoje" | Resolver ou adiar    |
+| 4     | Sem próxima ação                               | "Nenhuma atividade aberta para continuar"  | Criar próxima ação   |
+| 5     | Parado há 14 dias, sem nada com dia            | "Último passo em 2 dez."                   | Pôr no dia ou pausar |
+
+- **No Hoje**, o cartão "Próxima missão" ganha uma linha de motivo, da primeira regra que valer: escolhida por você; em andamento; prazo hoje ou amanhã; importância alta; serve ao projeto nº 1; é a próxima na ordem do dia. Quando outra atividade do dia tiver prazo mais perto, o cartão a cita, sem trocar a ordem. Isso encerra a D-04: o cartão fica, com finalidade.
+- **Na Evolução**, o bloco de projetos mostra só o que merece atenção e leva à comparação, em vez de repetir a lista.
+
+#### 8.6.5 Dados e volta
+
+Sem mudança de schema (7) nem de backup (formato 5). Só campos opcionais, ao lado dos atuais:
+
+| Onde    | Campo                                      | Por que assim                                                                                  |
+| ------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Projeto | `rank`, `effortLeft {minutes, at}`         | As versões anteriores não os leem e não os apagam ao editar o projeto                          |
+| Projeto | `milestones {etapa: {date, deliverable}}`  | Fora de `stages`: a edição antiga recria cada etapa só com `id` e `title`                      |
+| Projeto | `pause {at, resumeOn, moved[]}`, `outcome` | "Deixado de lado" é `arquivado` com `outcome.kind`; um estado novo faria o backup ser recusado |
+| Missão  | `waiting {for, until}`                     | A versão anterior só volta a tratá-la como próxima ação                                        |
+
+A leitura do código sustenta as três primeiras linhas (`saveHeroProject`, validação do backup). A da missão será medida no começo do 4B. Cada lote leva o ensaio de volta com os builds reais, uma vez. Nenhum lote toca bônus, estorno, economia ou RPG.
+
+#### 8.6.6 Aceite
+
+Cenário C4 da auditoria (dois projetos disputam o mesmo tempo), com dados sintéticos:
+
+1. Dizer, em até 10 segundos na lista e sem abrir nenhum projeto, qual cabe, qual não cabe e o que está travado.
+2. Trocar a ordem muda a resposta de "Cabe?" dos dois, e a conta detalhada fecha com a Semana.
+3. Pausar tira as atividades do Hoje e da Semana conforme a escolha; retomar devolve só o que a pausa mudou.
+4. Projeto simples continua só com o nome; nenhum campo novo é obrigatório nem aparece aberto.
+5. Deixar de lado e reabrir não alteram recibos nem saldos.
+6. Toda recomendação tem motivo e pode ser dispensada; nenhuma muda a ordem.
+7. Jornada inteira por teclado, com a camada Desligada, em 1440 e 390 px, sem texto operacional abaixo de 12 px.
+
+**Entrega.** Três lotes, cada um utilizável sozinho, com uma prévia e um PR: 4A, 4B e 4C, nessa ordem. O 4A responde à falha principal da auditoria. O 4C depende dos marcos e das esperas do 4B.
+
+**Fora desta fase:** gráfico de Gantt, dependências em rede, porcentagem como sucesso, replanejamento automático, e o esforço por foco e a revisão semanal integrada (Fase 5).
+
+#### 8.6.7 Decisões do autor (16/12/2026)
+
+| ID  | Decisão                                                                                                                                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | **Prioridade:** ordem manual, nunca automática, fácil de mudar inclusive sem arrastar. Prioridade, urgência, prazo, estado e atenção ficam separados                                                                       |
+| P2  | **Dependências:** "Esperando por…" e a ordem das etapas. Sem rede de dependências, caminho crítico ou Gantt                                                                                                                |
+| P3  | **Pausa:** "Sem dia" sugerido, mediante confirmação e com a lista do que muda. Prazos e rotinas não mudam sozinhos; retomar devolve só o que a pausa mudou; arquivadas e concluídas preservadas; dá para desfazer          |
+| P4  | **Excesso:** por capacidade e esforço, não por quantidade. As cinco medidas ficam separadas, sem comparar o total de um projeto longo com uma semana, sem contar atividade duas vezes e sem precisão que os dados não deem |
+| —   | **Ordem de entrega:** 4A primeiro, sobre o Lote C. Direção do 4B e do 4C aprovada; qualidade visual faz parte da entrega                                                                                                   |
 
 ## 9. Decisões técnicas ainda indispensáveis
 
@@ -728,7 +843,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      4. avaliação de resultado, com "Recuou";
      5. passo de objetivos na revisão semanal.
 
-     **Implementada** no branch `feat/objetivos-telas` (15/12), à espera da avaliação da prévia:
+     **Implementada** e publicada em 16/12 (#136):
      - projetos, rotinas e missões avulsas (DT-3) vinculados nos dois sentidos; a missão de projeto ou rotina mostra o objetivo herdado;
      - "Pôr no dia" e "Pôr na semana" (próximos 7 dias ou outra data) no objetivo, no projeto e na revisão, pelos serviços do Hoje e da Semana (`PlaceTask.svelte`);
      - a revisão semanal mostra os objetivos ativos no passo "A próxima semana", opcional e sem passo novo: esforço, última avaliação, próximo passo e a mesma ficha de avaliação (`ReviewObjectives.svelte`, `AssessmentForm.svelte`);
@@ -742,8 +857,8 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
-3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (implementado em `feat/planejamento-capacidade`, à espera da avaliação da prévia); B, compatibilidade das repetições (só análise); C, tipos de repetição e metas de frequência, depois da aprovação do B.
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor; o Lote 4A vem primeiro. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

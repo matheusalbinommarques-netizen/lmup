@@ -8,6 +8,7 @@
     keepCurrentYear,
     minutesLabel,
     parseCapture,
+    sentence,
     type CaptureFallback,
   } from '$services/capture';
 
@@ -33,9 +34,12 @@
   let today = $state(dateKey());
   const capture = $derived(parseCapture(text, today, fallback, literal));
   const destination = $derived(destinationLabel(capture, today));
+  const repeats = $derived(capture.destination.kind === 'repeat');
+  // Conta ou prazo: cada data espera até ser resolvida. Fora isso, a de sempre.
+  let keep = $state(false);
   const nextYear = $derived(rolledToNextYear(capture, today));
   $effect(() => {
-    if (!text) literal = false;
+    if (!text) literal = keep = false;
   });
 
   async function submit(event: SubmitEvent) {
@@ -61,10 +65,20 @@
         someday: chosen.someday,
         plannedTime: chosen.plannedTime,
         estimatedMinutes: chosen.estimatedMinutes,
+        ...(chosen.recurrence
+          ? {
+              recurrence: chosen.recurrence,
+              ...(keep && chosen.recurrence.kind !== 'frequency'
+                ? { missedPolicy: 'keep' as const }
+                : {}),
+            }
+          : {}),
       });
       if (text === typed) text = '';
       literal = false;
-      notice = `Adicionada em ${label}: ${chosen.title}.`;
+      notice = chosen.recurrence
+        ? `Repetição criada: ${chosen.title} · ${sentence(label)}`
+        : `Adicionada em ${label}: ${chosen.title}.`;
       oncreated?.(id, label);
     } catch (cause) {
       error =
@@ -94,9 +108,9 @@
     <Button type="submit" size="m" disabled={busy}>Adicionar</Button>
   </div>
   <p class="capture-preview" id={`${uid}-preview`} aria-live="polite">
-    {#if text.trim()}<strong>Vai para: {destination}</strong>{#if nextYear}<span
-          class="capture-year"
-        >
+    {#if text.trim()}<strong
+        >{repeats ? 'Vai repetir' : 'Vai para'}: {destination}</strong
+      >{#if nextYear}<span class="capture-year">
           · no ano que vem, porque essa data já passou neste ano.
           <button
             type="button"
@@ -116,13 +130,18 @@
           type="button"
           class="capture-literal"
           onclick={() => (literal = true)}>Usar só o texto</button
-        >{:else if literal}<button
+        >{#if repeats && capture.recurrence?.kind !== 'frequency'}<label
+            class="capture-keep"
+            ><input type="checkbox" bind:checked={keep} />Fica pendente até eu
+            resolver</label
+          >{/if}{:else if literal}<button
           type="button"
           class="capture-literal"
           onclick={() => (literal = false)}>Ler datas de novo</button
         >{/if}{:else}<span
         >Escreva o dia e a duração na frase: “amanhã”, “sex”, “20/11”, “às 14h”,
-        “30min”, “algum dia”. Sem dia, vai para {fallback === 'today'
+        “30min”, “algum dia”, “todo dia 10”, “3x por semana”. Sem dia, vai para {fallback ===
+        'today'
           ? 'o Dia de hoje'
           : 'a Caixa de entrada'}.</span
       >{/if}
@@ -208,6 +227,14 @@
     font-size: 0.8rem;
     font-weight: 600;
     text-decoration: underline;
+    cursor: pointer;
+  }
+  .capture-keep {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    color: var(--lmu-text, #eee9db);
     cursor: pointer;
   }
   .capture-literal:focus-visible {

@@ -13,11 +13,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { dateKey } from '$services/rewardService';
-  import {
-    isFrequencyGoal,
-    nextPlannedDate,
-    recurrenceLabel,
-  } from '$services/recurrence';
+  import { nextPlannedDate, recurrenceLabel } from '$services/recurrence';
   import { formatCalendar } from '$services/calendar';
   import { takeRewardCelebration } from '$services/rewardPresentation';
   import type { Task } from '$services/db';
@@ -49,6 +45,7 @@
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import { executionHref } from './dayQueue';
+  import RecurrenceSection from './RecurrenceSection.svelte';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   let {
     id,
@@ -71,6 +68,7 @@
   } = $props();
   let data = $state.raw<JourneySnapshot>();
   let error = $state('');
+  let editSection = $state<'general' | 'planning'>('general');
   let editOpen = $state(false),
     revealNotes = $state(false);
   let notesExpanded = $state(false);
@@ -508,10 +506,10 @@
             {data.areas.find((area) => area.id === task.areaId)?.nome ??
               'Geral'} ·
             {recurrenceLabel(task)}{task.plannedDate
-              ? ` · ${formatCalendar(task.plannedDate)}`
+              ? ` · ${task.recurrence ? 'desde ' : ''}${formatCalendar(task.plannedDate)}`
               : ''}
           </p>
-          {#if task.recurrence && !isFrequencyGoal(task)}<p class="lmu-hint">
+          {#if task.recurrence && task.routineId}<p class="lmu-hint">
               Próxima ocorrência: {formatCalendar(nextPlannedDate(task, today))}
             </p>{/if}
           {#if task.description}<p style="white-space: pre-wrap">
@@ -721,6 +719,7 @@
           variant="secondary"
           disabled={busy || saves > 0 || dirty}
           onclick={() => {
+            editSection = 'general';
             editOpen = true;
           }}>Editar missão</Button
         >
@@ -740,7 +739,22 @@
         />{/if}
       <ReviewHistory {task} events={data.events} />
     </details>
-    <QuickCreate bind:open={editOpen} snapshot={data} editTask={task} />{/if}
+    <QuickCreate
+      bind:open={editOpen}
+      snapshot={data}
+      editTask={task}
+      initialSection={editSection}
+    />{/if}
+  {#if task?.recurrence && data && !compact && !sessionMode && !task.archived && !task.routineId}<RecurrenceSection
+      {task}
+      snapshot={data}
+      {today}
+      disabled={busy || dirty || saves > 0 || starting > 0}
+      onedit={() => {
+        editSection = 'planning';
+        editOpen = true;
+      }}
+    />{/if}
   {#if task && !compact}<section
       class="mission-management"
       aria-label="Gestão da missão"

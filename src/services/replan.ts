@@ -11,6 +11,7 @@ import { isOpenSession } from './sessionLifecycle';
 import { dateKey } from './rewardService';
 import { moveToDay } from './week';
 import { UNDO_ACTION } from './undone';
+import { undoDismiss, undoEnd, undoGoalPlan } from './recurrenceActions';
 
 /**
  * Replanejamento (Fase 3, lote A). Mudar de dia é `moveToDay`; tirar do plano
@@ -189,6 +190,10 @@ export async function undoReplan(requestId: string): Promise<void> {
         target.before as Occurrence,
         target.after as Occurrence,
       );
+    else if (target.action === 'occurrence-dismiss') await undoDismiss(target);
+    else if (target.action === 'recurrence-end') await undoEnd(target);
+    else if (['goal-plan', 'goal-move', 'goal-unplan'].includes(target.action))
+      await undoGoalPlan(target);
     else throw new Error('Esta mudança não pode ser desfeita por aqui.');
     await db.productivityAudit.add({
       id,
