@@ -705,24 +705,37 @@ Encerrar uma repetição com pendências pergunta antes o que fazer com elas: ma
 
 #### 8.6.2 Lote 4A: comparar e decidir a ordem
 
-**Tela Projetos.** Os ativos viram uma lista comparável; pausados e encerrados ficam em filtros próprios. No desktop, uma linha por projeto:
+**Implementado** na branch `feat/projetos-central`, sobre o Lote C. O texto abaixo descreve o que a tela faz.
 
-| #   | Projeto                                 | Próxima ação                | Falta                  | Prazo     | Cabe?                     |
-| --- | --------------------------------------- | --------------------------- | ---------------------- | --------- | ------------------------- |
-| 1   | Certificação em nuvem · _Mudar de área_ | Simulado 2 · qui            | 9h · 2h com dia        | 19 fev.   | Cabe, com 6h de folga     |
-| 2   | Reformar o quarto · _Casa_              | Orçar tinta · sem dia       | 14h (4h em atividades) | 5 abr.    | Pede 1h a mais por semana |
-| 3   | Organizar as finanças                   | Esperando o banco · 20 dez. | 3h                     | sem prazo | –                         |
+**Tela Projetos.** Uma central com três partes: a resposta em palavras com as medidas, as listas (Ativos, Pausados e Encerrados) e, nos ativos, uma linha por projeto:
 
-No celular, cada linha vira um cartão curto com a mesma ordem de leitura. Abrir, editar e arquivar vão para o menu da linha.
+| Ordem | Projeto                                                                                         | Próxima ação                          | Falta fazer                    | Prazo e tempo livre                       |
+| ----- | ----------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------ | ----------------------------------------- |
+| 1     | Certificação em nuvem · Para _Passar na certificação_ · Etapa 1 de 3 · 5 de 8 atividades feitas | Revisar capítulo 3 · Domingo, 20 dez. | 17h45 · 14h10 sem dia          | 1 mar., em 75 dias · Cabe, 53h30 de folga |
+| 2     | Aniversário da Lia · Etapa 1 de 2 · 1 de 5 atividades feitas                                    | Mandar os convites · Hoje             | 3h15 · 2 h sem dia             | 25 dez., em 9 dias · Não cabe, falta 1h17 |
+| 3     | Organizar as finanças · Para _Ter reserva_ · 4 de 7 atividades feitas                           | Planilha de gastos · Amanhã           | pelo menos 1h30 · tudo com dia | Sem prazo                                 |
 
-- **Ordem:** arrastar ou usar "Subir" e "Descer". É sempre da pessoa; nada reordena sozinho. Projeto novo entra no fim.
-- **"Cabe?"** percorre os projetos na ordem escolhida. Para cada um, compara o que falta e ainda não tem dia com o tempo que sobra até o prazo, depois do que já está planejado, das rotinas, da margem e dos projetos acima. O mesmo tempo nunca é contado duas vezes. Os dias saem de `readDayPlans`, a conta da Semana.
-- **Respostas possíveis:** "Cabe", "Cabe, usando a margem", "Pede N a mais por semana", "Sem prazo" e "Informe seu tempo". Sem tempo informado, mostra só o ritmo: "cerca de 2h por semana até 19 fev.". Com atividades sem duração, diz "pelo menos".
-- **Detalhe da conta** a um clique: falta, já com dia, livre até o prazo, usado pelos projetos acima.
-- **Estimativa do que falta**, opcional: "Ainda deve faltar mais ou menos: 14h". Vale o maior entre ela e a soma das atividades abertas, com a data em que foi informada. Não muda sozinha.
-- **Projetos demais:** avaliado por esforço e capacidade, nunca por quantidade. O topo da tela separa cinco medidas: esforço total que falta, planejado na semana, ainda sem dia, atividades sem duração e tempo livre da semana. O total de um projeto longo nunca é comparado com uma semana só: cada prazo é comparado com o tempo até ele. A frase de excesso só aparece quando há prazo, duração e tempo informados; faltando algum, a tela diz o que falta em vez de concluir.
-- **Próxima ação** é a primeira atividade que dá para fazer, na ordem das etapas. Prioridade (ordem da pessoa), prazo, estado e necessidade de atenção são informações separadas; nenhuma muda a outra.
-- **Três progressos, sem misturar:** atividades feitas, etapas completas e resultado do objetivo ligado.
+O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha vira um cartão na mesma ordem de leitura. Abrir, editar, mover e arquivar ficam no menu da linha. O dia da próxima ação é o próprio botão que o muda, com desfazer.
+
+- **Ordem:** setas na linha, menu ("Pôr em primeiro", "Subir", "Descer"), arrastar no desktop e, no celular, "Mudar a ordem", que deixa só nomes e setas. É sempre da pessoa, nada reordena sozinho, e a última mudança pode ser desfeita. Projeto novo entra no fim; pausado guarda o lugar.
+- **"Cabe?"** responde a duas perguntas, sem remarcar nada:
+  1. _O plano atual se sustenta?_ Ter dia antes do prazo não basta. Se o dia passa do tempo disponível, ou não tem tempo, o que passa é dito com a data. Quando vários disputam o dia, cede o projeto mais abaixo na ordem da pessoa; compromissos de fora contam como ocupados.
+  2. _Dá para acomodar replanejando?_ O que precisa de lugar (sem dia, depois do prazo ou em dia cheio) é comparado com o tempo livre até o prazo, depois do que já está planejado, das rotinas, da margem e dos projetos acima. O mesmo tempo nunca serve a dois: cada projeto guarda os dias mais perto do próprio prazo. Projeto sem prazo não reserva tempo.
+- **Respostas:** "Cabe"; "Cabe usando a margem", também quando o plano atual já a ocupa; "Cabe se remarcar", com quanto está em dias cheios; "Cabe se dividir", quando uma atividade é maior que o tempo livre de qualquer dia; "Não cabe", com quanto falta; "Sem prazo", "Sem duração para calcular" e "Prazo passou". Sem tempo informado, só o ritmo.
+- **Resposta provisória:** os 15 min de uma atividade sem duração são convenção, não mínimo. Com alguma assim, ou com trabalho em dia sem tempo informado, a tela diz "Parece caber". "Talvez não caiba" só aparece quando esses minutos decidem o resultado; se já não cabe sem eles, é "Não cabe". O total passa a dizer "cerca de", e projeto sem nenhuma duração não mostra total.
+- **Limite da conta:** são lidas as próximas 12 semanas. Prazo mais longo repete o padrão das últimas quatro, descontando o que já tem dia lá na frente, e o texto passa a dizer "cerca de". A mais de dois anos a tela mostra a distância real e só o ritmo, sem comparar. Dia sem tempo informado conta como zero, com aviso.
+- **Fonte única:** os dias saem de `readDayPlans`, a conta da Semana; a central e a página do projeto usam o mesmo `projectBoard`. O que passa de um dia é o mesmo número nas três telas.
+- **"Ver a conta"**, na própria linha, abre os três progressos, o que falta em partes e a conta do "Cabe?", linha a linha. A página do projeto mostra a mesma conta.
+- **Estimativa do que falta**, opcional: horas além das atividades, no formulário ou em "Ajustar a estimativa", dentro da conta, com desfazer. A conta mostra o valor original, quanto já virou atividade e o que resta. Regras:
+  - criar atividade depois da estimativa desconta dela, e mudar a duração dessa atividade acompanha: o total não muda;
+  - concluir ou arquivar tira as horas do que falta, sem devolvê-las à estimativa; restaurar volta ao que era;
+  - atividade que amplia o escopo não se distingue sozinha de uma já prevista: "Voltar a 12 h" repõe a estimativa inteira num toque;
+  - rotinas e repetições não descontam.
+- **Projetos demais:** avaliado por esforço e capacidade, nunca por quantidade. O topo separa esforço total que falta, ainda sem dia (com o que falta detalhar), atividades sem duração, planejado em 7 dias e livre em 7 dias. O total nunca é comparado com uma semana: cada prazo é comparado com o tempo até ele. Faltando dado, a tela pede o dado em vez de concluir.
+- **Próxima ação** é a primeira atividade que dá para fazer, na ordem das etapas. Ficam de fora as de "Algum dia" e o ritmo (rotina, repetição e revisão). Sem nenhuma, a linha diz por quê. É uma regra só (`nextActivity`) para a central, a Evolução, o objetivo e a página do projeto.
+- **Três progressos, sem misturar:** atividades feitas, etapas completas e último resultado registrado no objetivo ligado (ou o resultado esperado, quando não há objetivo).
+- **Estados:** em andamento não ganha selo; só o que pede atenção ganha ("Não começou", "Parado há N dias"). Pausado saiu dos ativos também na Evolução (D-07).
+- **Entre projetos:** a página do projeto tem anterior, próximo e uma lista para ir direto a outro, na mesma ordem.
 
 #### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar
 
@@ -754,12 +767,14 @@ Sem mudança de schema (7) nem de backup (formato 5). Só campos opcionais, ao l
 
 | Onde    | Campo                                      | Por que assim                                                                                  |
 | ------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Projeto | `rank`, `effortLeft {minutes, at}`         | As versões anteriores não os leem e não os apagam ao editar o projeto                          |
+| Projeto | `rank`, `effortLeft {extra, at}`           | As versões anteriores não os leem e não os apagam ao editar o projeto                          |
 | Projeto | `milestones {etapa: {date, deliverable}}`  | Fora de `stages`: a edição antiga recria cada etapa só com `id` e `title`                      |
 | Projeto | `pause {at, resumeOn, moved[]}`, `outcome` | "Deixado de lado" é `arquivado` com `outcome.kind`; um estado novo faria o backup ser recusado |
 | Missão  | `waiting {for, until}`                     | A versão anterior só volta a tratá-la como próxima ação                                        |
 
 A leitura do código sustenta as três primeiras linhas (`saveHeroProject`, validação do backup). A da missão será medida no começo do 4B. Cada lote leva o ensaio de volta com os builds reais, uma vez. Nenhum lote toca bônus, estorno, economia ou RPG.
+
+**Contratos que o 4A deixa para os próximos.** O 4B só precisa ensinar `nextActivity` a pular o que está esperando, e todas as telas passam a dizer o mesmo. Pausar não mexe em `rank`: `mergeOrder` conserva o lugar do pausado. O 4C lê `projectBoard`, que entrega prazo, conta do "Cabe?", dias parado e motivo da falta de próxima ação em campos separados, sem nota. Os campos do 4B continuam só nesta tabela; nada foi gravado antes da hora.
 
 #### 8.6.6 Aceite
 

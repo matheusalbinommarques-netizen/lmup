@@ -4,6 +4,7 @@
   import { db, type Area, type HeroProject } from '$services/db';
   import { saveHeroProject } from '$services/projectService';
   import { calendarDate } from '$services/calendar';
+  import { extraEffort } from '$services/projectBoard';
   import Dialog from '$lib/ui/Dialog.svelte';
   import Field from '$lib/ui/Field.svelte';
   import Button from '$lib/ui/Button.svelte';
@@ -25,6 +26,9 @@
   // Área opcional (lote 4): '' = sem área; '0' = Geral.
   let area = $state(''),
     areas = $state.raw<Area[]>([]);
+  // Opcional: horas que faltam além das atividades. Só grava se mudar.
+  let extra = $state(''),
+    extraBefore = '';
   let revision = 0,
     requestId = '';
   guardUpdates(() => open || busy);
@@ -50,6 +54,20 @@
           .then((rows) => {
             areas = rows;
           });
+        extra = extraBefore = '';
+        if (project?.effortLeft && project.id) {
+          const current = project;
+          void db.tasks
+            .where('projectId')
+            .equals(project.id)
+            .toArray()
+            .then((rows) => {
+              const { extra: minutes } = extraEffort(current, rows);
+              extra = extraBefore = minutes
+                ? String(Math.round(minutes / 6) / 10)
+                : '';
+            });
+        }
         revision = project?.revision ?? 0;
         requestId = crypto.randomUUID();
         error = '';
@@ -58,6 +76,13 @@
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
+    const hours = String(extra ?? '')
+      .trim()
+      .replace(',', '.');
+    if (hours && !(Number(hours) >= 0)) {
+      error = 'Escreva a estimativa em horas, por exemplo 12 ou 1,5.';
+      return;
+    }
     busy = true;
     error = '';
     try {
@@ -68,6 +93,9 @@
           targetDate: target,
           stages,
           areaId: area === '' ? null : Number(area),
+          ...(hours === extraBefore
+            ? {}
+            : { extraEffort: Math.round(Number(hours) * 60) || null }),
           requestId,
         },
         project?.id,
@@ -149,6 +177,13 @@
         }}>Adicionar etapa</Button
       >
     </fieldset>
+    <Field
+      label="Horas que faltam além das atividades (opcional)"
+      hint="Para o que você ainda não detalhou. Cada atividade que criar depois desconta daqui."
+      inputmode="decimal"
+      maxlength={6}
+      bind:value={extra}
+    />
     {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
     <footer>
       <Button

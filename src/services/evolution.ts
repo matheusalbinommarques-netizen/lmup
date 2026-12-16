@@ -1,8 +1,14 @@
-import type { ActivityEvent, Area, HeroProject, Task } from './db';
+import type { ActivityEvent, Area, HeroProject } from './db';
 import type { ExecutionRecord, Occurrence } from './productivityTypes';
 import { addCalendarDays, calendarDate } from './calendar';
 import { wheelView, type WheelInput } from './lifeWheelService';
-import { finiteActivities, isActivityDone } from './projectRules';
+import {
+  finiteActivities,
+  isActiveProject,
+  isActivityDone,
+  nextActivity,
+  sortProjects,
+} from './projectRules';
 
 /**
  * Evolução (lote 4, design "LMUP Evolução" E1/E2/E4): leitura pura dos
@@ -46,12 +52,6 @@ export type EvolutionProject = {
   staleDays: number | null;
 };
 
-const ACTIVE: HeroProject['status'][] = [
-  'em_andamento',
-  'planejando',
-  'pausado',
-];
-
 const dayOf = (value: unknown) => {
   try {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value))
@@ -86,44 +86,16 @@ function countedCompletions(input: EvolutionInput) {
   );
 }
 
-function nextTask(project: HeroProject, tasks: Task[]) {
-  const order = new Map(
-    (project.stages ?? []).map((stage, index) => [stage.id, index]),
-  );
-  const rank = (task: Task) =>
-    task.projectStageId && order.has(task.projectStageId)
-      ? order.get(task.projectStageId)!
-      : order.size;
-  // Próxima ação é uma missão avulsa pendente. Repetições e missões de rotina
-  // ligadas ao projeto são o ritmo dele, não um passo a dar (auditoria 06/12).
-  return (
-    tasks
-      .filter(
-        (task) =>
-          !task.completed &&
-          !task.recurrence &&
-          !task.routineId &&
-          !task.reviewEnabled,
-      )
-      .sort((a, b) => rank(a) - rank(b) || (a.id ?? 0) - (b.id ?? 0))[0] ?? null
-  );
-}
-
+/** Os projetos ativos, na ordem da pessoa; pausado fica fora (lote 4A). */
 export function evolutionProjects(
   input: EvolutionInput,
   today: string,
   completions: ActivityEvent[] = countedCompletions(input),
+  include: (project: HeroProject) => boolean = isActiveProject,
 ): EvolutionProject[] {
   const onToday = new Set(input.plannedToday.map((row) => row.taskId));
-  return input.projects
-    .filter(
-      (project) => project.id !== undefined && ACTIVE.includes(project.status),
-    )
-    .sort(
-      (a, b) =>
-        ACTIVE.indexOf(a.status) - ACTIVE.indexOf(b.status) ||
-        (b.id ?? 0) - (a.id ?? 0),
-    )
+  return sortProjects(input.projects)
+    .filter((project) => project.id !== undefined && include(project))
     .map((project) => {
       const tasks = input.tasks.filter(
         (task) => task.projectId === project.id && !task.archived,
@@ -131,7 +103,7 @@ export function evolutionProjects(
       const ids = new Set(tasks.map((task) => task.id));
       // Mesma contagem da página do projeto (§8.4): só atividades finitas.
       const finite = finiteActivities(tasks);
-      const next = nextTask(project, tasks);
+      const next = nextActivity(project, tasks);
       const lastAction = [
         dayOf(project.createdAt),
         ...completions

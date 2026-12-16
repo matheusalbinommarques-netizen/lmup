@@ -34,10 +34,7 @@ async function createProject(
   await dialog
     .getByRole('button', { name: 'Criar projeto', exact: true })
     .click();
-  const link = page.getByRole('link', {
-    name: 'Detalhes do projeto',
-    exact: true,
-  });
+  const link = page.getByRole('link', { name, exact: true });
   await expect(link).toBeVisible();
   const href = (await link.getAttribute('href'))!;
   await page.goto(href);
@@ -205,14 +202,18 @@ test('associação, reabertura e arquivamento preservam missões e recibos', asy
     page.getByRole('button', { name: 'Reabrir e estornar bônus', exact: true }),
   ).toBeVisible();
   await page.goto('/projetos');
+  await page.getByRole('button', { name: /^Encerrados/ }).click();
+  await page
+    .getByRole('button', { name: 'Mais ações para Projeto que continua' })
+    .click();
   await page.getByRole('button', { name: 'Arquivar', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Arquivar projeto?', exact: true })
     .getByRole('button', { name: 'Arquivar projeto', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Arquivados', exact: true }).click();
+  await expect(page.getByText(/Arquivado\s+em/)).toBeVisible();
   await page
-    .getByRole('link', { name: 'Detalhes do projeto', exact: true })
+    .getByRole('link', { name: 'Projeto que continua', exact: true })
     .click();
   await page
     .getByRole('button', { name: 'Restaurar projeto', exact: true })

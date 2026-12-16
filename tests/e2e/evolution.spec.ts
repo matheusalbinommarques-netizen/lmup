@@ -222,16 +222,19 @@ test('projeto criado na Evolução guarda a área escolhida e a edição a prese
 
   await page.goto('/projetos');
   const card = page
-    .locator('.project-list-card')
+    .locator('[data-project]')
     .filter({ hasText: 'Horta na varanda' });
-  await expect(card).toContainText('Casa ·');
+  await expect(card).toContainText('Casa');
+  await card
+    .getByRole('button', { name: 'Mais ações para Horta na varanda' })
+    .click();
   await card.getByRole('button', { name: 'Editar projeto' }).click();
   const edit = page.getByRole('dialog', { name: 'Editar projeto' });
   await expect(edit.getByLabel('Área (opcional)')).toHaveValue('5');
   await edit.getByLabel('Área (opcional)').selectOption({ label: 'Sem área' });
   await edit.getByRole('button', { name: 'Salvar projeto' }).click();
   await expect(edit).toBeHidden();
-  await expect(card).toContainText('Sem área ·');
+  await expect(card).toContainText('Sem área');
 });
 
 test('Jornada reúne Herói, Acampamento, Mundo e Loja em abas', async ({

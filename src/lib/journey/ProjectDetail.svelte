@@ -13,6 +13,7 @@
     finiteActivities,
     isActivityDone,
     isContinuousContribution,
+    nextActivity,
     projectBonusBaseXp,
     projectClosurePlan,
     projectProgress,
@@ -26,11 +27,13 @@
   import QuickCreate from './QuickCreate.svelte';
   import UndoNotice from './UndoNotice.svelte';
   import type { PlanUndo } from './planUndo';
-  import {
-    hasDuration,
-    noDurationLabel,
-    remainingWork,
-  } from '$services/dayLoad';
+  import { hasDuration } from '$services/dayLoad';
+  import type { DayPlan } from '$services/dayLoads';
+  import { boardOf, watchPlans } from './projectBoardData';
+  import { effortLabel } from './projectText';
+  import ProjectAccount from './ProjectAccount.svelte';
+  import ProjectFit from './ProjectFit.svelte';
+  import ProjectSwitch from './ProjectSwitch.svelte';
   import { minutesLabel } from '$services/capture';
   import Button from '$lib/ui/Button.svelte';
   import Card from '$lib/ui/Card.svelte';
@@ -55,6 +58,7 @@
     const sub = journeyQuery().subscribe({
       next: (value) => {
         data = value;
+        today = dateKey();
       },
       error: () => {
         error = 'Não foi possível ler este projeto.';
@@ -89,20 +93,21 @@
       tasks.filter((task) => (task.projectStageId ?? '') === group.id),
     ),
   );
-  // O próximo passo é uma atividade finita; rotina é ritmo, só entra quando
-  // não há outra (mesma regra da Evolução e do objetivo).
-  const nextFinite = $derived(
-    ordered.find(
-      (task) => !isContinuousContribution(task) && !isActivityDone(task),
-    ),
+  // O próximo passo é uma atividade finita que dá para fazer; rotina é ritmo, só
+  // entra quando não há outra (mesma regra da central, da Evolução e do objetivo).
+  const nextFinite = $derived(project ? nextActivity(project, tasks) : null);
+  const next = $derived(
+    nextFinite ??
+      ordered.find((task) => !task.completed && isContinuousContribution(task)),
   );
-  const next = $derived(nextFinite ?? ordered.find((task) => !task.completed));
-  // O que falta, em tempo, e quanto disso já tem dia.
-  const work = $derived(
-    remainingWork(
-      finite.filter((task) => !isActivityDone(task)),
-      data?.occurrences ?? [],
-    ),
+  // A mesma leitura da central: o que falta, os dias e o tempo livre batem.
+  let today = $state(dateKey()),
+    plans = $state.raw<DayPlan[]>();
+  $effect(() => watchPlans(today, (value) => (plans = value)));
+  const board = $derived(data && plans ? boardOf(data, plans, today) : null);
+  const row = $derived(
+    board?.active.find((item) => item.id === id) ??
+      board?.paused.find((item) => item.id === id),
   );
   const onToday = (task: Task) =>
     !!data?.plannedToday.some((row) => row.taskId === task.id);
@@ -277,9 +282,12 @@
 
 <svelte:head
   ><title>{project?.name ?? 'Projeto'} · Level Me Up</title></svelte:head
-><a class="journey-link" href="/projetos"
-  ><Icon name="back" size={18} />Voltar para projetos</a
->{#if error}<p role="alert" class="journey-error">{error}</p>{/if}
+><ProjectSwitch {id} active={board?.active ?? []} />{#if error}<p
+    role="alert"
+    class="journey-error"
+  >
+    {error}
+  </p>{/if}
 <UndoNotice bind:notice bind:undo onerror={(text) => (error = text)} />
 {#if !data}<p>Abrindo projeto…</p>{:else if !project}<Card
     ><h1>Projeto não encontrado</h1>
@@ -326,25 +334,21 @@
         class="lmu-muted progress-caption"
       >
         Na barra: {progress.value} de {progress.max} etapas completas.
-      </p>{/if}{#if openProject && work.count}<dl class="project-work">
-        <div>
-          <dt>Falta fazer</dt>
-          <dd>{minutesLabel(work.minutes)}</dd>
+      </p>{/if}{#if openProject && row?.effort.total}<div
+        class="project-effort"
+      >
+        <div class="project-effort-head">
+          <p>Falta fazer <strong>{effortLabel(row)}</strong></p>
+          {#if project.status !== 'pausado'}<ProjectFit fit={row.fit} />{/if}
         </div>
-        <div>
-          <dt>Já tem dia</dt>
-          <dd>{minutesLabel(work.planned)}</dd>
-        </div>
-        <div>
-          <dt>Sem dia</dt>
-          <dd>{minutesLabel(work.minutes - work.planned)}</dd>
-        </div>
-      </dl>
-      <p class="lmu-hint">
-        {plural(work.count, 'atividade', 'atividades')} por fazer{work.noDuration
-          ? `, ${noDurationLabel(work.noDuration)}`
-          : ', pela duração estimada'}. Rotinas ficam fora desta conta.
-      </p>{/if}{#if next}<a
+        <ProjectAccount
+          {row}
+          {today}
+          progress={false}
+          fits={project.status !== 'pausado'}
+        />
+        <p class="lmu-hint">Rotinas ficam fora desta conta.</p>
+      </div>{/if}{#if next}<a
         class="lmu-button lmu-button--primary"
         href={`/missao/${next.id}`}
         >Continuar: {next.title}<Icon name="arrow" size={18} /></a
@@ -598,20 +602,23 @@
   >{/if}
 
 <style>
-  .project-work {
+  .project-effort {
+    display: grid;
+    gap: 14px;
+    padding: 14px 0;
+    border-block: 1px solid var(--lmu-line);
+  }
+  .project-effort-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 28px;
+    gap: 4px 20px;
+    align-items: baseline;
+  }
+  .project-effort-head p {
     margin: 0;
   }
-  .project-work dt {
-    color: var(--lmu-muted);
-    font-size: 0.82rem;
-  }
-  .project-work dd {
-    margin: 0;
+  .project-effort-head strong {
     font-size: 1.25rem;
-    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
   /* Lista densa: título e situação à esquerda, o dia à direita. */

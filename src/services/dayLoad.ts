@@ -134,31 +134,6 @@ export function dayLoad(
   return load;
 }
 
-/**
- * O que falta num conjunto de missões avulsas (um projeto), com a parte que já
- * tem dia de hoje em diante ou progresso aberto. Cada missão entra uma vez.
- */
-export function remainingWork(tasks: Task[], occurrences: Occurrence[]) {
-  const open = new Map(
-    occurrences
-      .filter((row) => !row.supersededBy && row.status !== 'completed')
-      .map((row) => [row.taskId, row]),
-  );
-  const work = { count: 0, minutes: 0, planned: 0, noDuration: 0 };
-  for (const task of tasks) {
-    const row = open.get(task.id!);
-    const minutes =
-      row && row.value > 0 ? remainingMinutes(row) : plannedMinutes(task);
-    const day = row && row.value > 0 ? row.plannedDate : task.plannedDate;
-    work.count += 1;
-    work.minutes += minutes;
-    // Dia já passado segue no Hoje: continua sendo plano.
-    if (day && !task.someday) work.planned += minutes;
-    if (!hasDuration(row?.value ? row : task)) work.noDuration += 1;
-  }
-  return work;
-}
-
 /** "3h10 planejadas", "40 min planejados". */
 export const plannedLabel = (minutes: number) =>
   `${minutesLabel(minutes)} ${minutes < 60 ? (minutes === 1 ? 'planejado' : 'planejados') : 'planejadas'}`;
