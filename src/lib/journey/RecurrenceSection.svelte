@@ -205,7 +205,7 @@
         : `${open.length} datas estão em aberto. O que fazer com elas?`}
     </p>{/if}
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
-  <div class="journey-actions">
+  <div class="journey-actions end-actions">
     {#if open.length}<Button disabled={busy} onclick={() => end('keep')}
         >Encerrar e manter {open.length === 1 ? 'aberta' : 'abertas'}</Button
       ><Button
@@ -275,5 +275,12 @@
   }
   .journey-actions {
     margin: 4px 0 0;
+  }
+  /* No celular, um botão por linha: os nomes são longos demais para três. */
+  @media (max-width: 600px) {
+    .end-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>
