@@ -637,7 +637,7 @@ Aprovado pelo autor em 15/12. Esta versão **lê, calcula, edita sem perder, exp
 
 #### 8.5.4 Lote C: criar e cuidar das repetições (branch `feat/repeticoes-telas`)
 
-**Implementado em 16/12, à espera da avaliação da prévia.** O Lote B, condição para publicá-lo, foi publicado em 16/12 (#138, versão `0d6aee33b2c6139f`). O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
+**Publicado em 16/12 (#139, versão `4c4dae65481b10d1`).** O Lote B, condição para publicá-lo, foi publicado em 16/12 (#138, versão `0d6aee33b2c6139f`). O schema continua 7 e o backup, no formato 5. A versão mínima para voltar atrás passa a ser a do Lote B.
 
 Onde está: regras e desfazer em `recurrenceActions.ts`; rascunho e prévia do formulário em `recurrenceDraft.ts`; metas e "das últimas N" em `frequency.ts`; leitura da frase em `capture.ts`. Nas telas, `ScheduleFields`, `RecurrenceSection` (página da missão), `WeekGoals` (Semana, revisão e missão) e `DismissDialog`.
 
@@ -703,7 +703,7 @@ Encerrar uma repetição com pendências pergunta antes o que fazer com elas: ma
 | Objetivos e rotinas | Vínculos nos dois sentidos; encerramento trata as rotinas                                           | Ao encerrar, oferecer a avaliação do objetivo; ao pausar, perguntar pelas rotinas            |
 | Recomendações       | Regra interna usada só em "Próximos compromissos", com pontuação                                    | "O que merece atenção" nos projetos e "Por que esta?" no Hoje, por regras em ordem, sem nota |
 
-#### 8.6.2 Lote 4A: comparar e decidir a ordem
+#### 8.6.2 Lote 4A: comparar e decidir a ordem (#140, publicado em 16/12)
 
 **Implementado** na branch `feat/projetos-central`, sobre o Lote C. O texto abaixo descreve o que a tela faz.
 
@@ -737,7 +737,7 @@ O layout segue a largura da lista, não a da janela: abaixo de 54 rem cada linha
 - **Estados:** em andamento não ganha selo; só o que pede atenção ganha ("Não começou", "Parado há N dias"). Pausado saiu dos ativos também na Evolução (D-07).
 - **Entre projetos:** a página do projeto tem anterior, próximo e uma lista para ir direto a outro, na mesma ordem.
 
-#### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar
+#### 8.6.3 Lote 4B: pausar, retomar, marcar e encerrar (#141, publicado em 16/12)
 
 - **Pausar** mostra antes quais atividades têm dia e sugere **Sem dia**; Algum dia e Manter nos dias são as alternativas. Com prazo final ou em rotina, só muda o que a pessoa marcar. Repetição avulsa, atividade já começada, concluída e arquivada não são tocadas. O projeto sai dos ativos e conserva o lugar na ordem. A pausa inteira pode ser desfeita; se alguma atividade mudou depois, o desfazer recusa tudo em vez de fazer pela metade.
 - **"Lembrar de retomar em"** é opcional. No dia, Projetos mostra uma linha com "Retomar" e "Agora não". Nada volta sozinho.
@@ -877,8 +877,8 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
-3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (implementado em `feat/repeticoes-telas`, à espera da avaliação da prévia).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor; o Lote 4A vem primeiro. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140) e 4B (#141) publicados em 16/12; o 4C está implementado. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 
