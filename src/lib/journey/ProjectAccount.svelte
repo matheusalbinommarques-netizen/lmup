@@ -2,11 +2,15 @@
   // Os números por trás de uma linha da central: os três progressos, que não
   // se misturam, o que falta e a conta do "Cabe?".
   import { minutesLabel } from '$services/capture';
+  import { dateKey } from '$services/rewardService';
   import type { BoardProject } from '$services/projectBoard';
   import type { Objective } from '$lib/objectives/objectives';
+  import EstimateAdjust from './EstimateAdjust.svelte';
   import {
+    effortLabel,
     fitAccount,
     fitCaveats,
+    planText,
     objectiveResult,
     plural,
     shortDate,
@@ -27,6 +31,7 @@
     fits?: boolean;
   } = $props();
   const account = $derived(fitAccount(row.fit));
+  const plan = $derived(planText(row.fit, today));
   const caveats = $derived(fitCaveats(row));
   const later = $derived(row.effort.scheduled - row.effort.week);
   const loose = $derived(row.effort.undated - row.effort.extra);
@@ -74,28 +79,40 @@
         <dt>Atividades sem dia</dt>
         <dd>{minutesLabel(loose)}</dd>
       </div>
-      {#if row.effort.extra}<div>
+      {#if row.project.effortLeft}<div>
           <dt>
-            Ainda sem detalhar, estimado em {shortDate(
-              row.project.effortLeft!.at.slice(0, 10),
-              today,
-            )}
+            Ainda sem detalhar{#if row.effort.detailed}<small
+                >eram {minutesLabel(row.project.effortLeft.extra)} em {shortDate(
+                  dateKey(new Date(row.project.effortLeft.at)),
+                  today,
+                )}; {minutesLabel(row.effort.detailed)} já {row.effort
+                  .detailed < 120
+                  ? 'virou'
+                  : 'viraram'} atividade</small
+              >{:else}<small
+                >estimado em {shortDate(
+                  dateKey(new Date(row.project.effortLeft.at)),
+                  today,
+                )}</small
+              >{/if}
           </dt>
           <dd>{minutesLabel(row.effort.extra)}</dd>
         </div>{/if}
       <div class="total">
         <dt>Total</dt>
-        <dd>{minutesLabel(row.effort.total)}</dd>
+        <dd>{effortLabel(row)}</dd>
       </div>
     </dl>
     {#if row.effort.afterDeadline}<p>
         {minutesLabel(row.effort.afterDeadline)} estão marcados para depois do prazo.
       </p>{/if}
+    <EstimateAdjust project={row.project} effort={row.effort} />
   </section>
   {#if fits}<section>
       <h3>
         {row.deadline ? `Cabe até ${shortDate(row.deadline, today)}?` : 'Cabe?'}
       </h3>
+      {#if plan}<p>{plan}</p>{/if}
       {#if account.length}<dl>
           {#each account as line (line.label)}<div class:total={line.strong}>
               <dt>{line.label}</dt>
@@ -153,6 +170,10 @@
   }
   dt {
     color: var(--lmu-muted);
+  }
+  dt small {
+    display: block;
+    font-size: 0.75rem;
   }
   dd {
     margin: 0;

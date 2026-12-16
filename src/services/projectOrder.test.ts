@@ -5,6 +5,7 @@ import { initializeJourney } from './profileService';
 import {
   changeProjectStatus,
   createHeroProject,
+  saveExtraEffort,
   saveHeroProject,
   saveProjectOrder,
 } from './projectService';
@@ -70,6 +71,33 @@ describe('estimativa do que falta', () => {
       await expect(
         createHeroProject({ name: 'X', extraEffort }),
       ).rejects.toThrow('2.000 horas');
+  });
+
+  it('ajustar pela conta muda só a estimativa, e dá para voltar atrás', async () => {
+    const id = await createHeroProject({
+      name: 'A',
+      extraEffort: 600,
+      targetDate: '2027-01-10',
+    });
+    const before = (await db.projects.get(id))!;
+    const previous = await saveExtraEffort(id, 300);
+    expect(previous).toEqual(before.effortLeft);
+    const changed = (await db.projects.get(id))!;
+    expect(changed.effortLeft?.extra).toBe(300);
+    expect({ ...changed, effortLeft: 0, updatedAt: 0, revision: 0 }).toEqual({
+      ...before,
+      effortLeft: 0,
+      updatedAt: 0,
+      revision: 0,
+    });
+    // Volta inteira, com a data da primeira estimativa.
+    await saveExtraEffort(id, previous);
+    expect((await db.projects.get(id))!.effortLeft).toEqual(before.effortLeft);
+    // Uma edição aberta em outra aba não passa por cima do ajuste.
+    await expect(saveHeroProject({ name: 'B' }, id, 1)).rejects.toThrow(
+      'outra aba',
+    );
+    await expect(saveExtraEffort(id, -5)).rejects.toThrow('2.000 horas');
   });
 });
 

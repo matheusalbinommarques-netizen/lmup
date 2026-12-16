@@ -5,7 +5,6 @@
   import { saveHeroProject } from '$services/projectService';
   import { calendarDate } from '$services/calendar';
   import { extraEffort } from '$services/projectBoard';
-  import { finiteActivities } from '$services/projectRules';
   import Dialog from '$lib/ui/Dialog.svelte';
   import Field from '$lib/ui/Field.svelte';
   import Button from '$lib/ui/Button.svelte';
@@ -63,7 +62,7 @@
             .equals(project.id)
             .toArray()
             .then((rows) => {
-              const minutes = extraEffort(current, finiteActivities(rows));
+              const { extra: minutes } = extraEffort(current, rows);
               extra = extraBefore = minutes
                 ? String(Math.round(minutes / 6) / 10)
                 : '';

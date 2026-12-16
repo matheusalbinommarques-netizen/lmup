@@ -25,6 +25,7 @@ import { replanTask, skipOnDay, undoReplan } from './replan';
 import { rescheduleSuggestions } from './weeklyReview';
 import { createJourneyBackup, validateBackup } from './backupDataService';
 import { todayView } from '$lib/journey/todayView';
+import { boardOf } from '$lib/journey/projectBoardData';
 
 // Segunda, 14 de dezembro de 2026.
 const TODAY = '2026-12-14';
@@ -227,6 +228,30 @@ describe('o que falta num projeto', () => {
         .slice(0, 7)
         .reduce((sum, day) => sum + day.load.projects.minutes, 0) - 10, // o que já foi feito hoje conta no dia, não no que falta
     );
+  });
+
+  it('o que passa do dia é o mesmo na Semana e na central', async () => {
+    await saveWeekCapacity({ week: { '1': 60, '2': 60, '5': 60 } });
+    const projectId = await createHeroProject({
+      name: 'Projeto',
+      targetDate: FRIDAY,
+    });
+    await create('Escrever', {
+      projectId,
+      estimatedMinutes: 50,
+      plannedDate: FRIDAY,
+    });
+    await create('Consulta', { estimatedMinutes: 40, plannedDate: FRIDAY });
+    const snapshot = await readJourneySnapshot();
+    const board = boardOf(snapshot, await readDayPlans(TODAY, 84), TODAY);
+    expect((await plan(FRIDAY)).fit.over).toBe(30);
+    expect(board.active[0].fit).toMatchObject({
+      state: 'fits',
+      displaced: 30,
+      crowded: [FRIDAY],
+    });
+    // Ler a conta não muda nada de lugar.
+    expect((await plan(FRIDAY)).load.total).toBe(90);
   });
 });
 

@@ -10,6 +10,8 @@
     ><span class="label"
       >{#if text.tone === 'short'}<span aria-hidden="true"
           >▲
+        </span>{:else if text.tone === 'unsure'}<span aria-hidden="true"
+          >≈
         </span>{:else if text.tone !== 'quiet'}<span aria-hidden="true"
           >✓
         </span>{/if}{text.label}</span
@@ -40,6 +42,7 @@
   .ok .label {
     color: #9fd6c8;
   }
+  .unsure .label,
   .reserve .label {
     color: var(--lmu-text);
   }

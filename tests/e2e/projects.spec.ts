@@ -122,8 +122,8 @@ test('a ordem da pessoa decide quem fica com o tempo, e a conta fecha', async ({
 }) => {
   await seed(page);
   // 5 dias de 1 h, menos a hora dos convites: 4 h livres até sexta.
-  await expect(row(page, 'Reformar o quarto')).toContainText('Cabe');
-  await expect(row(page, 'Reformar o quarto')).toContainText('1 h de folga');
+  // Pintar leva 2 h, e nenhum dia tem isso: cabe, mas não inteira.
+  await expect(row(page, 'Reformar o quarto')).toContainText('Cabe se dividir');
   await expect(row(page, 'Festa da Lia')).toContainText('Não cabe');
   await expect(row(page, 'Festa da Lia')).toContainText('falta 1 h');
   await expect(
@@ -168,6 +168,37 @@ test('a ordem da pessoa decide quem fica com o tempo, e a conta fecha', async ({
   await expectFits(page);
 });
 
+test('ter dia não basta: dia cheio é dito, e nada muda sozinho', async ({
+  page,
+}) => {
+  await seed(page);
+  // Os convites (1 h) já ocupam hoje. Medir (1 h) vai para o mesmo dia.
+  const room = row(page, 'Reformar o quarto');
+  await room
+    .getByRole('button', { name: 'Dia de Medir o quarto: Escolher dia' })
+    .click();
+  await room.getByRole('button', { name: /^Hoje/ }).click();
+  await expect(
+    room.getByRole('button', { name: 'Dia de Medir o quarto: Hoje' }),
+  ).toBeVisible();
+  // Quem está abaixo na ordem é quem teria de sair do dia.
+  const party = row(page, 'Festa da Lia');
+  await party
+    .getByRole('button', { name: 'Ver a conta de Festa da Lia' })
+    .click();
+  await expect(party.locator('.detail')).toContainText(
+    'No plano atual, 1 h passa do tempo de hoje.',
+  );
+  await expect(party.locator('.detail')).toContainText(
+    /Teria de sair de dias cheios\s*− 1 h/,
+  );
+  // A atividade maior que um dia de 1 h só cabe dividida.
+  await expect(room).toContainText('Cabe se dividir');
+  await expect(
+    party.getByRole('button', { name: 'Dia de Mandar os convites: Hoje' }),
+  ).toBeVisible();
+});
+
 test('próxima ação segue a etapa e ganha dia ali mesmo, com desfazer', async ({
   page,
 }) => {
@@ -198,7 +229,8 @@ test('estimar o que falta detalhar entra na conta, separado das atividades', asy
 }) => {
   await seed(page);
   const photos = row(page, 'Fotos da família');
-  await expect(photos).toContainText('pelo menos 15 min');
+  // Sem nenhuma duração não há total: 15 min seria só a convenção.
+  await expect(photos).toContainText('1 atividade sem duração');
   await photos
     .getByRole('button', { name: 'Mais ações para Fotos da família' })
     .click();
@@ -209,7 +241,7 @@ test('estimar o que falta detalhar entra na conta, separado das atividades', asy
     .fill('1,5');
   await dialog.getByRole('button', { name: 'Salvar projeto' }).click();
   await expect(dialog).toBeHidden();
-  await expect(photos).toContainText('pelo menos 1h45');
+  await expect(photos).toContainText('cerca de 1h45');
   await expect(overview(page)).toContainText('1h30 por detalhar');
   await photos
     .getByRole('button', { name: 'Ver a conta de Fotos da família' })
@@ -217,6 +249,15 @@ test('estimar o que falta detalhar entra na conta, separado das atividades', asy
   await expect(photos.locator('.detail')).toContainText(
     /estimado em 16 nov\.\s*1h30/,
   );
+  // Ajustar ali mesmo, com volta, sem abrir o formulário.
+  await photos.getByRole('button', { name: 'Ajustar a estimativa' }).click();
+  await photos
+    .getByLabel('Horas que ainda faltam, além das atividades')
+    .fill('4');
+  await photos.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(photos).toContainText('cerca de 4h15');
+  await photos.getByRole('button', { name: 'Desfazer ajuste' }).click();
+  await expect(photos).toContainText('cerca de 1h45');
   await expect(photos.locator('.detail')).toContainText(
     'Sem prazo, não há o que comparar',
   );

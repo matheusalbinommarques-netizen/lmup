@@ -191,6 +191,7 @@ describe('esforço', () => {
       count: 4,
       listed: 195,
       extra: 0,
+      detailed: 0,
       week: 60,
       scheduled: 180,
       undated: 15,
@@ -210,19 +211,57 @@ describe('esforço', () => {
     });
     const before = task(10, { createdAt: '2026-12-09T10:00:00.000Z' });
     const after = task(11, { createdAt: '2026-12-11T10:00:00.000Z' });
-    expect(extraEffort(row, [before])).toBe(300);
-    expect(extraEffort(row, [before, after])).toBe(240);
+    const extra = (tasks: Task[]) => extraEffort(row, tasks).extra;
+    expect(extra([before])).toBe(300);
+    expect(extra([before, after])).toBe(240);
     // Concluir o que foi detalhado não traz a estimativa de volta.
-    expect(extraEffort(row, [{ ...after, completed: true } as Task])).toBe(240);
-    expect(
-      extraEffort(row, [
-        task(12, {
-          createdAt: '2026-12-11T10:00:00.000Z',
-          estimatedMinutes: 900,
-        }),
-      ]),
-    ).toBe(0);
-    expect(extraEffort(project(1), [after])).toBe(0);
+    expect(extra([{ ...after, completed: true } as Task])).toBe(240);
+    expect(extra([{ ...after, estimatedMinutes: 900 } as Task])).toBe(0);
+    // Rotina do projeto não é trabalho finito: não desconta.
+    expect(extra([{ ...after, routineId: 'r' } as Task])).toBe(300);
+    expect(extraEffort(project(1), [after])).toEqual({ extra: 0, detailed: 0 });
+  });
+
+  it('criar, mudar a duração, arquivar, concluir e restaurar não inventam horas', () => {
+    const row = project(1, {
+      effortLeft: { extra: 600, at: '2026-12-10T10:00:00.000Z' },
+    });
+    const made = (extra: Partial<Task> = {}) =>
+      task(10, {
+        projectId: 1,
+        createdAt: new Date('2026-12-11T10:00:00.000Z'),
+        estimatedMinutes: 180,
+        ...extra,
+      });
+    const read = (...tasks: Task[]) => {
+      const { total, extra, detailed } = projectBoard(
+        input([row], tasks),
+        plans(60),
+        TODAY,
+      ).active[0].effort;
+      return { total, extra, detailed };
+    };
+    expect(read()).toEqual({ total: 600, extra: 600, detailed: 0 });
+    // Detalhar só troca horas de lugar.
+    const open = { total: 600, extra: 420, detailed: 180 };
+    expect(read(made())).toEqual(open);
+    expect(read(made({ estimatedMinutes: 300 }))).toEqual({
+      total: 600,
+      extra: 300,
+      detailed: 300,
+    });
+    // Feita ou deixada de lado, as horas dela saem do que falta.
+    const gone = { total: 420, extra: 420, detailed: 180 };
+    expect(read(made({ completed: true }))).toEqual(gone);
+    expect(read(made({ archived: true }))).toEqual(gone);
+    // Restaurada, volta ao que era.
+    expect(read(made({ archived: false }))).toEqual(open);
+    // Passou da estimativa: ela acaba, e o total é o das atividades.
+    expect(read(made({ estimatedMinutes: 900 }))).toEqual({
+      total: 900,
+      extra: 0,
+      detailed: 900,
+    });
   });
 });
 
@@ -371,6 +410,213 @@ describe('cabe?', () => {
       TODAY,
     ).active;
     expect(dated.fit).toMatchObject({ state: 'fits', above: 0 });
+  });
+});
+
+describe('o plano atual e o replanejamento são perguntas diferentes', () => {
+  const read = (
+    projects: HeroProject[],
+    tasks: Task[],
+    days: DayPlan[],
+    which = 0,
+  ) => projectBoard(input(projects, tasks), days, TODAY).active[which].fit;
+  const due = (days: number, extra: Partial<HeroProject> = {}) =>
+    project(1, { rank: 1, targetDate: at(days), ...extra });
+  const mine = (day: number, estimatedMinutes = 60) =>
+    task(10, { projectId: 1, plannedDate: at(day), estimatedMinutes });
+
+  it('ter dia antes do prazo não basta: o dia precisa comportar', () => {
+    const big = mine(1, 120);
+    const full = read([due(2)], [big], plans(60, { 1: [big] }));
+    expect(full).toMatchObject({
+      state: 'fits',
+      displaced: 60,
+      crowded: [at(1)],
+      need: 60,
+      free: 120,
+      spare: 60,
+    });
+    // Sem outro dia livre, não cabe nem mudando de lugar.
+    expect(
+      read(
+        [due(1)],
+        [big],
+        plans((i) => (i ? 60 : 0), { 1: [big] }),
+      ),
+    ).toMatchObject({ state: 'short', displaced: 60, missing: 60 });
+  });
+
+  it('dia sem tempo: tudo o que está nele precisa de outro lugar', () => {
+    const row = mine(1);
+    expect(
+      read(
+        [due(2)],
+        [row],
+        plans((i) => (i === 1 ? 0 : 120), { 1: [row] }),
+      ),
+    ).toMatchObject({
+      state: 'fits',
+      displaced: 60,
+      crowded: [at(1)],
+      split: 0,
+    });
+  });
+
+  it('compromisso de fora concorre pelo mesmo dia', () => {
+    const row = mine(1);
+    const errand = task(90, { plannedDate: at(1) });
+    expect(
+      read([due(2)], [row, errand], plans(60, { 1: [row, errand] })),
+    ).toMatchObject({ displaced: 60, need: 60, spare: 60 });
+    // Cabendo os dois, ninguém precisa sair.
+    expect(
+      read([due(2)], [row, errand], plans(120, { 1: [row, errand] })),
+    ).toMatchObject({ displaced: 0, crowded: [] });
+  });
+
+  it('entre dois projetos no dia cheio, cede o de baixo, e uma vez só', () => {
+    const first = mine(1);
+    const second = task(20, { projectId: 2, plannedDate: at(1) });
+    const days = plans(60, { 1: [first, second] });
+    const projects = (a: number, b: number) => [
+      project(1, { rank: a, targetDate: at(2) }),
+      project(2, { rank: b, targetDate: at(2) }),
+    ];
+    const board = (a: number, b: number) =>
+      projectBoard(
+        input(projects(a, b), [first, second]),
+        days,
+        TODAY,
+      ).active.map((row) => [row.id, row.fit.displaced]);
+    expect(board(1, 2)).toEqual([
+      [1, 0],
+      [2, 60],
+    ]);
+    expect(board(2, 1)).toEqual([
+      [2, 0],
+      [1, 60],
+    ]);
+  });
+
+  it('o dia cheio depois do prazo não conta duas vezes', () => {
+    const late = mine(5, 120);
+    expect(read([due(3)], [late], plans(60, { 5: [late] }))).toMatchObject({
+      need: 120,
+      displaced: 0,
+      crowded: [],
+    });
+  });
+
+  it('a margem que o plano já ocupa aparece na resposta', () => {
+    const row = mine(1);
+    expect(
+      read([due(2)], [row], plans(60, { 1: [row] }, { reserve: 10 })),
+    ).toMatchObject({ state: 'reserve', planReserve: 10, reserve: 0, need: 0 });
+  });
+
+  it('maior que qualquer dia: só cabe dividida', () => {
+    const huge = task(10, { projectId: 1, estimatedMinutes: 300 });
+    expect(read([due(6)], [huge], plans(60))).toMatchObject({
+      state: 'fits',
+      split: 1,
+    });
+    expect(
+      read(
+        [due(6)],
+        [huge],
+        plans((i) => (i === 3 ? 300 : 0)),
+      ),
+    ).toMatchObject({ state: 'fits', split: 0 });
+    // A soma fecha, mas três de 40 min não entram inteiras em dois dias de 1 h.
+    const three = [11, 12, 13].map((id) =>
+      task(id, { projectId: 1, estimatedMinutes: 40 }),
+    );
+    expect(read([due(1)], three, plans(60))).toMatchObject({
+      state: 'fits',
+      split: 1,
+      spare: 0,
+    });
+  });
+
+  it('dia sem tempo informado não prova que cabe', () => {
+    const row = mine(1);
+    expect(
+      read(
+        [due(2)],
+        [row],
+        plans((i) => (i === 1 ? null : 60), { 1: [row] }),
+      ),
+    ).toMatchObject({ state: 'fits', unchecked: 60, provisional: true });
+  });
+
+  it('sem duração a resposta é provisória, para os dois lados', () => {
+    const open = task(10, { projectId: 1, estimatedMinutes: null });
+    const known = (minutes: number) =>
+      task(11, { projectId: 1, estimatedMinutes: minutes });
+    const days = plans(60);
+    expect(read([due(0)], [known(60)], days).provisional).toBe(false);
+    expect(read([due(1)], [open, known(60)], days)).toMatchObject({
+      state: 'fits',
+      provisional: true,
+    });
+    // Só falta por causa dos 15 min convencionais: talvez caiba.
+    expect(read([due(0)], [open, known(60)], days)).toMatchObject({
+      state: 'short',
+      provisional: true,
+    });
+    // Já não cabe sem eles: não há dúvida.
+    expect(read([due(0)], [open, known(90)], days)).toMatchObject({
+      state: 'short',
+      provisional: false,
+    });
+  });
+
+  it('duração desconhecida acima só põe em dúvida o que ela pode mudar', () => {
+    const projects = [
+      project(1, { rank: 1, targetDate: at(1) }),
+      project(2, { rank: 2, targetDate: at(1) }),
+    ];
+    const above = [
+      task(10, { projectId: 1, estimatedMinutes: null }),
+      task(11, { projectId: 1, estimatedMinutes: 60 }),
+    ];
+    const below = (minutes: number) =>
+      read(
+        projects,
+        [...above, task(20, { projectId: 2, estimatedMinutes: minutes })],
+        plans(60),
+        1,
+      );
+    // 120 min livres, 75 guardados acima (15 deles por convenção).
+    expect(below(30)).toMatchObject({ state: 'fits', provisional: true });
+    expect(below(60)).toMatchObject({ missing: 15, provisional: true });
+    expect(below(90)).toMatchObject({ missing: 45, provisional: false });
+  });
+
+  it('o que tem dia depois das 12 semanas ocupa o tempo daquele dia', () => {
+    const far = mine(40);
+    const errand = task(90, { plannedDate: at(40) });
+    const loose = task(11, { projectId: 1, estimatedMinutes: 60 });
+    // 42 dias de 1 h; dois compromissos de 1 h no mesmo dia.
+    const fit = read([due(41)], [far, errand, loose], plans(60));
+    expect(fit).toMatchObject({
+      free: 41 * 60,
+      displaced: 60,
+      need: 120,
+      crowded: [at(40)],
+    });
+  });
+
+  it('prazo muito longe mantém a distância real e só diz o ritmo', () => {
+    const one = [task(10, { projectId: 1, estimatedMinutes: 6000 })];
+    const edge = read([due(729)], one, plans(60));
+    expect(edge).toMatchObject({ state: 'fits', days: 730, approximate: true });
+    const far = read([due(730)], one, plans(60));
+    expect(far).toMatchObject({ state: 'far', days: 731, free: 0, spare: 0 });
+    expect(read([due(1400)], one, plans(60))).toMatchObject({
+      days: 1401,
+      perWeek: 30,
+    });
   });
 });
 

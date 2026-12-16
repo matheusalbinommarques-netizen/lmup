@@ -14,13 +14,14 @@
         ? `O prazo de “${late[0].project.name}” já passou`
         : `${late.length} projetos já passaram do prazo`;
     const { short } = summary;
+    const unsureShort = short.every((row) => row.provisional);
     if (short.length)
       return {
         tone: 'short',
         title:
           short.length > 1
-            ? `${short.length} projetos não cabem até o prazo`
-            : `“${short[0].name}” não cabe até o prazo`,
+            ? `${short.length} projetos ${unsureShort ? 'podem não caber' : 'não cabem'} até o prazo`
+            : `“${short[0].name}” ${unsureShort ? 'pode não caber' : 'não cabe'} até o prazo`,
         text: `${
           short.length > 1
             ? `Tempo que falta: ${short
@@ -47,16 +48,30 @@
         text: 'Escolha um novo prazo ou encerre o projeto.',
         extra: '',
       };
+    const crowded = dated.filter((row) => row.fit.displaced);
+    if (crowded.length)
+      return {
+        tone: 'ask-plan',
+        title:
+          crowded.length === 1
+            ? `“${crowded[0].project.name}” tem trabalho em dia cheio`
+            : `${crowded.length} projetos têm trabalho em dia cheio`,
+        text: 'Há tempo livre até o prazo, mas só se você mudar algo de dia. Nada muda sozinho.',
+        extra: '',
+      };
     const unsure = dated.filter((row) => row.fit.state === 'no-effort').length;
-    const sure = dated.length - unsure;
+    const sure = dated.filter((row) =>
+      ['fits', 'reserve'].includes(row.fit.state),
+    ).length;
+    const guess = dated.some((row) => row.fit.provisional);
     const margin = dated.filter((row) => row.fit.state === 'reserve').length;
     if (sure)
       return {
         tone: 'ok',
         title:
           sure === 1
-            ? 'O projeto com prazo cabe no seu tempo'
-            : `Os ${sure} projetos com prazo cabem no seu tempo`,
+            ? `O projeto com prazo ${guess ? 'parece caber' : 'cabe'} no seu tempo`
+            : `Os ${sure} projetos com prazo ${guess ? 'parecem caber' : 'cabem'} no seu tempo`,
         text: [
           margin &&
             (margin === sure
@@ -64,8 +79,10 @@
               : `${margin === 1 ? 'Um deles' : `${margin} deles`} só usando a sua margem.`),
           unsure &&
             `${unsure === 1 ? 'Outro tem' : `Outros ${unsure} têm`} prazo, mas nenhuma duração para calcular.`,
+          guess && 'Falta duração ou tempo de algum dia para ter certeza.',
           !margin &&
             !unsure &&
+            !guess &&
             'A conta segue a sua ordem e o que já está no plano.',
         ]
           .filter(Boolean)

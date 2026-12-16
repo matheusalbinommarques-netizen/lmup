@@ -167,7 +167,9 @@
           : row.effort.scheduled
             ? `${minutesLabel(row.effort.undated)} sem dia`
             : 'nada com dia'}</span
-      >{:else}<span class="support">Nada por fazer</span>{/if}
+      >{#if row.effort.noDuration && row.effort.noDuration < row.effort.count + (row.effort.extra ? 1 : 0)}<span
+          class="support">{row.effort.noDuration} sem duração</span
+        >{/if}{:else}<span class="support">Nada por fazer</span>{/if}
   </div>
   <div class="deadline">
     <span class="field">Prazo</span>

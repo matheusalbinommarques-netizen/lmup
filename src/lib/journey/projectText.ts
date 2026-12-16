@@ -7,6 +7,7 @@ import { assessmentLabel, type Objective } from '$lib/objectives/objectives';
 
 const MONTHS =
   'jan. fev. mar. abr. mai. jun. jul. ago. set. out. nov. dez.'.split(' ');
+const WEEKDAYS = 'dom. seg. ter. qua. qui. sex. sáb.'.split(' ');
 export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
 /** "30 dez." ou "15 mar. 2027". */
@@ -29,7 +30,7 @@ export const deadlineDistance = (days: number) =>
           ? 'ontem'
           : `há ${1 - days} dias`;
 
-export type FitTone = 'ok' | 'reserve' | 'short' | 'quiet';
+export type FitTone = 'ok' | 'reserve' | 'unsure' | 'short' | 'quiet';
 export type FitText = { tone: FitTone; label: string; note: string };
 
 /** "Cabe?" em poucas palavras; a conta inteira fica em `fitAccount`. */
@@ -57,41 +58,92 @@ export function fitText(fit: ProjectFit): FitText {
             : `Pede ${roughly(fit.perWeek)} até lá`,
         note: '',
       };
+    case 'far':
+      return {
+        tone: 'quiet',
+        label: `Pede cerca de ${minutesLabel(fit.perWeek)} por semana`,
+        note: 'longe demais para comparar',
+      };
     case 'fits':
+    case 'reserve': {
+      const how = fit.split
+        ? ' se dividir'
+        : fit.displaced
+          ? ' se remarcar'
+          : fit.state === 'reserve'
+            ? ' usando a margem'
+            : '';
+      const margin = fit.reserve + fit.planReserve;
+      const note = fit.split
+        ? `${plural(fit.split, 'atividade não cabe inteira', 'atividades não cabem inteiras')} em um dia livre`
+        : fit.displaced
+          ? `${minutesLabel(fit.displaced)} em ${plural(fit.crowded.length, 'dia cheio', 'dias cheios')}`
+          : fit.state === 'reserve'
+            ? `${about}${roughly(margin)} dela`
+            : !fit.need
+              ? 'tudo já tem dia'
+              : fit.spare >= 1
+                ? `${about}${roughly(fit.spare)} de folga`
+                : 'sem folga';
       return {
-        tone: 'ok',
-        label: 'Cabe',
-        note: fit.need
-          ? fit.spare >= 1
-            ? `${about}${roughly(fit.spare)} de folga`
-            : 'sem folga'
-          : 'tudo já tem dia',
+        tone: fit.provisional ? 'unsure' : how ? 'reserve' : 'ok',
+        label: `${fit.provisional ? 'Parece caber' : 'Cabe'}${how}`,
+        note,
       };
-    case 'reserve':
-      return {
-        tone: 'reserve',
-        label: 'Cabe usando a margem',
-        note: `${about}${roughly(fit.reserve)} dela`,
-      };
-    case 'short':
+    }
+    case 'short': {
+      const unknown = fit.provisional && !fit.unknownDays;
       return {
         tone: 'short',
-        label: 'Não cabe',
+        label: unknown
+          ? 'Talvez não caiba'
+          : fit.provisional
+            ? 'Não cabe no tempo informado'
+            : 'Não cabe',
         note:
           `${fit.missing < 120 ? 'falta' : 'faltam'} ${about}${roughly(fit.missing)}` +
           (fit.days > 13
             ? `, ${minutesLabel(Math.ceil(fit.missing / (fit.days / 7) / 5) * 5)} por semana`
             : ' de tempo livre'),
       };
+    }
   }
+}
+
+const listDays = (dates: string[], today: string) => {
+  const names = dates
+    .slice(0, 3)
+    .map((date) =>
+      date === today
+        ? 'hoje'
+        : `${WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]} ${shortDate(date, today)}`,
+    );
+  const more = dates.length - names.length;
+  if (more) names.push(`mais ${plural(more, 'dia', 'dias')}`);
+  return names.length > 1
+    ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`
+    : names[0];
+};
+/** O plano como está, antes de qualquer mudança. */
+export function planText(fit: ProjectFit, today: string): string {
+  if (!['fits', 'reserve', 'short'].includes(fit.state)) return '';
+  const loose = fit.need - fit.displaced;
+  return fit.displaced
+    ? `No plano atual, ${minutesLabel(fit.displaced)} ${fit.displaced < 120 ? 'passa' : 'passam'} do tempo de ${listDays(fit.crowded, today).replace(/\.$/, '')}.`
+    : fit.planReserve
+      ? `No plano atual, o que tem dia cabe usando ${minutesLabel(fit.planReserve)} da margem.`
+      : loose
+        ? ''
+        : 'No plano atual, tudo tem dia e cabe nele.';
 }
 
 export type AccountLine = { label: string; value: string; strong?: boolean };
 /** A conta do "Cabe?", linha a linha, para conferir. */
 export function fitAccount(fit: ProjectFit): AccountLine[] {
-  if (!['fits', 'reserve', 'short'].includes(fit.state)) return [];
+  if (!['fits', 'reserve', 'short'].includes(fit.state) || !fit.need) return [];
   const about = fit.approximate ? 'cerca de ' : '';
   const free = Math.max(0, fit.free - fit.above);
+  const loose = fit.need - fit.displaced;
   return [
     {
       label: 'Tempo livre até o prazo, fora o já planejado',
@@ -105,25 +157,40 @@ export function fitAccount(fit: ProjectFit): AccountLine[] {
           },
         ]
       : []),
-    { label: 'Ainda precisa de lugar', value: `− ${minutesLabel(fit.need)}` },
+    ...(loose
+      ? [
+          {
+            label: 'Ainda precisa de lugar',
+            value: `− ${minutesLabel(loose)}`,
+          },
+        ]
+      : []),
+    ...(fit.displaced
+      ? [
+          {
+            label: 'Teria de sair de dias cheios',
+            value: `− ${minutesLabel(fit.displaced)}`,
+          },
+        ]
+      : []),
     ...(fit.state === 'short' && fit.reserve
       ? [{ label: 'Coberto pela margem', value: minutesLabel(fit.reserve) }]
       : []),
-    fit.state === 'fits'
+    fit.state === 'short'
       ? {
-          label: 'Sobra',
-          value: minutesLabel(Math.max(0, free - fit.need)),
+          label: 'Falta tempo livre',
+          value: minutesLabel(fit.missing),
           strong: true,
         }
-      : fit.state === 'reserve'
+      : fit.reserve
         ? {
             label: 'Sai da sua margem',
             value: minutesLabel(fit.reserve),
             strong: true,
           }
         : {
-            label: 'Falta tempo livre',
-            value: minutesLabel(fit.missing),
+            label: 'Sobra',
+            value: minutesLabel(Math.max(0, free - fit.need)),
             strong: true,
           },
   ];
@@ -142,24 +209,47 @@ export function fitCaveats(row: BoardProject): string[] {
     ...(fit.state === 'no-capacity'
       ? ['Sem o seu tempo por dia, só dá para dizer o ritmo necessário.']
       : []),
-    ...(fit.state !== 'no-capacity' && fit.unknownDays
+    ...(fit.state === 'far'
+      ? [
+          'O prazo está a mais de dois anos. Comparar com o seu tempo até lá seria um palpite, então aqui vai só o ritmo.',
+        ]
+      : []),
+    ...(fit.split && fit.state !== 'short'
+      ? [
+          `${plural(fit.split, 'atividade é maior', 'atividades são maiores')} que o tempo livre de qualquer dia até o prazo. Só ${fit.split === 1 ? 'cabe dividida' : 'cabem divididas'} em mais de um dia, ou tirando algo que já está no plano.`,
+        ]
+      : []),
+    ...(fit.unsureAbove
+      ? [
+          'Projetos acima na sua ordem têm atividades sem duração: o tempo guardado para eles pode mudar.',
+        ]
+      : []),
+    ...(fit.unchecked
+      ? [
+          `${minutesLabel(fit.unchecked)} ${fit.unchecked < 120 ? 'está' : 'estão'} em dias sem tempo informado, e não dá para conferir se cabem neles.`,
+        ]
+      : []),
+    ...(!['no-capacity', 'far'].includes(fit.state) && fit.unknownDays
       ? ['Dias sem tempo informado contam como zero.']
       : []),
-    ...(fit.approximate && fit.state !== 'no-effort'
+    ...(fit.approximate && ['fits', 'reserve', 'short'].includes(fit.state)
       ? [
           'O prazo passa das próximas 12 semanas: daí em diante a conta repete as últimas quatro.',
         ]
       : []),
     ...(effort.noDuration && fit.state !== 'no-effort'
       ? [
-          `${plural(effort.noDuration, 'atividade', 'atividades')} sem duração ${effort.noDuration === 1 ? 'conta' : 'contam'} 15 min; pode ser mais.`,
+          `Resposta provisória: ${plural(effort.noDuration, 'atividade', 'atividades')} sem duração ${effort.noDuration === 1 ? 'conta' : 'contam'} 15 min por convenção, e o tempo real pode ser outro.`,
         ]
       : []),
   ];
 }
 
-export const effortLabel = (row: Pick<BoardProject, 'effort'>) =>
-  `${row.effort.noDuration ? 'pelo menos ' : ''}${minutesLabel(row.effort.total)}`;
+/** Sem nenhuma duração não há total a mostrar: 15 min seria só a convenção. */
+export const effortLabel = ({ effort }: Pick<BoardProject, 'effort'>) =>
+  !effort.extra && effort.noDuration === effort.count
+    ? `${plural(effort.count, 'atividade', 'atividades')} sem duração`
+    : `${effort.noDuration ? 'cerca de ' : ''}${minutesLabel(effort.total)}`;
 
 export const nextDayText = (row: BoardProject, today: string) =>
   row.when === 'today'
