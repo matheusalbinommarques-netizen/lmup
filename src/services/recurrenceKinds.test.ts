@@ -481,6 +481,82 @@ describe('pendente até resolver (keep)', () => {
   });
 });
 
+describe('repetição com fim (endDate)', () => {
+  const end = async (id: number, endDate: string) =>
+    edit(id, {
+      recurrence: { ...(await db.tasks.get(id))!.recurrence!, endDate },
+    });
+
+  it('depois do fim nada novo aparece, em qualquer tipo', () => {
+    const rules: TaskRecurrence[] = [
+      { kind: 'daily', startDate: '2027-01-01' },
+      { kind: 'weekdays', startDate: '2027-01-01', days: [1, 3] },
+      monthly(10),
+      { kind: 'interval', startDate: '2027-01-01', everyDays: 15 },
+      goal(3),
+    ];
+    for (const rule of rules) {
+      const kept = validateRecurrence({ ...rule, endDate: '2027-01-20' })!;
+      expect(kept.endDate).toBe('2027-01-20');
+      for (let day = 21; day <= 31; day++)
+        expect(scheduledOn(bare(kept), `2027-01-${day}`)).toBe(false);
+      expect(nextPlannedDate(bare(kept), '2027-01-20')).toBeNull();
+    }
+    expect(() =>
+      validateRecurrence({ ...monthly(10), endDate: '2027-02-30' }),
+    ).toThrow();
+    expect(
+      recurrenceLabel(bare({ ...monthly(10), endDate: '2027-01-20' })),
+    ).toBe('Todo mês · dia 10 · até 20/01/2027');
+  });
+
+  it('o que ficou aberto continua aberto, sem data de validade', async () => {
+    const kept = await create(monthly(10), { missedPolicy: 'keep' });
+    const usual = await create({
+      kind: 'weekdays',
+      startDate: '2027-01-01',
+      days: [1],
+    });
+    const habit = await create(
+      { kind: 'daily', startDate: '2027-01-01' },
+      { missedPolicy: 'expire' },
+    );
+    at('2027-02-12');
+    for (const id of [kept, usual, habit]) await end(id, '2027-02-11');
+    at('2027-06-01');
+    expect((await origins(kept, '2027-06-01')).sort()).toEqual([
+      '2027-01-10',
+      '2027-02-10',
+    ]);
+    expect(await origins(usual, '2027-06-01')).toEqual(['2027-02-08']);
+    expect(await origins(habit, '2027-06-01')).toEqual([]);
+    await complete(usual, '2027-02-08');
+    expect(await receipts(usual)).toHaveLength(1);
+    expect((await planned('2027-06-02')).map(([day]) => day)).not.toContain(
+      '2027-02-08',
+    );
+  });
+
+  it('editar o título mantém o fim; o backup também', async () => {
+    const id = await create(monthly(10));
+    await end(id, '2027-01-20');
+    await edit(id, { title: 'Outro nome' });
+    const file = structuredClone(await createJourneyBackup());
+    await restoreJourneyBackup(file);
+    expect((await db.tasks.get(id))!.recurrence).toEqual({
+      ...validateRecurrence(monthly(10)),
+      endDate: '2027-01-20',
+    });
+    const daily = await create({ kind: 'daily', startDate: '2027-01-01' });
+    await end(daily, '2027-01-20');
+    const { backup, omitted } = await createPreviousVersionBackup();
+    expect(omitted.recurrences).toBe(2);
+    expect(
+      (backup.data.tasks as Task[]).find((task) => task.id === daily),
+    ).toMatchObject({ recurrence: null, planningPaused: true });
+  });
+});
+
 describe('meta de X dias por semana', () => {
   // 3 de janeiro de 2027 é domingo.
   const goalOf = async (id: number, day: string, today = day) =>

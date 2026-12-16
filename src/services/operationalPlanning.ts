@@ -86,8 +86,11 @@ export function cycleDate(
       cycleSpan(item.recurrence),
     ),
   );
+  // Encerrada: a última ocorrência segue aberta, sem uma próxima que a troque.
+  const end = task.recurrence.endDate;
+  const last = end && end < day ? end : day;
   for (let i = 0; i < span; i++) {
-    const origin = addCalendarDays(day, -i);
+    const origin = addCalendarDays(last, -i);
     const version = plans.filter((plan) => plan.effectiveFrom <= origin).at(-1);
     if (plans.length && !version) continue;
     const definition = (version?.definition ?? task) as unknown as Task;
@@ -98,7 +101,7 @@ export function cycleDate(
       occursOn({ ...definition, skippedDate: null }, origin)
     )
       // Quem só vale no próprio dia não deixa nada aberto para os seguintes.
-      return i > 0 &&
+      return origin < day &&
         (definition.missedPolicy === 'expire' || isFrequencyGoal(definition))
         ? null
         : origin;

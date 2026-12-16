@@ -1,6 +1,7 @@
 import type { Task } from './db';
 import type { Occurrence, PlanVersion } from './productivityTypes';
 import { addCalendarDays } from './calendar';
+import { recurrenceEnded } from './recurrence';
 import { weekStart } from './weeklyReview';
 
 export type WeekGoal = {
@@ -11,7 +12,7 @@ export type WeekGoal = {
   days: string[];
   remaining: number;
   met: boolean;
-  /** A meta começou no meio da semana: não é uma semana cheia. */
+  /** A meta começou ou terminou no meio da semana: não é uma semana cheia. */
   partial: boolean;
 };
 
@@ -49,6 +50,7 @@ export function weekGoal(
     rule?.kind !== 'frequency' ||
     definition.archived ||
     definition.planningPaused ||
+    recurrenceEnded(rule, week) ||
     rule.startDate > end
   )
     return null;
@@ -72,6 +74,6 @@ export function weekGoal(
     days,
     remaining: Math.max(0, target - days.length),
     met: days.length >= target,
-    partial: rule.startDate > week,
+    partial: rule.startDate > week || recurrenceEnded(rule, end),
   };
 }

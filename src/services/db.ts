@@ -139,6 +139,8 @@ export type TaskStatus = 'available' | 'todo' | 'completed';
 export type TaskRecurrence = {
   kind: 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'interval' | 'frequency';
   startDate: string;
+  /** Último dia em que a repetição vale; ausente = sem fim. */
+  endDate?: string;
   days?: number[]; // Local calendar weekdays, Sunday = 0.
   monthDay?: number;
   weekday?: number;

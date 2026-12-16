@@ -917,7 +917,8 @@ function envelope(data: Record<string, unknown[]>): JourneyBackup {
 }
 
 const hasNewRecurrence = (task: any) =>
-  task.recurrence != null && !isWeekdayKind(task.recurrence.kind);
+  task.recurrence != null &&
+  (!isWeekdayKind(task.recurrence.kind) || task.recurrence.endDate != null);
 /**
  * Formato 4, o que o app de schema 6 importa: as mesmas tabelas, sem as de
  * objetivos. Serve só para voltar à versão anterior (§8.2.3).
@@ -926,7 +927,7 @@ function previousFormat(data: Record<string, unknown[]>): JourneyBackup {
   const backup = envelope(data);
   for (const name of OBJECTIVE_TABLES) delete backup.data[name];
   // O app anterior recusa o arquivo inteiro se vir um tipo de repetição que não
-  // conhece: a missão vai pausada e sem repetição, com o histórico intacto.
+  // conhece (e ignoraria o fim de uma encerrada): a missão vai pausada e sem repetição, com o histórico intacto.
   backup.data.tasks = (backup.data.tasks as any[]).map((task) =>
     hasNewRecurrence(task)
       ? { ...task, recurrence: null, planningPaused: true }

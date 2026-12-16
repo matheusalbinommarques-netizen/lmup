@@ -269,6 +269,8 @@
               : {
                   kind: recurrenceKind as 'daily' | 'weekdays' | 'weekly',
                   startDate: plannedDate || dateKey(),
+                  // O fim não é editado aqui; salvar o mantém.
+                  endDate: editTask?.recurrence?.endDate,
                   days: recurrenceDays,
                 },
         effort: effort === 'legacy' ? undefined : effort,

@@ -33,7 +33,10 @@ export function validateRecurrence(value: TaskRecurrence | null | undefined) {
     throw new Error('Escolha uma recorrência válida.');
   if (!value.startDate || calendarDate(value.startDate) !== value.startDate)
     throw new Error('Escolha a data inicial da recorrência.');
+  if (value.endDate != null && calendarDate(value.endDate) !== value.endDate)
+    throw new Error('Escolha uma data válida para o fim da recorrência.');
   const { kind, startDate } = value;
+  const end = value.endDate ? { endDate: value.endDate } : {};
   if (kind === 'monthly') {
     // Um dos dois: dia do mês ou dia da semana no mês, nunca ambos.
     const byWeekday = value.weekday !== undefined || value.nth !== undefined;
@@ -55,13 +58,19 @@ export function validateRecurrence(value: TaskRecurrence | null | undefined) {
       ...(byWeekday
         ? { weekday: value.weekday, nth: value.nth }
         : { monthDay: value.monthDay }),
+      ...end,
       ...((value.every ?? 1) > 1 ? { every: value.every } : {}),
     } as TaskRecurrence;
   }
   if (kind === 'interval') {
     if (!whole(value.everyDays, 1, 366))
       throw new Error('Escolha um intervalo de 1 a 366 dias.');
-    return { kind, startDate, everyDays: value.everyDays } as TaskRecurrence;
+    return {
+      kind,
+      startDate,
+      ...end,
+      everyDays: value.everyDays,
+    } as TaskRecurrence;
   }
   if (kind === 'frequency') {
     if (!whole(value.daysPerWeek, 1, 7))
@@ -69,6 +78,7 @@ export function validateRecurrence(value: TaskRecurrence | null | undefined) {
     return {
       kind,
       startDate,
+      ...end,
       daysPerWeek: value.daysPerWeek,
     } as TaskRecurrence;
   }
@@ -84,6 +94,7 @@ export function validateRecurrence(value: TaskRecurrence | null | undefined) {
   return {
     kind: value.kind,
     startDate: value.startDate,
+    ...end,
     ...(value.kind === 'daily' ? {} : { days: [...days].sort() }),
   } as TaskRecurrence;
 }
@@ -103,6 +114,12 @@ export function validateMissedPolicy(
 }
 
 const dayNumber = (day: string) => Date.parse(`${day}T12:00:00Z`) / 86_400_000;
+
+/** A repetição terminou antes deste dia? O que ficou aberto continua aberto. */
+export const recurrenceEnded = (
+  rule: TaskRecurrence | null | undefined,
+  day: string,
+) => !!rule?.endDate && day > rule.endDate;
 
 /** Mensal, intervalo e meta: o dia está no padrão (sem pausas nem exceções)? */
 function inPattern(rule: TaskRecurrence, day: string): boolean {
@@ -139,6 +156,7 @@ export function cycleSpan(rule: TaskRecurrence | null | undefined): number {
 export function scheduledOn(task: Task, day: string): boolean {
   if (task.archived || task.planningPaused || task.skippedDate === day)
     return false;
+  if (recurrenceEnded(task.recurrence, day)) return false;
   if (task.recurrence && !isWeekdayKind(task.recurrence.kind))
     // "Fazer hoje" vale antes do início, sem mover a data que ancora o padrão.
     return task.occurrenceOverride === day || inPattern(task.recurrence, day);
@@ -163,6 +181,7 @@ export function occursOn(task: Task, day: string): boolean {
       !task.archived &&
       !task.planningPaused &&
       task.skippedDate !== day &&
+      !recurrenceEnded(task.recurrence, day) &&
       day >= task.recurrence!.startDate)
   );
 }
@@ -212,6 +231,9 @@ export function recurrenceLabel(
 ): string {
   if (task.reviewEnabled) return 'Revisão espaçada';
   if (!task.recurrence) return 'Sem repetição';
+  const { endDate, ...rule } = task.recurrence;
+  if (endDate)
+    return `${recurrenceLabel({ recurrence: rule })} · até ${endDate.split('-').reverse().join('/')}`;
   if (task.recurrence.kind === 'daily') return 'Diariamente';
   const { kind, every = 1, everyDays, daysPerWeek } = task.recurrence;
   if (kind === 'monthly')
