@@ -6,12 +6,17 @@
     text = '⋯',
     tabStyle = false,
     icon,
+    wide = false,
+    onopen,
     children,
   }: {
     label: string;
     text?: string;
     tabStyle?: boolean;
     icon?: string;
+    wide?: boolean;
+    /** Avisa ao abrir e ao fechar, para ler dados só enquanto aberto. */
+    onopen?: (open: boolean) => void;
     children: Snippet;
   } = $props();
   const uid = $props.id();
@@ -88,10 +93,14 @@
   id={uid}
   popover="auto"
   class="ux-menu"
+  class:wide
   role="dialog"
   aria-label={`Menu: ${label}`}
   tabindex="-1"
-  ontoggle={(event) => (expanded = event.newState === 'open')}
+  ontoggle={(event) => {
+    expanded = event.newState === 'open';
+    onopen?.(expanded);
+  }}
   onkeydown={keys}
   onclick={(event) => {
     if ((event.target as HTMLElement).closest('button, a')) panel.hidePopover();
@@ -152,6 +161,9 @@
     background: linear-gradient(135deg, #142b2b, #071719);
     box-shadow: 0 12px 36px #0009;
     overflow-y: auto;
+  }
+  .ux-menu.wide {
+    width: 330px;
   }
   .ux-menu :global(.lmu-button),
   .ux-menu :global(.lmu-button.lmu-button--primary),

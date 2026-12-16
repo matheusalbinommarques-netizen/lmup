@@ -460,6 +460,8 @@
                     bind:kind={recurrenceKind}
                     bind:days={recurrenceDays}
                     review={!!editTask?.reviewEnabled}
+                    minutes={planning.estimatedMinutes}
+                    taskId={editTask?.id}
                   />
                 </fieldset>{/key}
               {#if editTask?.routineId}<p class="form-feedback">

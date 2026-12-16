@@ -585,6 +585,53 @@ Regras P1–P11 aprovadas pelo autor, com as decisões E1 (c), E2 (b) e E3 (a) e
 - **P5:** projeto "concluído" (inclusive por resultado, sem recibo) não recebe bônus depois.
 - **Onde:** `finiteActivities`, `projectBonusBaseXp`, `closureLinks` e `projectClosurePlan` em `projectRules.ts`; `closeProjectWithResult` em `projectService.ts`; `reopenClosedProject` em `projectLifecycle.ts`; botão e diálogo em `ProjectDetail.svelte`, sem termos de recompensa na camada Desligada. Testes em `projectClosure.test.ts`; `organizer.test.ts` passou a esperar que a rotina não conclua nem estorne.
 
+### 8.5 Fase 3: capacidade, replanejamento e repetições (decisões do autor, 15/12/2026)
+
+#### 8.5.1 Decisões
+
+| Tema                          | Decisão                                                                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disponibilidade               | Um total por dia da semana, com cópia entre dias e exceções por data. Zero é diferente de não informado. O início e o fim do dia (`dayHours`) são outro conceito e nunca geram disponibilidade                      |
+| Hábitos e metas na carga      | Hábito com dias entra na carga desses dias. Meta de frequência só entra quando planejada; as sessões ainda sem dia aparecem à parte na Semana (Lote C), sem contar de novo o já planejado e sem virar atraso diário |
+| Margem                        | Opcional e desligada. A reserva é parte do tempo disponível: o plano usa primeiro o tempo livre, depois a reserva, e só então passa. Nunca é descontada duas vezes                                                  |
+| Repetições (Lote C)           | O padrão (quando se repete) é separado do tratamento de quem não foi feito (não acumula, adiável, pendente até resolver, meta do período). Mudar a regra vale dali em diante                                        |
+| Várias execuções no mesmo dia | Proposta para metas de frequência: **conta no máximo uma sessão por dia**. As outras ficam registradas como esforço, sem nova recompensa, como já é hoje (`mission:<id>:<data>`)                                    |
+
+#### 8.5.2 Lote A: o que existe (branch `feat/planejamento-capacidade`)
+
+- **Um cálculo só.** `dayLoad.ts` soma o dia e `capacity.ts` compara; Hoje, Semana, visão de dia, seletores e replanejamento leem os mesmos valores (`dayLoads.ts`). Cada ocorrência entra uma vez, como rotina, projeto ou avulsa.
+- **O que a tela separa:** planejado, feito, o que falta, tempo registrado, sem duração (15 min provisórios, com a quantidade) e paradas há 14 dias ou mais, que ficam fora da conta e são ditas.
+- **Sem tempo informado não há comparação**, só o total. Dia passado não é comparado.
+- **"Ver o que pode sair"** agrupa pelo que muda na escolha (sem hora; com hora ou prazo; rotinas e repetições), na ordem do dia. Não ordena por importância nem diz o que sacrificar.
+- **Remarcar não é mudar a repetição.** Só aquela ocorrência muda de dia, dentro do próprio ciclo; fora dele, o seletor mostra o motivo. Pular vale só para aquele dia.
+- **Um caminho e um desfazer** (`replan.ts`) para Hoje, Semana, Missões, projetos, objetivos e revisão semanal. Desfazer recusa, sem mexer em nada, quando a atividade mudou depois.
+- **Dados:** campo opcional `profile.dayCapacity`, validado no backup. O schema continua 7.
+- **Volta para a versão anterior**, medida com os builds reais da 2b e deste lote no mesmo banco: a 2b abre, mantém as mudanças de dia, grava no perfil sem apagar o campo e só deixa de mostrar a comparação; ao voltar para esta versão, tudo reaparece.
+
+#### 8.5.3 Lote B: compatibilidade das repetições (análise; nada implementado)
+
+**Precisa de schema novo no banco? Não.** A repetição fica dentro da missão (`tasks.recurrence`) e das versões do plano (`planVersions.definition`), sem índice próprio. O que muda é o que o app aceita ler.
+
+Medido em 15/12, com dados sintéticos, gravando cada forma direto no banco e usando as regras atuais, que são as mesmas da versão publicada:
+
+| Forma de guardar                                            | Na versão atual                                                                                                                                                           |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tipo novo em `recurrence.kind` (ex.: mensal)                | O app abre. A missão não aparece no dia, não conclui e não pode ser editada. O backup é exportado, mas **a importação recusa o arquivo inteiro** ("recorrência inválida") |
+| Campo novo **dentro** de `recurrence`, com tipo conhecido   | Funciona e o backup é aceito, mas **editar a missão apaga o campo**                                                                                                       |
+| Campo novo **ao lado**, na missão                           | Funciona, o backup é aceito e a edição preserva o campo                                                                                                                   |
+| Repetição nova só num campo ao lado, com `recurrence` vazio | A versão atual trata como missão única: **concluir encerra a missão para sempre**, sem aviso                                                                              |
+
+**Recomendação:**
+
+1. O **padrão** novo (mensal, intervalo, meta por período) entra em `recurrence.kind`. Numa versão antiga a missão fica parada e intacta, em vez de ser concluída por engano.
+2. O **tratamento do não realizado** vira campo opcional ao lado da repetição. Ausente significa o comportamento de hoje, então nada existente muda.
+3. O backup continua no formato 5: sem repetição nova, o arquivo segue valendo nos dois sentidos.
+4. **Publicar primeiro a versão que lê** (Lote B, sem tela) e só depois a que cria (Lote C), como na N e N+1. Assim, voltar uma versão não perde nem esconde nada.
+
+**Alterações que o Lote B faria:** `validateRecurrence`, a validação do backup e a cópia bruta; `cycleDate` e `nextPlannedDate`, que hoje procuram só 7 dias e precisam calcular pelo padrão; e os rótulos. Testes: ida e volta do backup em banco vazio, edição sem perda do campo, dia 31 em meses curtos, mudança de regra sem alterar o passado e volta para a versão anterior com os builds reais.
+
+**Depende do autor:** aprovar essa forma de guardar e a ordem de publicação.
+
 ## 9. Decisões técnicas ainda indispensáveis
 
 Só o que falta para começar a Fase 2. As decisões de produto D-01 a D-13 já estão tomadas.
@@ -655,7 +702,8 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - nenhum texto operacional abaixo de 12 px nas telas tocadas;
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
-3. **Fases 3 a 5** em lotes, cada um com prévia. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (implementado em `feat/planejamento-capacidade`, à espera da avaliação da prévia); B, compatibilidade das repetições (só análise); C, tipos de repetição e metas de frequência, depois da aprovação do B.
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

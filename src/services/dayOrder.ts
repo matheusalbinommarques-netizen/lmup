@@ -88,7 +88,7 @@ export type DayConflict = {
   minutes: number;
 };
 
-const toMinutes = (time: string) =>
+export const toMinutes = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 export const clock = (minutes: number) => {
   const value = ((Math.round(minutes) % 1440) + 1440) % 1440;

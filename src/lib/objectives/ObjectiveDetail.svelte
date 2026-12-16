@@ -8,6 +8,8 @@
   import ObjectiveForm from './ObjectiveForm.svelte';
   import AssessmentForm from './AssessmentForm.svelte';
   import PlaceTask from './PlaceTask.svelte';
+  import UndoNotice from '$lib/journey/UndoNotice.svelte';
+  import type { PlanUndo } from '$lib/journey/planUndo';
   import {
     objectives,
     objectivesReady,
@@ -100,9 +102,14 @@
     pausado: 'Pausado',
     arquivado: 'Arquivado',
   };
+  let undo = $state<PlanUndo | null>(null);
   function say(text: string) {
     notice = text;
     error = '';
+  }
+  function placed(text: string, undoId: string) {
+    say(text);
+    undo = { id: undoId, text };
   }
   /** Espera a gravação; só confirma o que foi guardado. */
   async function act(change: Promise<boolean>, text: string) {
@@ -223,7 +230,7 @@
       </p>{/if}
 
     {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
-    <p role="status" class="journey-save-status">{notice}</p>
+    <UndoNotice bind:notice bind:undo onerror={(text) => (error = text)} />
 
     <section class="objective-status" aria-labelledby={`${uid}-status`}>
       <h2 id={`${uid}-status`} class="sr-only">Como está</h2>
@@ -350,7 +357,7 @@
                       tasks={snapshot.tasks}
                       {today}
                       when={row.when}
-                      onplaced={say}
+                      onplaced={placed}
                       onfail={placeFailed}
                     />{:else}<a
                       class="objective-small-link"
@@ -568,7 +575,7 @@
                     tasks={snapshot.tasks}
                     {today}
                     when={row.when}
-                    onplaced={say}
+                    onplaced={placed}
                     onfail={placeFailed}
                   />{/if}
                 <button

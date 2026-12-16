@@ -83,6 +83,8 @@ async function seed(page: Page) {
 async function day(page: Page, label: string) {
   const region = page.getByRole('region', { name: label, exact: true });
   const toggle = region.locator('.fold-toggle');
+  // `count` não espera: antes de a Semana aparecer, o dia ficaria fechado.
+  await expect(region).toBeVisible();
   if (
     (await toggle.count()) &&
     (await toggle.getAttribute('aria-expanded')) === 'false'
@@ -91,7 +93,7 @@ async function day(page: Page, label: string) {
   return region;
 }
 
-test('Semana mostra sete dias, soma só durações reais e recolhe recorrentes', async ({
+test('Semana mostra sete dias, soma a carga de cada um e recolhe recorrentes', async ({
   page,
 }) => {
   await seed(page);
@@ -101,7 +103,7 @@ test('Semana mostra sete dias, soma só durações reais e recolhe recorrentes',
     'true',
   );
   const tomorrow = await day(page, 'Amanhã');
-  await expect(tomorrow).toContainText('2 pendentes · 1 h com duração · 1 sem');
+  await expect(tomorrow).toContainText('1h30 planejadas · 3 atividades');
   await expect(tomorrow.getByRole('listitem')).toHaveText([
     /09:00\s*Reunião de equipe\s*1 h/,
     /sem hora\s*Responder contador\s*15 min\*/,
@@ -165,6 +167,9 @@ test('mover pelo ⋯, voltar para Sem dia e reordenar', async ({ page }) => {
 
 test('teclado e arrastar mudam o dia no desktop', async ({ page }) => {
   test.skip(test.info().project.name === 'mobile', 'Sem arrastar no celular.');
+  // O foco na linha movida rola a página com animação; arrastar durante a
+  // rolagem pegaria outra coordenada.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await seed(page);
   const tomorrow = page.getByRole('region', { name: 'Amanhã', exact: true });
   await tomorrow.getByRole('link', { name: 'Responder contador' }).focus();

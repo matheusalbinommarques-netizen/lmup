@@ -8,11 +8,12 @@
     dayChangeNeedsConfirmation,
     todayRemovalKind,
   } from '$services/dailyPlanningService';
-  import { setTaskDay } from '$services/inbox';
+  import { moveToDay } from '$services/week';
+  import { availableOn, fitDay } from '$services/capacity';
+  import { dayLoad } from '$services/dayLoad';
   import { removalLabel, removalMessage } from './todayRemoval';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
-  import { addCalendarDays } from '$services/calendar';
   import { areaIconKey } from '$services/areaIcons';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -26,6 +27,12 @@
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import DayProgress from '$lib/ui/DayProgress.svelte';
   import QuickCreate from './QuickCreate.svelte';
+  import DayCapacity from './DayCapacity.svelte';
+  import DayOptions from './DayOptions.svelte';
+  import DayTimeDialog from './DayTimeDialog.svelte';
+  import ReplanDialog from './ReplanDialog.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import { newPlanId, type PlanUndo } from './planUndo';
   import CaptureField from './CaptureField.svelte';
   import InsertBlock from './InsertBlock.svelte';
   import SundayReviewLine from './SundayReviewLine.svelte';
@@ -48,6 +55,7 @@
     orderDay,
     saveDayOrder,
     setRowTime,
+    toMinutes,
     type TimeScope,
   } from '$services/dayOrder';
   import { tick } from 'svelte';
@@ -139,24 +147,15 @@
     action: 'remove' | 'reschedule';
     requiresConfirmation: boolean;
   }>();
-  let rescheduleDate = $state(''),
-    actionError = $state(''),
+  let actionError = $state(''),
     notice = $state('');
   async function chooseAction(
     row: Occurrence,
     action: 'remove' | 'reschedule',
-    targetDate?: string,
   ) {
     actionError = '';
     const confirm = await dayChangeNeedsConfirmation(row.id);
     if (action === 'remove' && !confirm) {
-      await applyAction(row, action, false);
-      return;
-    }
-    rescheduleDate =
-      targetDate ??
-      (row.plannedDate < today ? today : addCalendarDays(today, 1));
-    if (targetDate && !confirm) {
       await applyAction(row, action, false);
       return;
     }
@@ -170,50 +169,52 @@
       row,
       data?.tasks.find((item) => item.id === row.taskId),
     );
-  let undoDay = $state<{ taskId: number } | null>(null);
-  async function backToToday() {
-    if (!undoDay || busy) return;
+  let planUndo = $state<PlanUndo | null>(null);
+  // Remarcar usa o mesmo caminho da Semana, dos projetos e dos objetivos.
+  async function rescheduleTo(row: Occurrence, day: string) {
+    if (busy) return;
     busy = true;
+    actionError = '';
+    const id = newPlanId();
     try {
-      await setTaskDay(undoDay.taskId, { day: today }, crypto.randomUUID());
-      notice = 'Missão devolvida a hoje.';
-      undoDay = null;
+      const changed = await moveToDay(row, day, id);
+      actionOpen = false;
+      dayAction = undefined;
+      notice = changed
+        ? `“${row.title}” foi para ${dayLabel(day, today)}${rowInfos.get(row.id)?.recurring ? '. As outras repetições não mudam.' : '.'}`
+        : `“${row.title}” já está neste dia.`;
+      planUndo = changed ? { id, text: notice } : null;
     } catch (cause) {
       actionError =
-        cause instanceof Error ? cause.message : 'Não foi possível desfazer.';
+        cause instanceof Error ? cause.message : 'Não foi possível remarcar.';
     } finally {
       busy = false;
     }
   }
   async function applyAction(
     row: Occurrence,
-    action: 'remove' | 'restore' | 'reschedule',
+    action: 'remove' | 'restore',
     acknowledged: boolean,
   ) {
     if (busy) return;
     busy = true;
     actionError = '';
-    undoDay = null;
+    const id = newPlanId();
     try {
       const kind = await changeToday({
         row,
         action,
         day: today,
-        targetDate: rescheduleDate,
         acknowledged,
-        requestId: crypto.randomUUID(),
+        requestId: id,
       });
       actionOpen = false;
       dayAction = undefined;
-      if (kind === 'inbox') undoDay = { taskId: row.taskId };
       notice =
         action === 'remove'
           ? removalMessage(kind, true)
-          : action === 'restore'
-            ? 'Ocorrência devolvida ao planejamento.'
-            : $gameLayer === 'desligada'
-              ? 'Ocorrência reagendada. Progresso preservado.'
-              : 'Ocorrência reagendada. Progresso e recompensas preservados.';
+          : 'Ocorrência devolvida ao planejamento.';
+      planUndo = action === 'remove' ? { id, text: notice } : null;
     } catch (cause) {
       actionError =
         cause instanceof Error
@@ -413,10 +414,33 @@
   const conflictBefore = $derived(
     new Map(timeline.conflicts.map((item) => [item.anchorId, item])),
   );
-  const withoutDuration = $derived(
-    dayList.filter((row) => row.status !== 'completed' && !row.estimatedMinutes)
-      .length,
+  // A carga do dia: a mesma conta da Semana e dos seletores de dia.
+  const load = $derived(
+    dayLoad(planned, {
+      tasks: data?.tasks ?? [],
+      date: today,
+      stalled: new Set(stalled.map((row) => row.id)),
+      records: data?.executionRecords,
+    }),
   );
+  const fit = $derived(fitDay(load.total, availableOn(data?.profile, today)));
+  let replanOpen = $state(false),
+    timeOpen = $state(false);
+  // Fim do dia: hora marcada é compromisso; o resto pode mudar de dia.
+  const fixedLate = $derived.by(() => {
+    if (!timeline.overrun) return [];
+    const limit = toMinutes(timeline.overrun.dayEnd);
+    return dayList
+      .filter(
+        (row) =>
+          row.status !== 'completed' &&
+          !!row.plannedTime &&
+          toMinutes(row.plannedTime) +
+            (row.estimatedMinutes || DEFAULT_MINUTES) >
+            limit,
+      )
+      .map((row) => `“${row.title}”, às ${row.plannedTime}`);
+  });
   const hasRoutines = $derived(
     !!data?.routines.some(
       (routine) => routine.status === 'active' && routine.entries.length,
@@ -661,12 +685,13 @@
   {#if error}<p class="journey-error" role="alert">
       {error} <a href="/" data-sveltekit-reload>Tentar novamente</a>
     </p>{/if}
-  {#if notice}<p class="journey-banner" role="status">
-      {notice}{#if undoDay}
-        <Button variant="quiet" disabled={busy} onclick={backToToday}
-          >Desfazer</Button
-        >{/if}
-    </p>{/if}
+  <UndoNotice
+    class="journey-banner"
+    bind:notice
+    bind:undo={planUndo}
+    onerror={(text) => (actionError = text)}
+    onundone={() => (actionError = '')}
+  />
   <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
@@ -811,10 +836,32 @@
               ><ApprovedIcon name="agenda" size={24} />Ver agenda →</a
             >
           </header>
+          {#if planned.length || fit.available !== null}<DayCapacity
+              {load}
+              {fit}
+              label="Carga de hoje"
+              >{#snippet actions()}{#if load.pending}<Button
+                    size="s"
+                    variant={fit.over || fit.usedReserve
+                      ? 'secondary'
+                      : 'quiet'}
+                    onclick={() => (replanOpen = true)}
+                    >{fit.over || fit.usedReserve
+                      ? 'Ver o que pode sair'
+                      : 'Replanejar o dia'}</Button
+                  >{/if}<Button
+                  size="s"
+                  variant="quiet"
+                  onclick={() => (timeOpen = true)}
+                  >{fit.available === null
+                    ? 'Definir tempo disponível'
+                    : 'Mudar tempo de hoje'}</Button
+                >{/snippet}</DayCapacity
+            >{/if}
           {#if dayList.length}<div class="day-tools">
               <p class="day-legend">
-                <span class="legend-anchor" aria-hidden="true"></span> hora fixa
-                · ≈ hora calculada pela ordem e pela duração{#if withoutDuration}{` · ${countLabel(withoutDuration, 'item', 'itens')} sem duração (contam 15 min)`}{/if}
+                <span class="legend-anchor" aria-hidden="true"></span> hora fixa ·
+                ≈ hora calculada pela ordem e pela duração
               </p>
               {#if doneCount}<Button
                   variant="quiet"
@@ -837,6 +884,9 @@
               {timeline.overrun.passed
                 ? `Seu fim do dia (${timeline.overrun.dayEnd}) já passou. Pela estimativa, o que falta vai até ${timeline.overrun.end}.`
                 : `Pela estimativa, o plano vai até ${timeline.overrun.end}, ${timeline.overrun.minutes} min depois do fim do dia (${timeline.overrun.dayEnd}).`}
+              {fixedLate.length
+                ? `Com hora marcada depois disso: ${fixedLate.join('; ')}. O resto segue a ordem do dia e pode mudar.`
+                : 'Nada disso tem hora marcada: pode mudar de ordem ou de dia.'}
             </p>{/if}
           <p class="sr-only" role="status" aria-live="polite">{moved}</p>
           <SundayReviewLine state={data?.profile?.weeklyReview} {today} />
@@ -1130,6 +1180,13 @@
         </ul>
       </details>{/if}
     <QuickCreate bind:open snapshot={data} />
+    <ReplanDialog bind:open={replanOpen} date={today} snapshot={data} />
+    <DayTimeDialog
+      bind:open={timeOpen}
+      date={today}
+      profile={data.profile}
+      onsaved={(text) => (notice = text)}
+    />
     <InsertBlock
       bind:open={blockOpen}
       snapshot={data}
@@ -1146,27 +1203,35 @@
   bind:open={actionOpen}
   title={dayAction?.action === 'remove'
     ? `${removalLabel(removalOf(dayAction.row))}?`
-    : 'Reagendar ocorrência'}
+    : 'Remarcar'}
 >
   {#if dayAction}<p>{dayAction.row.title}</p>
-    {#if dayAction.requiresConfirmation}<p>
+    {#if dayAction.action === 'reschedule'}{@const row = dayAction.row}
+      {#if rowInfos.get(row.id)?.recurring}<p class="lmu-hint">
+          Só esta vez muda de dia. Para mudar todas, edite a repetição.
+        </p>{/if}
+      {#if row.value > 0}<p class="lmu-hint">
+          O progresso já registrado vai junto.
+        </p>{/if}
+      <DayOptions
+        active={actionOpen}
+        task={data?.tasks.find((item) => item.id === row.taskId)}
+        {row}
+        current={row.plannedDate}
+        {busy}
+        onchoose={(day) => rescheduleTo(row, day)}
+      />{:else if dayAction.requiresConfirmation}<p>
         O progresso já registrado e os recibos serão preservados. Remover de
-        hoje não remove a atividade da sessão iniciada. Reagendar não pode
-        alterar uma ocorrência congelada por uma sessão.
-      </p>{/if}{#if dayAction.action === 'reschedule'}<label
-        class="journey-label lmu-field"
-        >Nova data<input type="date" bind:value={rescheduleDate} /></label
-      >{/if}{#if actionError}<p role="alert" class="journey-error">
+        hoje não remove a atividade da sessão iniciada.
+      </p>{/if}{#if actionError}<p role="alert" class="journey-error">
         {actionError}
       </p>{/if}
     <div class="journey-actions">
-      <Button
-        disabled={busy}
-        onclick={() => applyAction(dayAction!.row, dayAction!.action, true)}
-        >{dayAction.action === 'remove'
-          ? removalLabel(removalOf(dayAction.row))
-          : 'Confirmar reagendamento'}</Button
-      ><Button
+      {#if dayAction.action === 'remove'}<Button
+          disabled={busy}
+          onclick={() => applyAction(dayAction!.row, 'remove', true)}
+          >{removalLabel(removalOf(dayAction.row))}</Button
+        >{/if}<Button
         variant="quiet"
         disabled={busy}
         onclick={() => {

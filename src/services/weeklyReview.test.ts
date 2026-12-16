@@ -24,6 +24,7 @@ import type {
 } from './productivityTypes';
 import {
   completeReview,
+  dropDecision,
   recordDecision,
   rescheduleSuggestions,
   reviewStatus,
@@ -516,6 +517,22 @@ describe('registro da revisão', () => {
     );
   });
 
+  it('desfazer a mudança tira a decisão e a sugestão pode ser aceita de novo', async () => {
+    await recordDecision(WEEK, { id: 'routine:noite', outcome: 'accepted' });
+    await recordDecision(WEEK, { id: 'routine:manha', outcome: 'declined' });
+    await dropDecision(WEEK, 'routine:noite');
+    await dropDecision(WEEK, 'routine:noite');
+    const decisions = async () =>
+      (await db.profile.get(1))!.weeklyReview!.reviews[0].decisions.map(
+        (item) => `${item.id}:${item.outcome}`,
+      );
+    expect(await decisions()).toEqual(['routine:manha:declined']);
+    await recordDecision(WEEK, { id: 'routine:noite', outcome: 'declined' });
+    expect(await decisions()).toEqual([
+      'routine:manha:declined',
+      'routine:noite:declined',
+    ]);
+  });
   it('recusar, ignorar e concluir a revisão não mexem na Roda, no progresso nem nas recompensas', async () => {
     const id = await saveTaskDefinition({
       title: 'Pagar conta',

@@ -10,6 +10,8 @@
   import { formatCalendar } from '$services/calendar';
   import { changeProjectStatus } from '$services/projectService';
   import type { HeroProject } from '$services/db';
+  import { remainingWork } from '$services/dayLoad';
+  import { minutesLabel } from '$services/capture';
   import ProjectForm from './ProjectForm.svelte';
   import Card from '$lib/ui/Card.svelte';
   import Button from '$lib/ui/Button.svelte';
@@ -102,6 +104,10 @@
         (task) => task.projectId === project.id && !task.archived,
       )}{@const finite = finiteActivities(tasks)}
       {@const continuous = tasks.length - finite.length}
+      {@const work = remainingWork(
+        finite.filter((task) => !isActivityDone(task)),
+        data.occurrences,
+      )}
       {@const progress = projectProgress(project, finite)}<Card
         class="project-list-card"
         ><p class="lmu-eyebrow">
@@ -135,6 +141,15 @@
             : ''} ·
           {project.stages?.length ?? 0} etapas
         </p>
+        {#if work.count && !['concluido', 'arquivado'].includes(project.status)}<p
+            class="project-left"
+          >
+            Falta <strong>{minutesLabel(work.minutes)}</strong>{work.planned
+              ? ` · ${minutesLabel(work.planned)} já com dia`
+              : ' · nada com dia ainda'}{work.noDuration
+              ? ` · ${work.noDuration} sem duração`
+              : ''}
+          </p>{/if}
         <progress
           value={progress.value}
           max={progress.max}
@@ -202,3 +217,15 @@
     >
   </div></Dialog
 >
+
+<style>
+  .project-left {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--lmu-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .project-left strong {
+    color: var(--lmu-text);
+  }
+</style>

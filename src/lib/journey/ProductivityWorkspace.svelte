@@ -1,6 +1,10 @@
 <script lang="ts">
   import { todayView } from './todayView';
-  import { orderDay } from '$services/dayOrder';
+  import { DEFAULT_MINUTES } from '$services/dayOrder';
+  import { dayPlansQuery, type DayPlan } from '$services/dayLoads';
+  import DayCapacity from './DayCapacity.svelte';
+  import DayTimeDialog from './DayTimeDialog.svelte';
+  import ReplanDialog from './ReplanDialog.svelte';
   import MergeDialog from './MergeDialog.svelte';
   import MissionActions from './MissionActions.svelte';
   import { operationalRow } from '$services/operationalPlanning';
@@ -92,18 +96,25 @@
     if (!date) day = dateKey();
     if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) day = date;
   });
+  // O dia com a mesma conta da Semana (linhas, carga e tempo disponível).
+  let plan = $state.raw<DayPlan | null>(null),
+    replanOpen = $state(false),
+    timeOpen = $state(false);
+  $effect(() => {
+    if (view !== 'agenda') return;
+    const sub = dayPlansQuery(day, 1).subscribe({
+      next: (value) => (plan = value[0] ?? null),
+      error: () => (plan = null),
+    });
+    return () => sub.unsubscribe();
+  });
+  const tight = $derived(!!plan && (!!plan.fit.over || !!plan.fit.usedReserve));
   const dayRows = $derived(
     day === dateKey()
       ? todayView(snapshot, day).planned
-      : orderDay(
-          rows.filter(
-            (row) =>
-              row.plannedDate === day &&
-              !row.skipped &&
-              !['discarded', 'excused'].includes(row.status),
-          ),
-          day,
-        ),
+      : plan?.date === day
+        ? plan.rows
+        : [],
   );
   const completedDay = $derived(
     dayRows.filter((row) => row.status === 'completed').length,
@@ -445,6 +456,25 @@
         >
       </aside>
       <div class="timeline">
+        {#if plan && plan.date === day && (plan.load.count || plan.fit.available !== null)}<DayCapacity
+            load={plan.load}
+            fit={plan.fit}
+            >{#snippet actions()}{#if day >= dateKey()}{#if plan!.load.pending}<Button
+                    size="s"
+                    variant={tight ? 'secondary' : 'quiet'}
+                    onclick={() => (replanOpen = true)}
+                    >{tight
+                      ? 'Ver o que pode sair'
+                      : 'Replanejar o dia'}</Button
+                  >{/if}<Button
+                  size="s"
+                  variant="quiet"
+                  onclick={() => (timeOpen = true)}
+                  >{plan!.fit.available === null
+                    ? 'Definir tempo disponível'
+                    : 'Mudar tempo do dia'}</Button
+                >{/if}{/snippet}</DayCapacity
+          >{/if}
         {#if selected.length}<Button
             disabled={busy}
             onclick={() =>
@@ -496,7 +526,7 @@
           >
         </p>{/each}
       <p class="lmu-hint">
-        Janela inicial: 08h–22h. Sem estimativa, a sugestão reserva 30 minutos;
+        Janela inicial: 08h–22h. Sem duração, a sugestão conta 15 minutos;
         nenhum horário é aplicado automaticamente.
       </p>
       {#each rows
@@ -505,11 +535,18 @@
           {row.title}: {freeSlot(
             contextRows,
             row.plannedDate,
-            row.estimatedMinutes ?? 30,
+            row.estimatedMinutes || DEFAULT_MINUTES,
             earliestSlot(row.plannedDate),
           ) ?? 'sem intervalo encontrado'} · para sua revisão.
         </p>{/each}
     </details>
+    <ReplanDialog bind:open={replanOpen} date={day} {snapshot} />
+    <DayTimeDialog
+      bind:open={timeOpen}
+      date={day}
+      profile={snapshot.profile}
+      onsaved={(text) => (notice = text)}
+    />
   {:else if view === 'routines'}
     <div class="workspace-controls">
       <h2>Suas rotinas</h2>

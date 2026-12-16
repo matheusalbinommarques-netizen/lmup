@@ -61,6 +61,8 @@ export interface Profile {
   firstUse?: import('./firstUse').FirstUseState;
   /** Início/fim do dia (lote 7): só referência para as horas ≈. */
   dayHours?: import('./firstUse').DayHours;
+  /** Tempo disponível por dia, exceções e margem (Fase 3); tudo opcional. */
+  dayCapacity?: import('./capacity').DayCapacity;
   id?: number;
   name: string;
   title?: string;

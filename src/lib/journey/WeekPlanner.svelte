@@ -11,6 +11,13 @@
   import { addCalendarDays, calendarDate } from '$services/calendar';
   import { dateKey } from '$services/rewardService';
   import { moveId, saveDayOrder } from '$services/dayOrder';
+  import {
+    availableOn,
+    fitDay,
+    hasCapacity,
+    type DayFit,
+  } from '$services/capacity';
+  import { noDurationLabel, plannedLabel } from '$services/dayLoad';
   import { inboxView, setTaskDay } from '$services/inbox';
   import { dayLabel, minutesLabel, sentence } from '$services/capture';
   import {
@@ -25,7 +32,13 @@
   } from '$services/week';
   import Button from '$lib/ui/Button.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
+  import CapacityMeter from '$lib/ui/CapacityMeter.svelte';
+  import FitBadge from '$lib/ui/FitBadge.svelte';
   import DayPicker from './DayPicker.svelte';
+  import DayTimeDialog from './DayTimeDialog.svelte';
+  import ReplanDialog from './ReplanDialog.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import { newPlanId, type PlanUndo } from './planUndo';
   import { todayView } from './todayView';
 
   // Missões › Semana (lote 5b, design P1 desktop e S1 mobile).
@@ -43,6 +56,7 @@
     reorder = $state(false),
     busy = $state(false),
     notice = $state(''),
+    undo = $state<PlanUndo | null>(null),
     error = $state('');
   // Layout pela largura disponível: colunas com o Sem dia (design P1),
   // colunas sem ele, ou um dia por vez (design S1). Limites em rem: com
@@ -93,8 +107,62 @@
       todayRows: todayView(snapshot, today).planned,
       tasks: snapshot.tasks,
       routines,
+      occurrences: snapshot.occurrences,
+      records: snapshot.executionRecords,
     }),
   );
+  // Capacidade: a mesma carga do Hoje e dos seletores, comparada com o tempo
+  // de cada dia. Dias passados mostram só o que foi feito.
+  const informed = $derived(hasCapacity(snapshot.profile));
+  const fits = $derived(
+    new Map(
+      days.map((day) => [
+        day.date,
+        fitDay(
+          day.load.total,
+          day.date < today ? null : availableOn(snapshot.profile, day.date),
+        ),
+      ]),
+    ),
+  );
+  const fitOf = (day: WeekDay): DayFit => fits.get(day.date)!;
+  // Escala comum: a mesma largura vale o mesmo tempo em todos os dias.
+  const scale = $derived(
+    Math.max(
+      60,
+      ...days.map((day) => Math.max(day.load.total, fitOf(day).available ?? 0)),
+    ),
+  );
+  const ahead = $derived(days.filter((day) => day.date >= today));
+  const week = $derived({
+    total: ahead.reduce((sum, day) => sum + day.load.total, 0),
+    count: ahead.reduce((sum, day) => sum + day.load.count, 0),
+    noDuration: ahead.reduce((sum, day) => sum + day.load.noDuration, 0),
+    available: ahead.reduce((sum, day) => sum + (fitOf(day).available ?? 0), 0),
+    known: ahead.filter((day) => fitOf(day).available !== null),
+    over: ahead.filter((day) => fitOf(day).over > 0),
+    space: ahead
+      .filter((day) => fitOf(day).left >= 30)
+      .sort((a, b) => fitOf(b).left - fitOf(a).left)
+      .slice(0, 2),
+  });
+  const inKnown = $derived(
+    week.known.reduce((sum, day) => sum + day.load.total, 0),
+  );
+  const ofTime = (fit: DayFit) =>
+    fit.available ? `de ${minutesLabel(fit.available)}` : '(dia sem tempo)';
+  let timeOpen = $state(false),
+    timeDate = $state(today),
+    replanOpen = $state(false),
+    replanDate = $state(today);
+  function openTime(date: string) {
+    timeDate = date;
+    timeOpen = true;
+  }
+  function openReplan(date: string) {
+    replanDate = date;
+    replanOpen = true;
+  }
   const undated = $derived(inboxView(snapshot, today));
   // No celular, um dia aberto por vez; começa por hoje.
   $effect(() => {
@@ -127,13 +195,19 @@
   const itemMinutes = (item: WeekItem) =>
     item.row.estimatedMinutes ? minutesLabel(item.row.estimatedMinutes) : null;
 
-  async function run(work: () => Promise<unknown>, message: string) {
+  async function run(
+    work: (undoId: string) => Promise<unknown>,
+    message: string,
+    undoable = true,
+  ) {
     if (busy) return false;
     busy = true;
     error = '';
     try {
-      await work();
+      const undoId = newPlanId();
+      await work(undoId);
       notice = message;
+      undo = undoable ? { id: undoId, text: message } : null;
       return true;
     } catch (cause) {
       error =
@@ -147,7 +221,7 @@
     if (target === item.row.plannedDate) return;
     if (
       await run(
-        () => moveToDay(item.row, target, crypto.randomUUID()),
+        (undoId) => moveToDay(item.row, target, undoId),
         sentence(`${item.row.title} foi para ${dayLabel(target, today)}`),
       )
     ) {
@@ -158,7 +232,7 @@
   async function toInbox(item: WeekItem) {
     if (
       await run(
-        () => setTaskDay(item.row.taskId, 'inbox', crypto.randomUUID()),
+        (undoId) => setTaskDay(item.row.taskId, 'inbox', undoId),
         `${item.row.title} voltou para a Caixa de entrada.`,
       )
     ) {
@@ -168,7 +242,7 @@
   }
   async function scheduleTask(task: Task, target: string) {
     await run(
-      () => setTaskDay(task.id!, { day: target }, crypto.randomUUID()),
+      (undoId) => setTaskDay(task.id!, { day: target }, undoId),
       sentence(`${task.title} foi para ${dayLabel(target, today)}`),
     );
   }
@@ -191,6 +265,7 @@
       await run(
         () => saveDayOrder(day.date, ordered),
         `${item.row.title}: posição ${position} de ${list.length}.`,
+        false,
       )
     )
       focusAfter = { id: item.row.id, date: day.date };
@@ -306,7 +381,9 @@
             onclick={() => shift(day, item, 1)}>▼</button
           >
         </div>{:else}<DayPicker
-          tasks={snapshot.tasks}
+          task={snapshot.tasks.find((task) => task.id === item.row.taskId)}
+          row={item.row}
+          current={day.date}
           title={item.row.title}
           text="⋯"
           label={`Mais ações para ${item.row.title}`}
@@ -339,7 +416,9 @@
             <ApprovedIcon name="rotina" size={18} /><span class="block-name"
               >{block.name}</span
             ><span class="block-meta"
-              >{block.time ?? ''}{block.time ? ' · ' : ''}{block.count === 1
+              >{block.time ?? ''}{block.time ? ' · ' : ''}{minutesLabel(
+                block.minutes,
+              )} · {block.count === 1
                 ? '1 item'
                 : `${block.count} itens`}{block.done
                 ? ` · ${block.done} feitos`
@@ -353,7 +432,8 @@
             day.recurring.length,
           )}{/each}
       </ul>{:else}<span class="week-chip"
-        ><span aria-hidden="true">↻</span> {routinesLabel(day)}</span
+        ><span aria-hidden="true">↻</span>
+        {routinesLabel(day)} · {minutesLabel(day.load.routines.minutes)}</span
       >{/if}
   {/if}
   <ul class="week-items" aria-label={`Missões de ${dayLabel(day.date, today)}`}>
@@ -375,6 +455,108 @@
     >
       Livre
     </p>{/if}
+{/snippet}
+
+{#snippet dayTitle(day: WeekDay)}{dayName(
+    day.date,
+    '',
+  )}{#if day.date === today}&nbsp;<span class="today-tag">hoje</span
+    >{/if}{/snippet}
+
+{#snippet dayAmount(day: WeekDay)}
+  {@const fit = fitOf(day)}
+  {#if day.date < today || fit.available === null}{daySummary(day)}{:else}<span
+      class="amount"
+      ><strong>{minutesLabel(day.load.total)}</strong>{#if narrow}&nbsp;{ofTime(
+          fit,
+        )}{:else}<button
+          type="button"
+          class="time-button"
+          title="Mudar o tempo deste dia"
+          aria-label={`Mudar tempo de ${dayLabel(day.date, today)}: ${fit.available ? minutesLabel(fit.available) : 'sem tempo'}`}
+          onclick={() => openTime(day.date)}>{ofTime(fit)}</button
+        >{/if}</span
+    >{/if}
+{/snippet}
+
+{#snippet dayTools(day: WeekDay)}
+  {@const fit = fitOf(day)}
+  {@const own = narrow || (informed && fit.available === null)}
+  {#if day.date >= today && (fit.over || fit.usedReserve || own)}<div
+      class="day-tools"
+    >
+      {#if fit.over || fit.usedReserve}<button
+          type="button"
+          class="tool strong"
+          aria-label={`Ver o que pode sair de ${dayLabel(day.date, today)}`}
+          onclick={() => openReplan(day.date)}>Ver o que pode sair</button
+        >{/if}
+      {#if own}<button
+          type="button"
+          class="tool"
+          aria-label={`${fit.available === null ? 'Definir' : 'Mudar'} tempo de ${dayLabel(day.date, today)}`}
+          onclick={() => openTime(day.date)}
+          >{fit.available === null ? 'Definir tempo' : 'Mudar tempo'}</button
+        >{/if}
+    </div>{/if}
+{/snippet}
+
+{#snippet weekSummary()}
+  {#if ahead.length}<section class="week-load" aria-label="Carga da semana">
+      <p class="load-main">
+        <strong
+          >{plannedLabel(week.total)}{week.known.length === ahead.length
+            ? ` de ${minutesLabel(week.available)}`
+            : ''}</strong
+        >
+        <span
+          >{week.count === 1
+            ? '1 atividade'
+            : `${week.count} atividades`}{ahead.length < days.length
+            ? ' de hoje em diante'
+            : ''}</span
+        >{#if week.noDuration}<span>{noDurationLabel(week.noDuration)}</span
+          >{/if}
+      </p>
+      {#if week.known.length}{#if week.known.length < ahead.length}<p
+            class="load-line"
+          >
+            <span
+              >{week.known.length === 1
+                ? 'No dia'
+                : `Nos ${week.known.length} dias`} com tempo informado: {minutesLabel(
+                inKnown,
+              )} de {minutesLabel(week.available)}</span
+            >
+          </p>{/if}
+        <p class="load-line">
+          {#if week.over.length}<span class="load-group"
+              ><span class="load-over"
+                ><span aria-hidden="true">▲</span> Passam do tempo:</span
+              >{#each week.over as day (day.date)}<button
+                  type="button"
+                  class="tool"
+                  onclick={() => openReplan(day.date)}
+                  >{dayName(day.date, '')}, {minutesLabel(
+                    fitOf(day).over,
+                  )}</button
+                >{/each}</span
+            >{:else}<span>Nenhum dia passa do tempo.</span>{/if}
+          {#if week.space.length}<span
+              >Mais espaço: {week.space
+                .map(
+                  (day) =>
+                    `${dayName(day.date, '')}, ${minutesLabel(fitOf(day).left)}`,
+                )
+                .join(' · ')}</span
+            >{/if}
+        </p>{:else}<p class="load-line">
+          <span>Diga quanto tempo tem por dia para ver o que cabe.</span><a
+            class="day-link"
+            href="/config#capacidade">Definir tempo por dia →</a
+          >
+        </p>{/if}
+    </section>{/if}
 {/snippet}
 
 {#snippet undatedLink()}
@@ -427,7 +609,14 @@
     </div>
   </div>
   {#if error}<p role="alert" class="week-error">{error}</p>{/if}
-  <p role="status" class="week-notice">{notice}</p>
+  <UndoNotice
+    class="week-notice"
+    bind:notice
+    bind:undo
+    onerror={(text) => (error = text)}
+    onundone={() => (error = '')}
+  />
+  {#if loaded}{@render weekSummary()}{/if}
 
   {#if !loaded}<p>Abrindo a semana…</p>{:else if narrow}
     {@render undatedLink()}
@@ -447,17 +636,29 @@
               class="fold-toggle"
               aria-expanded={open === day.date}
               onclick={() => (open = open === day.date ? null : day.date)}
-              ><span class="fold-name">{dayName(day.date, today)}</span><span
+              ><span class="fold-name">{@render dayTitle(day)}</span><span
                 class="fold-sum"
-                >{daySummary(day)}{routinesLabel(day)
-                  ? ` · ↻ ${routinesLabel(day)}`
-                  : ''}</span
+                >{@render dayAmount(day)}<FitBadge
+                  small
+                  fit={fitOf(day)}
+                /></span
               ><span class="fold-caret" aria-hidden="true"
                 >{open === day.date ? '▾' : '▸'}</span
-              ></button
+              >{#if day.load.count || fitOf(day).available !== null}<span
+                  class="fold-meter"
+                  ><CapacityMeter
+                    thin
+                    planned={day.load.total}
+                    done={day.load.done}
+                    available={fitOf(day).available}
+                    reserve={fitOf(day).reserve}
+                    {scale}
+                  /></span
+                >{/if}</button
             >
           </h3>
           {#if open === day.date}<div class="fold-body">
+              {@render dayTools(day)}
               {@render dayBody(day)}
               <a class="day-link" href={dayHref(day.date)}>Abrir o dia →</a>
             </div>{/if}
@@ -489,7 +690,7 @@
                   >{entry.task.estimatedMinutes
                     ? minutesLabel(entry.task.estimatedMinutes)
                     : 'sem duração'}<DayPicker
-                    tasks={snapshot.tasks}
+                    task={entry.task}
                     title={entry.task.title}
                     onchoose={(target) => scheduleTask(entry.task, target)}
                   /></span
@@ -521,20 +722,53 @@
           }}
           ondrop={(event) => drop(event, day)}
         >
-          <h3 class="day-head">
-            <a href={dayHref(day.date)}>{dayName(day.date, today)}</a>
-            <span class="day-sum">{daySummary(day)}</span>
-          </h3>
-          {@render dayBody(day)}
+          <div class="day-head">
+            <h3>
+              <a href={dayHref(day.date)}>{@render dayTitle(day)}</a>
+            </h3>
+            <span class="day-sum">{@render dayAmount(day)}</span>
+            <CapacityMeter
+              thin
+              planned={day.load.total}
+              done={day.load.done}
+              available={fitOf(day).available}
+              reserve={fitOf(day).reserve}
+              {scale}
+            />
+            <FitBadge small fit={fitOf(day)} />
+            {#if day.load.noDuration && day.date >= today}<span class="day-sum"
+                >{day.load.noDuration} sem duração*</span
+              >{/if}
+            {#if fitOf(day).source === 'date'}<span class="day-sum"
+                >tempo só deste dia</span
+              >{/if}
+            {#if day.load.stalled}<span class="day-sum"
+                >{day.load.stalled === 1
+                  ? '1 parada fora da conta'
+                  : `${day.load.stalled} paradas fora da conta`}</span
+              >{/if}
+            {@render dayTools(day)}
+          </div>
+          <div class="day-body">{@render dayBody(day)}</div>
         </section>{/each}
     </div>
     <p class="week-tip">
+      {informed
+        ? 'Na barra, o traço é o tempo disponível e o hachurado é o que passa dele. '
+        : 'A barra compara a carga dos dias. '}* Sem duração conta 15 min.
       Arraste entre os dias ou use o ⋯ de cada item. No teclado, Alt + ←/→ muda
       o dia e Alt + ↑/↓ muda a ordem. Itens sem hora entram no fim do dia; horas
       fixas ficam na hora.
     </p>
   {/if}
 </div>
+<DayTimeDialog
+  bind:open={timeOpen}
+  date={timeDate}
+  profile={snapshot.profile}
+  onsaved={(text) => (notice = text)}
+/>
+<ReplanDialog bind:open={replanOpen} date={replanDate} {snapshot} />
 
 <style>
   .week {
@@ -585,10 +819,7 @@
     margin: 0;
     font-size: 0.85rem;
   }
-  .week-notice:empty {
-    display: none;
-  }
-  .week-notice,
+  .week :global(.week-notice),
   .week-error {
     margin: 0;
   }
@@ -603,13 +834,15 @@
   .week-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 10px;
-    align-items: start;
+    grid-template-rows: auto auto;
+    gap: 6px 10px;
   }
   .week-grid.with-inbox {
     grid-template-columns: minmax(170px, 210px) repeat(7, minmax(0, 1fr));
   }
   .week-inbox {
+    grid-row: span 2;
+    align-content: start;
     display: grid;
     gap: 8px;
     padding: 12px;
@@ -670,22 +903,138 @@
   .week-day {
     display: grid;
     gap: 6px;
-    align-content: start;
+    /* Cabeçalhos da mesma altura: as barras e as listas ficam alinhadas. */
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    /* Sem isto, uma palavra longa alarga a coluna por cima da vizinha. */
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
-    min-height: 160px;
     padding: 2px;
     border-radius: 10px;
+  }
+  .day-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    align-content: start;
+    min-height: 100px;
+  }
+  .time-button {
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    margin-left: 0.3em;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .time-button:hover {
+    color: var(--lmu-text, #eee9db);
+  }
+  .time-button:focus-visible {
+    outline: 2px solid var(--lmu-focus, #b8e5dc);
+    outline-offset: 2px;
   }
   .week-day.drop-target {
     background: #b8e5dc0d;
   }
   .day-head {
     display: grid;
+    gap: 3px;
+    align-content: start;
     margin: 0;
     padding: 8px 10px;
     border: 1px solid var(--lmu-line, #3b5047);
     border-radius: 8px;
     font-size: 0.875rem;
+  }
+  .day-head h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+  .today-tag {
+    display: inline-block;
+    padding: 0 6px;
+    border: 1px solid var(--lmu-control-line, #70868b);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .amount strong {
+    color: var(--lmu-text, #eee9db);
+    font-size: 0.9rem;
+  }
+  .day-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+  .tool {
+    min-height: 28px;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--lmu-link, #d6e2db);
+    font: inherit;
+    font-size: 0.75rem;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .tool.strong {
+    color: var(--lmu-text, #eee9db);
+    font-weight: 600;
+  }
+  .tool:focus-visible {
+    outline: 2px solid var(--lmu-focus, #b8e5dc);
+    outline-offset: 2px;
+  }
+  .week-load {
+    display: grid;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--lmu-line, #3b5047);
+    border-radius: 10px;
+    background: var(--lmu-surface, #101f23);
+    font-size: 0.875rem;
+  }
+  .load-main,
+  .load-line,
+  .load-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    margin: 0;
+  }
+  .load-group {
+    gap: 2px 10px;
+  }
+  .load-main span,
+  .load-line {
+    color: var(--lmu-muted, #a6b9a6);
+  }
+  .load-main strong {
+    font-size: 1.1rem;
+  }
+  .load-line .tool {
+    font-size: 0.875rem;
+  }
+  .load-line .load-over {
+    color: var(--lmu-danger, #ffb4a9);
+    font-weight: 600;
+  }
+  .fold-meter {
+    flex: 1 1 100%;
+  }
+  .week-fold .tool {
+    min-height: 44px;
+    font-size: 0.85rem;
   }
   .today .day-head {
     border-color: #73694a;
@@ -718,6 +1067,7 @@
   .week-blocks,
   .week-items {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .week-block {
@@ -759,6 +1109,7 @@
   .item-body {
     display: grid;
     flex: 1;
+    overflow-wrap: anywhere;
     gap: 2px;
     min-width: 0;
   }
@@ -906,6 +1257,10 @@
     outline-offset: -2px;
   }
   .fold-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
     flex: 1 1 10rem;
     font-size: 0.8rem;
     font-weight: 400;

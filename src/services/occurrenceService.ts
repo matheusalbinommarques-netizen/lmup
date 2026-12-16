@@ -34,6 +34,7 @@ import { reopenProjectForWork } from './projectLifecycle';
 import { isContinuousContribution } from './projectRules';
 import { refreshAchievementReceipts } from './productivityAchievements';
 import { EFFORTS } from './effort';
+import { undoneIds } from './undone';
 
 export function occurrenceId(task: Task, origin: string) {
   return task.recurrence
@@ -86,6 +87,7 @@ export async function savePlanVersion(task: Task, effectiveFrom = dateKey()) {
     definition: structuredClone(task) as unknown as Record<string, unknown>,
   });
   const audit = await db.productivityAudit.toArray();
+  const undone = undoneIds(audit);
   // Session membership freezes even pending activities, without another execution store.
   const frozen = new Set(
     (await db.savedMissionSessions.toArray()).flatMap((session) =>
@@ -106,7 +108,10 @@ export async function savePlanVersion(task: Task, effectiveFrom = dateKey()) {
     )
       continue;
     const overridden = audit.some(
-      (entry) => entry.entityId === row.id && entry.action === 'reschedule',
+      (entry) =>
+        entry.entityId === row.id &&
+        entry.action === 'reschedule' &&
+        !undone.has(entry.id),
     );
     const planning = validatePlanning(task, task.subtasks ?? []);
     const updated: Occurrence = {

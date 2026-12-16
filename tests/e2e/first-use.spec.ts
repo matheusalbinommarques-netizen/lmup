@@ -239,7 +239,7 @@ test('início do dia move as horas ≈ e o fim avisa; limpar volta ao de antes',
   );
   await page.goto('/');
   await expect(plan.getByRole('note')).toHaveText(
-    'Seu fim do dia (06:00) já passou. Pela estimativa, o que falta vai até 07:05.',
+    'Seu fim do dia (06:00) já passou. Pela estimativa, o que falta vai até 07:05. Nada disso tem hora marcada: pode mudar de ordem ou de dia.',
   );
   await expect(plan).toContainText('≈ 06:10');
 });

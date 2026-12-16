@@ -1,5 +1,5 @@
 import { db, type Task } from './db';
-import { calendarDate, addCalendarDays } from './calendar';
+import { calendarDate } from './calendar';
 import { dateKey } from './rewardService';
 import { occurrenceId, savePlanVersion } from './occurrenceService';
 import { isOpenSession } from './sessionLifecycle';
@@ -81,25 +81,6 @@ export function ageLabel(item: InboxItem) {
   return `capturada há ${item.ageDays} dias`;
 }
 
-/** Contagem por dia (missões avulsas com dia) para "Escolher dia". */
-export function dayCounts(tasks: Task[], from: string, days = 7) {
-  const result = new Map<string, number>();
-  for (let index = 0; index < days; index++)
-    result.set(addCalendarDays(from, index), 0);
-  for (const task of tasks) {
-    if (
-      task.archived ||
-      task.completed ||
-      task.recurrence ||
-      !task.plannedDate ||
-      !result.has(task.plannedDate)
-    )
-      continue;
-    result.set(task.plannedDate, result.get(task.plannedDate)! + 1);
-  }
-  return result;
-}
-
 export type DayTarget = { day: string } | 'inbox' | 'someday';
 
 /**
@@ -135,6 +116,10 @@ export async function setTaskDay(
     const before = {
       plannedDate: task.plannedDate ?? null,
       someday: !!task.someday,
+      // Estado completo de antes, para desfazer (replan.ts).
+      skippedDate: task.skippedDate ?? null,
+      updatedAt: task.updatedAt ?? null,
+      occurrence: row ?? null,
     };
     await db.tasks.update(id, {
       plannedDate: day,

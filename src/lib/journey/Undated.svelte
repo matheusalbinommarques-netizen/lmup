@@ -15,6 +15,8 @@
   import Button from '$lib/ui/Button.svelte';
   import CaptureField from './CaptureField.svelte';
   import DayPicker from './DayPicker.svelte';
+  import UndoNotice from './UndoNotice.svelte';
+  import { newPlanId, type PlanUndo } from './planUndo';
 
   // Missões › Sem dia (design P2): Caixa de entrada + Algum dia.
   let { snapshot }: { snapshot: JourneySnapshot } = $props();
@@ -23,6 +25,7 @@
   let showAllSomeday = $state(false),
     busy = $state(false),
     notice = $state(''),
+    undo = $state<PlanUndo | null>(null),
     error = $state('');
   let inboxHeading = $state<HTMLElement>(),
     somedayHeading = $state<HTMLElement>();
@@ -50,7 +53,8 @@
     busy = true;
     error = '';
     try {
-      await setTaskDay(task.id!, target, crypto.randomUUID());
+      const undoId = newPlanId();
+      await setTaskDay(task.id!, target, undoId);
       const where =
         target === 'someday'
           ? 'Algum dia'
@@ -58,6 +62,7 @@
             ? 'a Caixa de entrada'
             : dayLabel(target.day, dateKey());
       notice = sentence(`${task.title} foi para ${where}`);
+      undo = { id: undoId, text: notice };
       // A linha sai da lista: o foco volta ao título da seção.
       await tick();
       (from === 'inbox' ? inboxHeading : somedayHeading)?.focus();
@@ -73,7 +78,13 @@
 <div class="undated">
   <CaptureField />
   {#if error}<p role="alert" class="undated-error">{error}</p>{/if}
-  <p role="status" class="undated-notice">{notice}</p>
+  <UndoNotice
+    class="undated-notice"
+    bind:notice
+    bind:undo
+    onerror={(text) => (error = text)}
+    onundone={() => (error = '')}
+  />
   <div class="undated-columns">
     <section class="inbox" aria-labelledby="inbox-title">
       <header>
@@ -103,7 +114,7 @@
                   >Hoje</Button
                 >
                 <DayPicker
-                  tasks={snapshot.tasks}
+                  task={item.task}
                   title={item.task.title}
                   text="Escolher dia"
                   onchoose={(day) => move(item.task, { day }, 'inbox')}
@@ -145,7 +156,7 @@
           {#each somedayShown as task (task.id)}<li class="someday-row">
               <a href={`/missao/${task.id}`}>{task.title}</a>
               <DayPicker
-                tasks={snapshot.tasks}
+                {task}
                 title={task.title}
                 text="Trazer para a semana"
                 onchoose={(day) => move(task, { day }, 'someday')}
@@ -299,12 +310,9 @@
     margin: 0;
     color: var(--lmu-danger, #ffb4a9);
   }
-  .undated-notice {
+  .undated :global(.undated-notice) {
     margin: 0;
     color: var(--lmu-positive, #7bc4b1);
-  }
-  .undated-notice:empty {
-    display: none;
   }
   @media (max-width: 900px) {
     .undated-columns {

@@ -160,13 +160,13 @@ test('reagendar atividade parcial preserva recursos e a seleção explica indisp
   await page.goto('/');
   await homeAction(page, 'Leitura parcial', 'Remarcar');
   const dialog = page.getByRole('dialog', {
-    name: 'Reagendar ocorrência',
+    name: 'Remarcar',
     exact: true,
   });
-  await dialog.getByLabel('Nova data', { exact: true }).fill('2026-11-03');
-  await dialog
-    .getByRole('button', { name: 'Confirmar reagendamento', exact: true })
-    .click();
+  // O mesmo seletor de dia da Semana, dos projetos e dos objetivos.
+  await expect(dialog).toContainText('O progresso já registrado vai junto.');
+  await dialog.getByLabel('Outro dia', { exact: true }).fill('2026-11-03');
+  await dialog.getByRole('button', { name: 'Levar', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const after = await state(page);
   expect(after.profile).toEqual(before.profile);
