@@ -108,9 +108,41 @@ export function mergeOrder(projects: HeroProject[], ids: number[]): number[] {
 /**
  * A próxima ação de um projeto: a primeira atividade que dá para fazer, na
  * ordem das etapas. Fica de fora o que está feito, o que a pessoa deixou para
- * "Algum dia" e o ritmo (rotina, repetição e revisão), que já tem o seu dia.
+ * "Algum dia", o que espera algo de fora e o ritmo (rotina, repetição e
+ * revisão), que já tem o seu dia.
  * Única regra para a central, a Evolução, o objetivo e a página do projeto.
  */
+export type Milestone = {
+  stageId: string;
+  stage: string;
+  date: string | null;
+  deliverable: string;
+  done: boolean;
+};
+/** Os marcos das etapas que existem; o de uma etapa removida é ignorado. */
+export function milestonesOf(project: HeroProject, tasks: Task[]): Milestone[] {
+  const finite = finiteActivities(
+    tasks.filter((task) => task.projectId === project.id),
+  );
+  return (project.stages ?? []).flatMap((stage) => {
+    const mark = project.milestones?.[stage.id];
+    if (!mark?.date && !mark?.deliverable) return [];
+    const rows = finite.filter((task) => task.projectStageId === stage.id);
+    return {
+      stageId: stage.id,
+      stage: stage.title,
+      date: mark.date ?? null,
+      deliverable: mark.deliverable ?? '',
+      done:
+        project.status === 'concluido' ||
+        (rows.length > 0 && rows.every(isActivityDone)),
+    };
+  });
+}
+
+/** Esperando algo de fora (lote 4B). */
+export const isWaiting = (task: Task) =>
+  !!task.waiting?.for && !isActivityDone(task);
 export function nextActivity(project: HeroProject, tasks: Task[]): Task | null {
   const order = new Map(
     (project.stages ?? []).map((stage, index) => [stage.id, index]),
@@ -119,7 +151,9 @@ export function nextActivity(project: HeroProject, tasks: Task[]): Task | null {
     order.get(task.projectStageId ?? '') ?? order.size;
   return (
     finiteActivities(tasks)
-      .filter((task) => !isActivityDone(task) && !task.someday)
+      .filter(
+        (task) => !isActivityDone(task) && !task.someday && !isWaiting(task),
+      )
       .sort((a, b) => rank(a) - rank(b) || (a.id ?? 0) - (b.id ?? 0))[0] ?? null
   );
 }

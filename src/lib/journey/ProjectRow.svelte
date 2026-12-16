@@ -15,8 +15,10 @@
     effortLabel,
     NO_NEXT,
     nextDayText,
+    milestoneText,
     plural,
     shortDate,
+    waitingText,
   } from './projectText';
   let {
     row,
@@ -35,7 +37,8 @@
     ontoggle,
     onplace,
     onedit,
-    onarchive,
+    onpause,
+    ondropproject,
     ondragstart,
     ondragend,
     ondragover,
@@ -60,7 +63,8 @@
     ontoggle: () => void;
     onplace: (day: string) => void;
     onedit: () => void;
-    onarchive: () => void;
+    onpause: () => void;
+    ondropproject: () => void;
     ondragstart: (event: DragEvent) => void;
     ondragend: () => void;
     ondragover: (event: DragEvent) => void;
@@ -116,7 +120,7 @@
         >{:else}<span>{row.areaName}</span>{/if}
     </p>
     <p class="support">
-      {#if row.staleDays}<span class="tag stale"
+      {#if row.staleDays && row.noNext !== 'waiting'}<span class="tag stale"
           >Parado há {row.staleDays} dias</span
         >{:else if !row.started}<span class="tag">Não começou</span
         >{/if}{#if row.stages.current}<span title={row.stages.current.title}
@@ -141,7 +145,15 @@
         text={`${day} ▾`}
         label={`Dia de ${row.next.title}: ${day}`}
         onchoose={onplace}
-      />{:else}<span class="support">{NO_NEXT[row.noNext!]}</span><a
+      />{#if row.waiting.length}<span class="support"
+          >{waitingText(row.waiting[0], today)}</span
+        >{/if}{:else if row.noNext === 'waiting'}<a
+        class="next-title"
+        href={`/missao/${row.waiting[0].taskId}`}
+        >{waitingText(row.waiting[0], today)}</a
+      >{#if row.waiting.length > 1}<span class="support"
+          >e mais {row.waiting.length - 1}</span
+        >{/if}{:else}<span class="support">{NO_NEXT[row.noNext!]}</span><a
         class="plain"
         href={`/projetos/${row.id}`}
         >{row.noNext === 'done'
@@ -179,6 +191,9 @@
       >{#if row.fit.state !== 'past'}<ProjectFit
           fit={row.fit}
         />{/if}{:else}<span class="support">Sem prazo</span>{/if}
+    {#if row.milestone}<span class="support mark"
+        >{milestoneText(row.milestone, today)}</span
+      >{/if}
   </div>
   <div class="tools">
     <button
@@ -205,7 +220,9 @@
           variant="quiet"
           disabled={busy || last}
           onclick={() => onmove(row.position)}>Descer</Button
-        >{/if}<Button variant="quiet" onclick={onarchive}>Arquivar</Button
+        >{/if}<Button variant="quiet" onclick={onpause}>Pausar…</Button><Button
+        variant="quiet"
+        onclick={ondropproject}>Deixar de lado…</Button
       ></ContextMenu
     >
   </div>

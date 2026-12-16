@@ -201,6 +201,8 @@ export interface Task extends Planning {
   projectId?: number | null;
   /** `{projectId}:{rewardRevision}` quando arquivada pelo encerramento por resultado (§8.4, P4). */
   archivedByClosure?: string;
+  /** Esperando algo de fora (lote 4B): não é próxima ação enquanto espera. */
+  waiting?: { for: string; until?: string | null } | null;
 
   xp: number;
   rarity: TaskRarity;
@@ -411,6 +413,26 @@ export interface HeroProject {
    * for detalhado depois de `at` desconta daqui (`extraEffort`).
    */
   effortLeft?: { extra: number; at: string } | null;
+  /**
+   * Marcos opcionais (lote 4B), por etapa. Fora de `stages`: a edição das
+   * versões anteriores recria cada etapa só com `id` e `title`.
+   */
+  milestones?: Record<string, { date?: string | null; deliverable?: string }>;
+  /** Pausa em curso (lote 4B); só vale com `status` pausado. */
+  pause?: {
+    at: string;
+    resumeOn?: string | null;
+    moved: { taskId: number; day: string; to: 'inbox' | 'someday' }[];
+    routines?: string[];
+  } | null;
+  /** O que a pessoa registrou ao encerrar ou deixar de lado (lote 4B). */
+  outcome?: {
+    kind: 'result' | 'dropped';
+    at: string;
+    result?: string;
+    learned?: string;
+    reason?: string;
+  } | null;
 }
 
 export type ActivityKind =

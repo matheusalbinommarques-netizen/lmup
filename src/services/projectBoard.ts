@@ -14,6 +14,9 @@ import {
   isContinuousContribution,
   isOpenProject,
   sortProjects,
+  isWaiting,
+  milestonesOf,
+  type Milestone,
 } from './projectRules';
 
 /**
@@ -115,7 +118,11 @@ export type BoardProject = {
   next: EvolutionProject['next'];
   when: EvolutionProject['when'];
   /** Por que não há próxima ação. */
-  noNext: 'empty' | 'done' | 'routines' | 'someday' | null;
+  noNext: 'empty' | 'done' | 'routines' | 'someday' | 'waiting' | null;
+  /** O que espera algo de fora, a conferir primeiro. */
+  waiting: { taskId: number; for: string; until: string | null }[];
+  /** O próximo marco com data e ainda aberto. */
+  milestone: Milestone | null;
   staleDays: number | null;
   started: boolean;
   activities: { done: number; total: number; routines: number };
@@ -559,12 +566,26 @@ export function projectBoard(
         noNext: read.next
           ? null
           : openTasks.length
-            ? ('someday' as const)
+            ? openTasks.some(isWaiting)
+              ? ('waiting' as const)
+              : ('someday' as const)
             : read.total
               ? ('done' as const)
               : read.routines
                 ? ('routines' as const)
                 : ('empty' as const),
+        waiting: openTasks
+          .filter(isWaiting)
+          .map((task) => ({
+            taskId: task.id!,
+            for: task.waiting!.for,
+            until: task.waiting!.until ?? null,
+          }))
+          .sort((a, b) => (a.until ?? '9').localeCompare(b.until ?? '9')),
+        milestone:
+          milestonesOf(project, tasks)
+            .filter((mark) => mark.date && !mark.done)
+            .sort((a, b) => a.date!.localeCompare(b.date!))[0] ?? null,
         staleDays: read.staleDays,
         started:
           read.done > 0 ||

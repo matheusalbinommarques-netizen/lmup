@@ -22,7 +22,13 @@
     target = $state(''),
     error = $state(''),
     busy = $state(false);
-  let stages = $state<{ id: string; title: string }[]>([]);
+  type StageDraft = {
+    id: string;
+    title: string;
+    date: string;
+    deliverable: string;
+  };
+  let stages = $state<StageDraft[]>([]);
   // Área opcional (lote 4): '' = sem área; '0' = Geral.
   let area = $state(''),
     areas = $state.raw<Area[]>([]);
@@ -42,7 +48,11 @@
         } catch {
           target = '';
         }
-        stages = (project?.stages ?? []).map((stage) => ({ ...stage }));
+        stages = (project?.stages ?? []).map((stage) => ({
+          ...stage,
+          date: project?.milestones?.[stage.id]?.date ?? '',
+          deliverable: project?.milestones?.[stage.id]?.deliverable ?? '',
+        }));
         area = project?.areaId == null ? '' : String(project.areaId);
         void db.areas
           .filter(
@@ -91,7 +101,13 @@
           name,
           vision,
           targetDate: target,
-          stages,
+          stages: stages.map(({ id, title }) => ({ id, title })),
+          milestones: Object.fromEntries(
+            stages.map(({ id, date, deliverable }) => [
+              id,
+              { date, deliverable },
+            ]),
+          ),
           areaId: area === '' ? null : Number(area),
           ...(hours === extraBefore
             ? {}
@@ -168,12 +184,33 @@
                 stages = stages.filter((item) => item.id !== stage.id);
               }}>✕</Button
             >
+            <details
+              class="stage-more"
+              open={!!(stage.date || stage.deliverable)}
+            >
+              <summary>Marco desta etapa</summary>
+              <div>
+                <Field
+                  label="Data do marco"
+                  type="date"
+                  bind:value={stage.date}
+                /><Field
+                  label="O que fica pronto"
+                  maxlength={200}
+                  placeholder="Ex.: capítulo enviado"
+                  bind:value={stage.deliverable}
+                />
+              </div>
+            </details>
           </div>{/each}
       </div>
       <Button
         variant="secondary"
         onclick={() => {
-          stages = [...stages, { id: crypto.randomUUID(), title: '' }];
+          stages = [
+            ...stages,
+            { id: crypto.randomUUID(), title: '', date: '', deliverable: '' },
+          ];
         }}>Adicionar etapa</Button
       >
     </fieldset>
@@ -198,3 +235,35 @@
     </footer>
   </form></Dialog
 >
+
+<style>
+  .stage-more {
+    grid-column: 1 / -1;
+    flex: 1 1 100%;
+  }
+  .stage-more summary {
+    min-height: 32px;
+    padding: 4px 0;
+    color: #9fd6c8;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .stage-more div {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    gap: 12px;
+    padding: 4px 0 8px;
+  }
+  @media (max-width: 480px) {
+    .stage-more div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (pointer: coarse) {
+    .stage-more summary {
+      min-height: 44px;
+      padding: 10px 0;
+    }
+  }
+</style>
