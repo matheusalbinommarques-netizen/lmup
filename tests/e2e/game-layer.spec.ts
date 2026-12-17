@@ -105,7 +105,14 @@ test('camada Discreta: Jornada sai da barra, Hoje mostra só a linha de XP', asy
     'Evolução',
   ]);
   await expect(page.locator('.journey-card')).toHaveCount(0);
-  await expect(page.locator('.game-line')).toContainText('Hoje +0 XP');
+  // Sem XP hoje, a linha do jogo não aparece; com XP, é uma só.
+  await expect(page.locator('.game-line')).toHaveCount(0);
+  await page
+    .locator('.day-plan')
+    .getByRole('button', { name: /^Concluir / })
+    .first()
+    .click();
+  await expect(page.locator('.game-line')).toContainText(/Jogo: \+\d+ XP hoje/);
   // Produtividade em superfície simples, sem moldura ornamentada.
   await expect
     .poll(() =>

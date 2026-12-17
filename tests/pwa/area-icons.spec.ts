@@ -21,6 +21,7 @@ test('área configurada e seus ícones funcionam na primeira navegação offline
     exact: true,
   });
   await areas.getByLabel('Nome da nova área').fill('Estudos offline');
+  await areas.getByText('Descrição e ícone (opcional)').click();
   await areas
     .getByRole('button', { name: 'Editar ícone da área', exact: true })
     .click();

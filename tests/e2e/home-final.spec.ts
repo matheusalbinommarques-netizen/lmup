@@ -230,7 +230,7 @@ test('Home mantém identidade de todas as companhias e navegação acessível se
       ).toBe(false);
     }
   await capture(page, info.project.name + '-companheiro-nome-longo');
-  await page.route('**/art/approved/paintings/**', (route) => route.abort());
+  await page.route(/\/art\/ui\/(?:vedria|projetos)-/, (route) => route.abort());
   await page.reload();
   await expect(
     page.getByRole('button', { name: 'Nova missão', exact: true }),

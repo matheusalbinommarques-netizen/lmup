@@ -384,7 +384,6 @@
       </details>
     </div></Card
   >
-  <UpdateCenter />
   <Card
     ><fieldset class="journey-stack settings-layer">
       <legend><h2>Camada de jogo</h2></legend>
@@ -563,6 +562,7 @@
       </details>
     </div></Card
   >
+  <UpdateCenter />
   <Card
     ><div class="journey-stack">
       <div>
@@ -667,6 +667,11 @@
 >
 
 <style>
+  /* Botões do tamanho do texto, em vez de ocupar o cartão inteiro. */
+  section :global(.journey-stack > .lmu-button),
+  section :global(.folder-backup .lmu-button) {
+    justify-self: start;
+  }
   .settings-layer {
     margin: 0;
     padding: 0;

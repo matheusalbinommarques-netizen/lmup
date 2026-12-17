@@ -282,6 +282,9 @@ test('mescla áreas com prévia, confirmação dos conflitos e arquivo da origem
     .locator('.area-workspace .area-list > li')
     .filter({ has: page.locator('strong').filter({ hasText: 'Origem' }) });
   await source
+    .getByRole('button', { name: 'Mais ações para Origem', exact: true })
+    .click();
+  await source
     .getByRole('button', { name: 'Mesclar área', exact: true })
     .click();
   const dialog = page.getByRole('dialog', {

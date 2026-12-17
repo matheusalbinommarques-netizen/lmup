@@ -247,7 +247,7 @@ test('início do dia move as horas ≈ e o fim avisa; limpar volta ao de antes',
   await expect(plan).toContainText('≈ 06:10');
 });
 
-test('ordem do documento segue a ordem visual: próxima missão antes do painel no mobile', async ({
+test('ordem do documento segue a ordem visual: no celular, adicionar vem antes do painel', async ({
   page,
 }) => {
   await openNew(page);
@@ -267,7 +267,7 @@ test('ordem do documento segue a ordem visual: próxima missão antes do painel 
   if (page.viewportSize()!.width <= 760) {
     expect(await order()).toEqual({
       nextBeforePanel: true,
-      panelBeforePlan: true,
+      panelBeforePlan: false,
       inAside: false,
     });
   } else {
@@ -278,6 +278,9 @@ test('ordem do documento segue a ordem visual: próxima missão antes do painel 
       inAside: true,
     });
   }
+  // No celular, o campo de captura aparece sem rolar.
+  const field = (await page.getByLabel('Adicionar ao dia').boundingBox())!;
+  expect(field.y + field.height).toBeLessThan(page.viewportSize()!.height - 62);
   // Teclado: a ação principal do Hoje vem antes das saídas do painel.
   const create = page.getByRole('button', { name: 'Nova missão', exact: true });
   const later = panel(page).getByRole('button', { name: 'Agora não' });

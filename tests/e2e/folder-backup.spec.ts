@@ -74,8 +74,10 @@ test('copia para a pasta, substitui o arquivo e a cópia restaura a jornada', as
     name: 'Cópia automática em pasta',
   });
   await section.getByRole('button', { name: 'Escolher pasta' }).click();
+  // Gravar o arquivo depende do disco: com a suíte cheia já passou de 5 s.
   await expect(section).toContainText(
     'Pasta escolhida e primeira cópia gravada.',
+    { timeout: 20_000 },
   );
   await expect(section).toContainText('Pasta: pasta-de-backup');
   const first = await readCopy(page);
@@ -84,7 +86,9 @@ test('copia para a pasta, substitui o arquivo e a cópia restaura a jornada', as
 
   // Uma segunda cópia substitui a primeira: continua um arquivo só.
   await section.getByRole('button', { name: 'Copiar agora' }).click();
-  await expect(section).toContainText('Cópia gravada na pasta.');
+  await expect(section).toContainText('Cópia gravada na pasta.', {
+    timeout: 20_000,
+  });
   expect((await readCopy(page)).names).toEqual(['lmup-backup.json']);
 
   // Restaurar a partir da cópia da pasta num perfil sintético.

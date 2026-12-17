@@ -84,8 +84,9 @@ test('approved visual assets are available on the first offline visit without or
     'art/approved/icons/estudo/128.png',
     'art/approved/navigation/Missoes_64.png',
     'art/approved/navigation/XP_128.png',
-    'art/approved/paintings/01_Hoje_Vedria_panorama.webp',
     'art/ui/sidebar-map.webp',
+    'art/ui/vedria-banner.webp',
+    'art/ui/projetos-cartao.webp',
   ])
     assert.equal(isPrecacheAsset(path), true, path);
   for (const path of [
@@ -94,6 +95,8 @@ test('approved visual assets are available on the first offline visit without or
     'art/approved/icons/estudo/256.png',
     'art/approved/icons/chip_casa/64.png',
     'art/approved/paintings/01_Hoje_Vedria_panorama.png',
+    'art/approved/paintings/01_Hoje_Vedria_panorama.webp',
+    'art/approved/paintings/04_Cartao_Projetos.webp',
     'art/lab/icons-pilot/Hoje_64.png',
     'art/lab/camp/mine-prototype-ai.png',
   ])
@@ -169,6 +172,16 @@ test('camadas da fatia da Serraria só entram no pré-cache do build com a flag'
   assert.equal(isPrecacheAsset(layer, { campLayers: true }), true);
   assert.equal(isPrecacheAsset(manifest, { campLayers: true }), true);
   // Nada fora da variante e das câmeras da fatia, nem com a flag.
-  assert.equal(isPrecacheAsset('art/camp-layers/noite/desktop/bg.webp', { campLayers: true }), false);
-  assert.equal(isPrecacheAsset('art/camp-layers/ermos/desktop/x.png', { campLayers: true }), false);
+  assert.equal(
+    isPrecacheAsset('art/camp-layers/noite/desktop/bg.webp', {
+      campLayers: true,
+    }),
+    false,
+  );
+  assert.equal(
+    isPrecacheAsset('art/camp-layers/ermos/desktop/x.png', {
+      campLayers: true,
+    }),
+    false,
+  );
 });

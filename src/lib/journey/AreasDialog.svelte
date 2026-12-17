@@ -13,6 +13,7 @@
   } from '$services/areaService';
   import Dialog from '$lib/ui/Dialog.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import IconPicker from '$lib/ui/IconPicker.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import { guardUpdates } from './guardUpdates';
@@ -77,6 +78,23 @@
           tasksFor(id).some((task) => task.id === entry.taskId),
         ),
     );
+  /** Só o que existe: "0 arquivadas" não informa nada. */
+  const countsFor = (id: number) => {
+    const rows = tasksFor(id);
+    const open = rows.filter((task) => !task.archived);
+    const count = (
+      [
+        [open.filter((task) => !task.completed).length, 'ativa', 'ativas'],
+        [
+          open.filter((task) => task.completed).length,
+          'concluída',
+          'concluídas',
+        ],
+        [rows.length - open.length, 'arquivada', 'arquivadas'],
+      ] as const
+    ).filter(([value]) => value > 0);
+    return count.map(([value, one, many]) => countLabel(value, one, many));
+  };
   let name = $state(''),
     error = $state(''),
     notice = $state('');
@@ -116,60 +134,44 @@
 
 {#snippet overview(id: number, label: string)}
   <div class="area-overview">
-    <div class="area-counts">
-      <span
-        >{countLabel(
-          tasksFor(id).filter((task) => !task.archived && !task.completed)
-            .length,
-          'ativa',
-          'ativas',
-        )}</span
-      ><span
-        >{countLabel(
-          tasksFor(id).filter((task) => !task.archived && task.completed)
-            .length,
-          'concluída',
-          'concluídas',
-        )}</span
-      ><span
-        >{countLabel(
-          tasksFor(id).filter((task) => task.archived).length,
-          'arquivada',
-          'arquivadas',
-        )}</span
-      >
+    <div class="area-summary">
+      <div class="area-counts">
+        {#each countsFor(id) as text (text)}<span>{text}</span>{/each}
+      </div>
+      {#if onbrowse && tasksFor(id).length}<Button
+          variant="secondary"
+          size="s"
+          aria-label={`Ver missões de ${label}`}
+          onclick={() => onbrowse?.(id)}>Ver missões</Button
+        >{/if}
     </div>
-    {#if onbrowse}<Button variant="secondary" onclick={() => onbrowse?.(id)}
-        >Ver missões de {label}</Button
-      >{/if}
-    <details>
-      <summary>Atividades vinculadas</summary>
-      {#if !tasksFor(id).length && !routinesFor(id).length}<p class="lmu-hint">
-          Esta área ainda não tem missões ou rotinas.
-        </p>{/if}
-      {#if tasksFor(id).length}<h3>Missões</h3>
-        <ul class="linked-activities">
-          {#each tasksFor(id) as task (task.id)}<li>
-              <span>{task.title}</span><small
-                >{task.archived
-                  ? 'Arquivada'
-                  : task.completed
-                    ? 'Concluída'
-                    : 'Pendente'}</small
-              >
-            </li>{/each}
-        </ul>{/if}
-      {#if routinesFor(id).length}<h3>Rotinas</h3>
-        <ul class="linked-activities">
-          {#each routinesFor(id) as routine (routine.id)}<li>
-              <span>{routine.name}</span><small
-                >{routine.defaultAreaId === id
-                  ? 'Área padrão'
-                  : 'Contém missões desta área'}</small
-              >
-            </li>{/each}
-        </ul>{/if}
-    </details>
+    {#if tasksFor(id).length || routinesFor(id).length}<details>
+        <summary>Atividades vinculadas</summary>
+        {#if tasksFor(id).length}<h3>Missões</h3>
+          <ul class="linked-activities">
+            {#each tasksFor(id) as task (task.id)}<li>
+                <span>{task.title}</span><small
+                  >{task.archived
+                    ? 'Arquivada'
+                    : task.completed
+                      ? 'Concluída'
+                      : 'Pendente'}</small
+                >
+              </li>{/each}
+          </ul>{/if}
+        {#if routinesFor(id).length}<h3>Rotinas</h3>
+          <ul class="linked-activities">
+            {#each routinesFor(id) as routine (routine.id)}<li>
+                <span>{routine.name}</span><small
+                  >{routine.defaultAreaId === id
+                    ? 'Área padrão'
+                    : 'Contém missões desta área'}</small
+                >
+              </li>{/each}
+          </ul>{/if}
+      </details>{:else}<p class="lmu-hint">
+        Esta área ainda não tem missões ou rotinas.
+      </p>{/if}
   </div>
 {/snippet}
 {#snippet contents()}
@@ -196,15 +198,17 @@
         data-initial-focus
       /></label
     >
-    <label class="journey-label area-description-input"
-      >Descrição da área (opcional)<textarea
-        bind:value={description}
-        maxlength="4000"
-        rows="2"
-        placeholder="O que esta área representa?"
-      ></textarea></label
-    >
-    <div class="area-create-actions">
+    <Button type="submit" disabled={busy || !name.trim()}>Criar área</Button>
+    <details class="area-create-more">
+      <summary>Descrição e ícone (opcional)</summary>
+      <label class="journey-label area-description-input"
+        >Descrição da área (opcional)<textarea
+          bind:value={description}
+          maxlength="4000"
+          rows="2"
+          placeholder="O que esta área representa?"
+        ></textarea></label
+      >
       <fieldset disabled={busy} class="area-icon-trigger">
         <IconPicker
           bind:value={newIcon}
@@ -212,8 +216,7 @@
           label="Editar ícone da área"
         />
       </fieldset>
-      <Button type="submit" disabled={busy || !name.trim()}>Criar área</Button>
-    </div>
+    </details>
   </form>
   <div class="area-browser-tools">
     <label class="journey-label"
@@ -273,14 +276,15 @@
           </form>
         {:else}
           <Button
-            variant="secondary"
+            variant="quiet"
             disabled={busy}
+            aria-label="Editar ícone de Geral"
             onclick={() => {
               editing = 0;
               editIcon = snapshot.profile?.generalAreaIconKey ?? null;
               generalExpected = snapshot.profile?.generalAreaIconKey;
               removing = null;
-            }}>Editar ícone de Geral</Button
+            }}>Editar ícone</Button
           >
         {/if}
         {@render overview(0, 'Geral')}
@@ -358,22 +362,24 @@
                 editDescription = area.descricao ?? '';
                 removing = null;
               }}>Editar</Button
-            ><Button
-              variant="secondary"
-              disabled={busy}
-              onclick={() => {
-                mergeSource = String(area.id);
-                mergeOpen = true;
-              }}>Mesclar área</Button
-            ><Button
-              variant="quiet"
-              disabled={busy}
-              aria-label={`Excluir ${area.nome}`}
-              onclick={() => {
-                removing = area.id!;
-                destination = '';
-                editing = null;
-              }}>Excluir</Button
+            ><ContextMenu label={`Mais ações para ${area.nome}`}
+              ><Button
+                variant="quiet"
+                disabled={busy}
+                onclick={() => {
+                  mergeSource = String(area.id);
+                  mergeOpen = true;
+                }}>Mesclar área</Button
+              ><Button
+                variant="quiet"
+                disabled={busy}
+                aria-label={`Excluir ${area.nome}`}
+                onclick={() => {
+                  removing = area.id!;
+                  destination = '';
+                  editing = null;
+                }}>Excluir</Button
+              ></ContextMenu
             >
           </div>
         {/if}
@@ -560,7 +566,7 @@
     margin: 22px 0 8px;
   }
   .area-browser-tools label {
-    flex: 1;
+    flex: 1 1 16rem;
     min-width: 0;
   }
   .area-browser-tools p {
@@ -591,8 +597,12 @@
     border-radius: 4px;
     padding: 3px 8px;
   }
-  .area-overview :global(.lmu-button) {
-    justify-self: start;
+  .area-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .area-overview summary {
     cursor: pointer;
@@ -612,15 +622,19 @@
     overflow-wrap: anywhere;
   }
 
-  .area-create-actions {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-    align-items: start;
-    width: 100%;
+  .area-create-more {
+    flex-basis: 100%;
   }
-  .area-create-actions > :global(.lmu-button) {
-    flex-shrink: 0;
+  .area-create-more summary {
+    cursor: pointer;
+    width: fit-content;
+    min-height: 24px;
+    color: #d9c18a;
+    font-size: 0.875rem;
+  }
+  .area-create-more[open] {
+    display: grid;
+    gap: 10px;
   }
   .area-icon-trigger {
     flex: 0 1 auto;
@@ -716,7 +730,7 @@
     gap: 0.4rem;
   }
   .area-create label {
-    flex: 1 1 100%;
+    flex: 1 1 16rem;
     min-width: 0;
   }
   .area-browser-tools input,
@@ -766,7 +780,7 @@
   }
   .area-actions {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
   }
   .area-confirm {
     padding: 0.8rem;
