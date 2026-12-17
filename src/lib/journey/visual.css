@@ -94,7 +94,7 @@
   min-height: 47px;
   padding: 6px 8px;
   border: 1px solid transparent;
-  font: 500 1.1rem var(--lmu-display);
+  font: 600 0.9625rem var(--lmu-font);
   gap: 8px;
   border-radius: 6px;
   color: #e1dfcf;

@@ -78,6 +78,10 @@
 .lmu-design button {
   cursor: pointer;
 }
+/* Alvo de toque e clique com pelo menos 24 px (WCAG 2.5.8). */
+:where(.lmu-design main) :where(a, button) {
+  min-height: 24px;
+}
 .lmu-design button:disabled {
   cursor: default;
 }
@@ -182,6 +186,20 @@
   background: var(--lmu-raised);
   color: var(--lmu-muted);
   border-color: var(--lmu-line);
+}
+/*
+ * Desabilitado precisa parecer desabilitado em qualquer tema (PRD-037): os
+ * temas trocam fundo e cor por variante. O atraso evita piscar nas ações
+ * curtas, que desabilitam o botão só enquanto gravam.
+ */
+.lmu-button:disabled:not([aria-busy='true']) {
+  opacity: 0.5;
+  filter: grayscale(1);
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  transition:
+    opacity 120ms 180ms,
+    filter 120ms 180ms;
 }
 .lmu-spinner {
   width: 1rem;

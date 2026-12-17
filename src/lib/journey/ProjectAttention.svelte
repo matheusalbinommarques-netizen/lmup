@@ -183,7 +183,7 @@
               ><Button
                 variant="quiet"
                 size="s"
-                aria-label={`Adiar a espera de ${item.task.title}`}
+                aria-label={`Adiar… a espera de ${item.task.title}`}
                 onclick={() => (waiting = taskOf(item.task.taskId))}
                 >Adiar…</Button
               >{:else}<Button

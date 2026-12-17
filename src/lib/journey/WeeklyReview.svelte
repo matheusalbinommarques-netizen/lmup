@@ -1027,7 +1027,8 @@
   }
   h2 {
     margin: 0.25rem 0 0;
-    font-size: 1rem;
+    font: 600 1rem/1.3 var(--lmu-font);
+    letter-spacing: 0;
   }
   .muted {
     color: var(--lmu-muted);

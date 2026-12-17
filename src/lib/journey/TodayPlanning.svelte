@@ -93,7 +93,7 @@
     gap: 1rem;
   }
   h2 {
-    font: 500 1.3rem var(--lmu-display);
+    font: 600 1.125rem var(--lmu-font);
     color: #e2c184;
   }
   ol {

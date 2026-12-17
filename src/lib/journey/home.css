@@ -38,7 +38,7 @@
   min-height: 2.75rem;
   padding: 0.45rem 0.55rem;
   gap: 0.6rem;
-  font: 500 1.2rem/1.3 var(--lmu-display);
+  font: 600 1.05rem/1.3 var(--lmu-font);
   position: relative;
   color: #d2d7ce;
   border: 1px solid transparent;
@@ -92,7 +92,7 @@
 }
 .rpg-heading-note {
   margin-top: 0.35rem;
-  font: 1.1rem var(--lmu-display);
+  font: 0.9625rem var(--lmu-font);
   color: #cfc8b7;
 }
 .rpg-loading {
@@ -171,7 +171,7 @@
 }
 .rpg-scene-caption {
   min-width: 0;
-  font: 1.2rem var(--lmu-display);
+  font: 1.05rem var(--lmu-font);
   color: #fff0d1;
   text-shadow: 0 2px 6px #000;
 }
@@ -210,7 +210,7 @@
 }
 .rpg-scene-companion > span {
   min-width: 0;
-  font: 500 1rem var(--lmu-display);
+  font: 600 0.875rem var(--lmu-font);
   color: #fff0d1;
 }
 .rpg-scene-companion small {
@@ -293,7 +293,7 @@
   border-top: 0;
   border-radius: 1rem 0 1rem 0;
   color: #f3cf8e;
-  font: 600 1.05rem var(--lmu-display);
+  font: 600 0.9125rem var(--lmu-font);
 }
 .rpg-priority-mode {
   margin-left: auto;
@@ -358,7 +358,7 @@
   min-height: 2.65rem;
   padding: 0.4rem;
   border-radius: 0.35rem;
-  font: 600 1.15rem var(--lmu-display);
+  font: 600 1rem var(--lmu-font);
 }
 .rpg-other-heading {
   display: flex;
@@ -368,7 +368,7 @@
 }
 .rpg-other-heading h3 {
   color: #eee9dd;
-  font: 600 1.2rem var(--lmu-display);
+  font: 600 1.05rem var(--lmu-font);
 }
 .rpg-task-list {
   list-style: none;
@@ -407,7 +407,7 @@
 }
 .rpg-task-copy strong {
   display: block;
-  font: 600 1.1rem/1.1 var(--lmu-display);
+  font: 600 0.9625rem/1.1 var(--lmu-font);
   overflow-wrap: anywhere;
 }
 .rpg-task-copy small {
@@ -506,7 +506,7 @@
   min-height: 2.5rem;
   padding: 0.35rem;
   border-radius: 0.35rem;
-  font: 600 1.1rem var(--lmu-display);
+  font: 600 0.9625rem var(--lmu-font);
 }
 .rpg-destinations {
   display: grid;
@@ -575,7 +575,7 @@
   border: 1px solid #b29153a6;
   color: #f3e1b9 !important;
   background: linear-gradient(180deg, #5c482977, #322d2199);
-  font: 0.85rem/1.3 var(--lmu-display);
+  font: 0.875rem/1.3 var(--lmu-font);
   text-align: center;
   text-decoration: none;
 }
@@ -651,7 +651,7 @@
   color: var(--rpg-gold);
 }
 .rpg-level-goal h3 {
-  font: 1.05rem var(--lmu-display);
+  font: 0.9125rem var(--lmu-font);
   margin: 0.25rem 0;
 }
 .rpg-earned {
@@ -666,7 +666,7 @@
   min-width: 0;
 }
 .rpg-earned strong {
-  font: 1.2rem var(--lmu-display);
+  font: 1.05rem var(--lmu-font);
 }
 .rpg-earned small {
   display: block;

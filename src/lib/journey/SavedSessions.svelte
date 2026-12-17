@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countLabel } from '$lib/plural';
   import MissionActions from './MissionActions.svelte';
   import SessionSummary from './SessionSummary.svelte';
   import { isOpenSession } from '$services/sessionLifecycle';
@@ -341,7 +342,11 @@
     <div class="session-layout" class:overview={session.mode === 'overview'}>
       <aside aria-label="Fila de missões">
         <details class="queue-panel rpg-frame" bind:open={sequenceOpen}>
-          <summary>Sequência <span>{total} atividades</span></summary>
+          <summary
+            >Sequência <span
+              >{countLabel(total, 'atividade', 'atividades')}</span
+            ></summary
+          >
           <ol>
             {#each session.occurrenceIds as id, index (id)}{@const row =
                 rows.find((row) => row.id === id)}
@@ -756,7 +761,7 @@
   .queue-panel > summary {
     cursor: pointer;
     padding: 12px;
-    font: 500 1.2rem var(--lmu-display);
+    font: 600 1.05rem var(--lmu-font);
     color: #e7d2a0;
     border-bottom: 1px solid #8a72433d;
   }
@@ -808,7 +813,7 @@
   }
   .queue-copy strong {
     display: block;
-    font: 500 1.05rem var(--lmu-display);
+    font: 600 0.9125rem var(--lmu-font);
     overflow-wrap: anywhere;
   }
   .queue-copy small {

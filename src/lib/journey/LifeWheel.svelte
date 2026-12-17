@@ -457,7 +457,7 @@
     gap: 2px;
   }
   figcaption strong {
-    font: 500 1.35rem var(--lmu-display, serif);
+    font: 600 1.175rem var(--lmu-font);
   }
   figcaption span,
   .wheel-note {
@@ -490,7 +490,7 @@
   }
   .label {
     fill: #c3cabd;
-    font-size: 12px;
+    font-size: 15px;
   }
   .label.focus {
     fill: #ece4d0;
@@ -530,6 +530,7 @@
     font-variant-numeric: tabular-nums;
   }
   .activity-value small {
+    font-size: 0.75rem;
     color: #c3cabd;
   }
   .wheel-subtitle {
@@ -563,7 +564,7 @@
     gap: 6px 12px;
   }
   .domain-head strong {
-    font: 600 1.15rem var(--lmu-display, serif);
+    font: 600 1rem var(--lmu-font);
   }
   .domain-head span {
     font-size: 0.82rem;

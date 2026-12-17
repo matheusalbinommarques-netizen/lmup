@@ -725,11 +725,10 @@
     showAllStalled ? stalled : stalled.slice(0, 3),
   );
   let lastDone = $state<{ title: string; taskId: number; eventId: string }>();
-  // O cronômetro vive no navegador; `at` só faz a linha reler a cada minuto.
+  // O cronômetro vive no navegador; `at` faz a linha reler se ele mudou.
   function timerOf(id: string, at: Date) {
     void at;
-    const state = typeof window === 'undefined' ? null : readTimer(id);
-    return state ? (state.runningSince ? 'running' : 'paused') : null;
+    return typeof window === 'undefined' ? null : readTimer(id);
   }
   async function quickComplete(row: Occurrence) {
     if (busy) return;
@@ -853,8 +852,7 @@
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
       <span class="undo-text"
-        >“{lastDone.title}” concluída.{#if lastReward && $gameLayer !== 'desligada'}{` +${lastReward.xp} XP`}{#if $gameLayer === 'completa'}
-            · +{lastReward.gold} Ouro{/if}{/if}</span
+        >“{lastDone.title}” concluída.{#if lastReward && $gameLayer !== 'desligada'}{` +${lastReward.xp} XP${$gameLayer === 'completa' ? ` · +${lastReward.gold} Ouro` : ''}`}{/if}</span
       >
       {#if $gameLayer !== 'desligada'}<a href="/progresso"
           >{$gameLayer === 'completa' ? 'Por que ganhei isso?' : 'Por quê?'}</a
@@ -1672,7 +1670,7 @@
   }
   .gold-label {
     color: var(--d05-label);
-    font: 600 1.2rem var(--lmu-display);
+    font: 600 1.05rem var(--lmu-font);
     margin: 0 0 3px;
   }
   .next-copy h2 {
@@ -1716,7 +1714,10 @@
     font: 500 1.55rem var(--lmu-display);
     color: var(--d05-heading);
   }
+  .today-completions h2 small,
   .day-plan h2 small {
+    font-family: var(--lmu-font);
+    letter-spacing: 0;
     font-size: 0.85rem;
   }
   .day-plan a {
@@ -1876,9 +1877,29 @@
     color: #a6b9a6;
     min-width: 36px;
   }
+  /* O aviso nunca tampa a captura (PRD-032): no celular a página ganha o
+     espaço dele no fim; no desktop ele fica no canto, fora da coluna do dia. */
+  @media (max-width: 1023px) {
+    .undo-toast {
+      left: 16px;
+      right: 16px;
+      transform: none;
+      max-width: none;
+    }
+    :global(html:has(.undo-toast)) {
+      scroll-padding-bottom: 200px;
+    }
+    .today-view:has(:global(.undo-toast)) {
+      padding-bottom: 120px;
+    }
+  }
   @media (min-width: 1024px) {
     .undo-toast {
+      left: auto;
+      right: 24px;
       bottom: 24px;
+      transform: none;
+      max-width: 400px;
     }
   }
   .day-plan-footer {
@@ -2039,13 +2060,13 @@
       min-width: 44px;
     }
     .day-plan h2 {
-      font-size: 1.35rem;
+      font-size: 1.4rem;
     }
     .day-plan-footer {
       flex-wrap: wrap;
     }
     .today-aside h2 {
-      font-size: 1.3rem;
+      font-size: 1.4rem;
     }
   }
 

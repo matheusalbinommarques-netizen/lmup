@@ -151,7 +151,7 @@
   }
   .gold-label {
     color: var(--d05-label, #f0d189);
-    font: 600 1.2rem var(--lmu-display);
+    font: 600 1.05rem var(--lmu-font);
     margin: 0;
   }
   .supply-boxes h2 {

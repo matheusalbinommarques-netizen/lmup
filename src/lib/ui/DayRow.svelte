@@ -1,6 +1,8 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import LineIcon from './LineIcon.svelte';
+  import TimerBadge from './TimerBadge.svelte';
+  import type { TimerState } from '$lib/journey/executionTimer';
   import type { TimeKind, TimeScope } from '$services/dayOrder';
   /**
    * Linha de Missão (design "LMUP Revisão e Proposta", 15/11/2026).
@@ -53,7 +55,7 @@
     staleDays?: number | null;
     focus?: boolean;
     /** Cronômetro da execução ligado (PRD-013): contando ou pausado. */
-    timer?: 'running' | 'paused' | null;
+    timer?: TimerState | null;
     recurring?: boolean;
     state?: 'normal' | 'next' | 'done';
     canComplete?: boolean;
@@ -142,7 +144,7 @@
       : timeKind === 'computed'
         ? `Hora calculada, cerca de ${time}`
         : timeKind === 'missed'
-          ? `Hora fixa ${time}, já passou`
+          ? `Hora fixa ${time} · passou`
           : timeKind === 'done'
             ? `Concluída, ${time}`
             : 'Sem horário',
@@ -259,11 +261,7 @@
               >Parada há {staleDays} dias</span
             >{/if}
           {#if focus}<span class="badge badge-focus">Em foco</span>{/if}
-          {#if timer}<span class="badge badge-timer"
-              >{timer === 'running'
-                ? 'Cronômetro contando'
-                : 'Cronômetro pausado'}</span
-            >{/if}
+          {#if timer}<TimerBadge {timer} {title} {onopen} />{/if}
         {/if}
       </span>
       {#if partial}<span class="bar" aria-hidden="true"
@@ -497,6 +495,7 @@
     border: 0;
     background: none;
     color: inherit;
+    min-height: 24px;
     font: 600 16px/1.3 var(--lmu-font);
     text-align: left;
     cursor: pointer;
@@ -548,8 +547,7 @@
     background: #c0afd91a;
     border-color: #c0afd955;
   }
-  .badge-focus,
-  .badge-timer {
+  .badge-focus {
     color: #b3e2d6;
     background: #7bc4b11a;
     border-color: #7bc4b155;
@@ -606,7 +604,7 @@
     border-radius: 6px;
     background: #101f23;
     color: var(--row-text);
-    font-size: 11px;
+    font-size: 12px;
     cursor: pointer;
   }
   .move button:disabled {

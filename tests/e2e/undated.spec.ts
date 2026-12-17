@@ -157,7 +157,7 @@ test('mover da caixa para hoje, para um dia e para algum dia', async ({
   await expect(inbox.getByRole('listitem')).toHaveCount(0);
 
   await someday
-    .getByRole('button', { name: 'Escolher dia para Aprender a fazer pão' })
+    .getByRole('button', { name: 'Trazer para a semana: Aprender a fazer pão' })
     .click();
   await page.getByRole('button', { name: /^Hoje/ }).click();
   // Espera a gravação antes de sair da página.

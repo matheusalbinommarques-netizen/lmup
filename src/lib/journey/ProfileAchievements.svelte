@@ -133,7 +133,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 1.35rem/1.2 var(--lmu-display);
+    font: 600 1.175rem/1.2 var(--lmu-font);
   }
   .emblems p {
     margin: 0.2rem 0 0;

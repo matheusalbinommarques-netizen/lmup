@@ -23,7 +23,9 @@
           title={before.project.name}>←</a
         >{/if}<ContextMenu
         wide
-        label="Ir para outro projeto"
+        label={at < 0
+          ? 'Ir para outro projeto'
+          : `Projeto ${at + 1} de ${active.length}: ir para outro`}
         text={at < 0 ? 'Ir para ▾' : `${at + 1} de ${active.length} ▾`}
         >{#each active as row (row.id)}<a
             href={`/projetos/${row.id}`}
