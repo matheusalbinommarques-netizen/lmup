@@ -104,18 +104,14 @@
       Pausas não contam como execução. Tempo sem registro não é estimado como realizado.
     </p>
     <details>
-      <summary>Distribuição por área e atividades negligenciadas</summary
+      <summary>Distribuição por área</summary
       >{#each report.byArea as area (area.id)}<p>
           {names[area.id] ?? 'Área histórica'}: {area.completed}/{area.planned} concluídas
-          · {Math.max(0, Math.round(area.minutes))} minutos{report.neglected.includes(
-            area.id,
-          )
-            ? ' · baixo cumprimento recente'
-            : ''}
+          · {Math.max(0, Math.round(area.minutes))} minutos
         </p>{/each}
       <p class="lmu-hint">
-        Baixo cumprimento exige ao menos três atividades previstas e menos da
-        metade concluída; ausência de planejamento não é negligência.
+        Só conta o que passa pelo app. Pouco registro numa área não diz como ela
+        está.
       </p>
     </details>
     <details>

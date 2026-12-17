@@ -216,12 +216,6 @@ export function productivityReport(
         row.recordedAt.slice(0, 10) <= to,
     ).length,
     byArea: [...byArea].map(([id, stats]) => ({ id, ...stats })),
-    neglected: [...byArea]
-      .filter(
-        ([, stats]) =>
-          stats.planned >= 3 && stats.completed / stats.planned < 0.5,
-      )
-      .map(([id]) => id),
     productiveHours: [...hours]
       .sort((a, b) => b[1] - a[1])
       .map(([hour]) => hour),

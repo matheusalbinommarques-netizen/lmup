@@ -129,7 +129,7 @@ test('nunca feita: dá para pular os três passos e concluir', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Pular este passo' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Como estão as áreas?' }),
+    page.getByRole('heading', { level: 1, name: 'Para onde você está indo?' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Pular este passo' }).click();
   await expect(
@@ -167,7 +167,7 @@ test('disponível: aceitar executa com confirmação, recusar só registra e nad
 
   // Passo 1: a rotina não foi feita; nada concluído, nenhum dia com ação.
   await expect(page.getByText('0 de 7', { exact: true })).toHaveCount(2);
-  await page.getByRole('button', { name: 'Próximo: a Roda' }).click();
+  await page.getByRole('button', { name: 'Próximo: direção' }).click();
 
   // Passo 2: a nota só é gravada ao sair do passo.
   await page
@@ -329,9 +329,9 @@ test('320 px com texto a 200%: cartão e passos sem transbordo', async ({
   ).toBeVisible();
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   await expectNoPageOverflow(page, 'passo 1');
-  await page.getByRole('button', { name: 'Próximo: a Roda' }).click();
+  await page.getByRole('button', { name: 'Próximo: direção' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Como estão as áreas?' }),
+    page.getByRole('heading', { level: 1, name: 'Para onde você está indo?' }),
   ).toBeVisible();
   await expectNoPageOverflow(page, 'passo 2');
   await page.getByRole('button', { name: 'Próximo: a próxima semana' }).click();
@@ -341,4 +341,111 @@ test('320 px com texto a 200%: cartão e passos sem transbordo', async ({
     .click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await expectNoPageOverflow(page, 'passo 3 com confirmação');
+});
+
+test('direção: projetos, área em foco sem registro, capacidade e volta ao mesmo passo', async ({
+  page,
+}) => {
+  await seed(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('LevelMeUpDB');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const tx = database.transaction(
+            ['tasks', 'areas', 'projects', 'profile'],
+            'readwrite',
+          );
+          tx.objectStore('areas').put({
+            id: 6,
+            nome: 'Casa',
+            domain: 'home',
+            ordem: 1,
+          });
+          tx.objectStore('projects').put({
+            id: 31,
+            name: 'Reformar o quarto',
+            status: 'em_andamento',
+            areaId: 6,
+            stages: [],
+            createdAt: '2026-10-20T12:00:00.000Z',
+          });
+          tx.objectStore('tasks').put({
+            source: 'personal',
+            xp: 50,
+            effort: 'small',
+            rarity: 'common',
+            completed: false,
+            status: 'available',
+            productivityVersion: 1,
+            tracking: { method: 'direct' },
+            recurrence: null,
+            createdAt: '2026-10-20T12:00:00.000Z',
+            id: 9603,
+            title: 'Orçar a tinta',
+            areaId: 6,
+            projectId: 31,
+            plannedDate: '2026-11-18',
+            estimatedMinutes: 150,
+          });
+          const profile = tx.objectStore('profile');
+          const get = profile.get(1);
+          get.onsuccess = () =>
+            profile.put({
+              ...get.result,
+              dayCapacity: { week: { '3': 60 } },
+              lifeWheel: {
+                version: 1,
+                checkins: [],
+                focus: { home: { since: '2026-10-28T12:00:00.000Z' } },
+              },
+            });
+          tx.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+  // Um sinal só, sem julgamento, na Evolução e na revisão.
+  await page.goto('/evolucao');
+  await expect(
+    page.getByText('Tem algo aberto, sem registro há 19 dias.'),
+  ).toBeVisible();
+  await page.goto('/revisao-semanal');
+  await page.getByRole('button', { name: 'Próximo: direção' }).click();
+  const projects = page.getByRole('region', { name: 'Projetos', exact: true });
+  await expect(projects).toContainText(
+    'Sem registro na semana: Reformar o quarto.',
+  );
+  const home = page.locator('.domains li', {
+    has: page.getByLabel('Foco em Casa'),
+  });
+  await expect(home).toContainText('sem registro há 19 dias');
+  await expect(page.getByText('1 área em foco.')).toBeVisible();
+
+  // Sair no meio e voltar: mesmo passo, com a nota ainda não gravada.
+  await page
+    .getByRole('combobox', { name: 'Sentimento em Casa' })
+    .selectOption('6');
+  await page.getByRole('link', { name: '← Sair' }).click();
+  await expect(page).toHaveURL(/evolucao/);
+  await card(page).getByRole('link', { name: 'Fazer a revisão' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Para onde você está indo?' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('combobox', { name: 'Sentimento em Casa' }),
+  ).toHaveValue('6');
+
+  await page.getByRole('button', { name: 'Próximo: a próxima semana' }).click();
+  const ahead = page.getByRole('region', { name: 'De hoje a sábado' });
+  await expect(ahead).toContainText(
+    'Nos dias com tempo informado: 2h45 de 1 h.',
+  );
+  await expect(ahead).toContainText('Passa do tempo: qua. 18 (1h45)');
+  await expectNoPageOverflow(page, 'próxima semana');
 });

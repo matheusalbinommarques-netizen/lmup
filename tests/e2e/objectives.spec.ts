@@ -125,7 +125,6 @@ test('do objetivo ao dia e à revisão semanal, com o ajuste no histórico', asy
 
   await page.goto('/revisao-semanal');
   await page.getByRole('button', { name: 'Pular este passo' }).click();
-  await page.getByRole('button', { name: 'Pular este passo' }).click();
   const review = page.getByRole('region', { name: 'Objetivos' });
   await expect(review).toContainText('sem avaliação');
   await expect(review).toContainText('já está no dia de hoje');

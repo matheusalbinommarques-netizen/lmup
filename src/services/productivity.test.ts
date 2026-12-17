@@ -502,7 +502,6 @@ describe('proteções de atualização, histórico e indicadores', () => {
       '2026-11-03',
     );
     expect(report).toMatchObject({ completed: 1, recovered: 1, minutes: 40 });
-    expect(report.neglected).toEqual([]);
   });
   it('execução recorrente antiga não pode ser lançada depois da substituição', async () => {
     const row = await mission();

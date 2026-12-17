@@ -1,6 +1,6 @@
 <script lang="ts">
   import { gameLayer } from '$services/gameLayer';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { liveQuery } from 'dexie';
   import { goto } from '$app/navigation';
   import { db, type Task } from '$services/db';
@@ -46,6 +46,16 @@
   import StepsDialog from './StepsDialog.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
   import { guardUpdates } from './guardUpdates';
+  import ReviewProjects from './ReviewProjects.svelte';
+  import WeekAhead from './WeekAhead.svelte';
+  import { dayPlansQuery, type DayPlan } from '$services/dayLoads';
+  import {
+    aheadRange,
+    focusNote,
+    silenceText,
+    silentFocus,
+    weekAhead,
+  } from '$services/reviewDirection';
   import WeekGoals from './WeekGoals.svelte';
   import ReviewObjectives from '$lib/objectives/ReviewObjectives.svelte';
 
@@ -57,8 +67,41 @@
   let data = $state.raw<JourneySnapshot>();
   let rows = $state.raw<Occurrence[]>([]);
   let audits = $state.raw<ProductivityAudit[]>([]);
-  let step = $state<ReviewStep | 'done'>('week');
-  let skipped = $state<ReviewStep[]>([]);
+  const range = aheadRange(week, today);
+  let plans = $state.raw<DayPlan[]>([]);
+  const ahead = $derived(weekAhead(plans));
+  // Sair e voltar retoma o mesmo passo, nesta aba (PRD-024). Só o lugar e as
+  // notas ainda não gravadas; o que foi decidido já está no banco.
+  const PLACE_KEY = 'lmup.revisao.lugar.v1';
+  type Place = {
+    week: string;
+    step: ReviewStep;
+    skipped: ReviewStep[];
+    ratings: Partial<Record<DomainKey, number>>;
+  };
+  function readPlace(): Place | null {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null');
+      return saved?.week === week && REVIEW_STEPS.includes(saved.step)
+        ? { skipped: [], ratings: {}, ...saved }
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  const place0 = readPlace();
+  let step = $state<ReviewStep | 'done'>(place0?.step ?? 'week');
+  let skipped = $state<ReviewStep[]>(place0?.skipped ?? []);
+  $effect(() => {
+    const place = JSON.stringify({ week, step, skipped, ratings });
+    try {
+      if (step === 'done') sessionStorage.removeItem(PLACE_KEY);
+      else sessionStorage.setItem(PLACE_KEY, place);
+    } catch {
+      /* Sem armazenamento, a revisão recomeça do passo 1. */
+    }
+  });
+  let body = $state<HTMLElement>();
   let busy = $state(false),
     error = $state(''),
     notice = $state('');
@@ -86,6 +129,11 @@
       }),
       liveQuery(() => db.productivityAudit.toArray()).subscribe({
         next: (value) => (audits = value),
+      }),
+      dayPlansQuery(range.from, range.days).subscribe({
+        next: (value) => (plans = value),
+        // Sem a conta, o passo segue sem a linha da próxima semana.
+        error: () => (plans = []),
       }),
     ];
     return () => subs.forEach((sub) => sub.unsubscribe());
@@ -219,19 +267,38 @@
           })
       : [],
   );
-  // Passo 2: a Roda, com o que a pessoa mudar nesta revisão.
+  // Passo 2: objetivos, projetos e áreas, com o que a pessoa mudar aqui.
   const domains = $derived(data ? wheelView(data, today) : []);
-  let ratings = $state<Partial<Record<DomainKey, number>>>({});
+  let ratings = $state<Partial<Record<DomainKey, number>>>(
+    place0?.ratings ?? {},
+  );
+  const silent = $derived(
+    new Map(
+      data ? silentFocus(data, today).map((row) => [row.key, row.days]) : [],
+    ),
+  );
   const focusCount = $derived(domains.filter((row) => row.focus).length);
 
   const stepTitle: Record<ReviewStep, string> = {
     week: 'A semana',
-    wheel: 'A Roda',
+    wheel: 'Direção',
     next: 'A próxima semana',
   };
   const position = $derived(
     step === 'done' ? 3 : REVIEW_STEPS.indexOf(step) + 1,
   );
+
+  // Passo novo começa no título, e não no meio da rolagem do anterior.
+  let shown: ReviewStep | 'done' = place0?.step ?? 'week';
+  $effect(() => {
+    if (step === shown) return;
+    shown = step;
+    void tick().then(() => {
+      const title = body?.querySelector<HTMLElement>('h1');
+      title?.focus({ preventScroll: true });
+      title?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+  });
 
   async function run(work: () => Promise<void>, done = '') {
     if (busy) return;
@@ -385,7 +452,7 @@
     <span class="muted small">Passo {position} de 3 · cerca de 5 min</span>
   </header>
 
-  <main class="body">
+  <main class="body" bind:this={body}>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <UndoNotice
       class="notice"
@@ -397,7 +464,7 @@
 
     {#if !data || !summary}<p class="muted">Lendo a semana…</p>
     {:else if step === 'week'}
-      <h1>A semana de {rangeLabel(week)}</h1>
+      <h1 tabindex="-1">A semana de {rangeLabel(week)}</h1>
       <div class="numbers">
         <div class="number">
           <strong>{summary.completed} de {summary.planned}</strong>
@@ -448,17 +515,26 @@
       </p>
       <div class="actions">
         <Button size="l" onclick={() => advance('week', 'wheel')}
-          >Próximo: a Roda</Button
+          >Próximo: direção</Button
         >
         <Button variant="quiet" onclick={() => skip('week', 'wheel')}
           >Pular este passo</Button
         >
       </div>
     {:else if step === 'wheel'}
-      <h1>Como estão as áreas?</h1>
+      <h1 tabindex="-1">Para onde você está indo?</h1>
       <p class="muted">
-        Sentimento de 0 a 10 e dias com ação nos últimos 30 dias. Se quiser,
-        escolha até 2 focos; mudar aqui é opcional.
+        Objetivos, projetos e áreas. Olhe o que interessar; mudar aqui é
+        opcional.
+      </p>
+      <ReviewObjectives snapshot={data} {today} />
+      <ReviewProjects {data} {today} {week} />
+      <h2 class="section">Áreas</h2>
+      <p class="muted small">
+        Sentimento de 0 a 10 e dias com ação nos últimos 30 dias. {focusNote(
+          focusCount,
+          ahead,
+        )}
       </p>
       <div class="domains-head" aria-hidden="true">
         <span>Área · dias com ação</span><span>Sentimento</span><span>Foco</span
@@ -470,6 +546,9 @@
           <li>
             <div class="domain-name">
               <strong>{domain.label}</strong>
+              {#if silent.has(domain.key)}<span class="muted small"
+                  >{silenceText(silent.get(domain.key)!)}</span
+                >{/if}
               <span
                 class="bar-track"
                 role="img"
@@ -512,10 +591,6 @@
           </li>
         {/each}
       </ul>
-      {#if focusCount > 2}<p class="muted small">
-          {focusCount} focos agora. Com até 2, fica mais fácil dar atenção a cada
-          um.
-        </p>{/if}
       <div class="actions">
         <Button size="l" disabled={busy} onclick={() => leaveWheel('next')}
           >Próximo: a próxima semana</Button
@@ -540,12 +615,12 @@
               >Cancelar</Button
             >
           </div>{/if}{/snippet}
-      <h1>Ajustes para a próxima semana</h1>
+      <h1 tabindex="-1">Ajustes para a próxima semana</h1>
       <p class="muted">
         Sugestões a partir do que aconteceu. Aceite, recuse ou ignore; nada muda
         sem você.
       </p>
-      <ReviewObjectives snapshot={data} {today} />
+      {#if ahead}<WeekAhead {ahead} {today} />{/if}
       <WeekGoals
         snapshot={data}
         {today}
@@ -852,7 +927,7 @@
         >
       </div>
     {:else}
-      <h1>Revisão concluída</h1>
+      <h1 tabindex="-1">Revisão concluída</h1>
       <p>
         Semana de {rangeLabel(week)} revisada. A próxima abre no sábado, {new Date(
           `${addCalendarDays(week, 13)}T12:00:00`,
@@ -941,6 +1016,7 @@
     box-sizing: border-box;
   }
   h1 {
+    outline: none;
     margin: 0;
     font-family: var(--lmu-font-display, 'LMUP Cormorant', Georgia, serif);
     font-weight: 500;
@@ -956,6 +1032,11 @@
   }
   .small {
     font-size: 0.82rem;
+  }
+  .section {
+    margin: 0.5rem 0 -0.75rem;
+    font: 500 1.5rem var(--lmu-display);
+    color: #f1ead6;
   }
   .numbers {
     display: grid;
