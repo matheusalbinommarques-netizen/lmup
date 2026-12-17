@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { gameLayer } from '$services/gameLayer';
   import { guardUpdates } from './guardUpdates';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
@@ -269,11 +268,7 @@
         <div class="evolution-section-head">
           <h2 id="evolution-progress">Meu progresso</h2>
           <span class="evolution-muted">últimos 30 dias</span>
-          <a href="/progresso"
-            >{$gameLayer === 'desligada'
-              ? 'Ver indicadores →'
-              : 'Ver extrato de XP →'}</a
-          >
+          <a href="/indicadores">Ver indicadores →</a>
         </div>
         {#if !view.progress.missions && !view.progress.finished.length}<div>
             <strong>Ainda pouco registrado</strong>

@@ -8,12 +8,11 @@
     formatCalendarMonth,
   } from '$services/calendar';
   import { countLabel } from '$lib/plural';
+  import { minutesLabel } from '$services/capture';
   import { plannedOccurrences } from '$services/occurrenceService';
   import { productivityReport } from '$services/productivityInsights';
-  import Button from '$lib/ui/Button.svelte';
-  let range = $state(30),
-    report = $state<ReturnType<typeof productivityReport>>(),
-    names = $state<Record<number, string>>({}),
+  let { range = 30 }: { range?: number } = $props();
+  let report = $state<ReturnType<typeof productivityReport>>(),
     error = $state('');
   $effect(() => {
     const to = dateKey(),
@@ -26,26 +25,17 @@
           [...stored, ...schedule].map((row) => [row.id, row]),
         ).values(),
       ];
-      return {
-        report: productivityReport(
-          rows,
-          await db.executionRecords.toArray(),
-          await db.productivityAudit.toArray(),
-          await db.routines.toArray(),
-          from,
-          to,
-        ),
-        areas: await db.areas.toArray(),
-      };
+      return productivityReport(
+        rows,
+        await db.executionRecords.toArray(),
+        await db.productivityAudit.toArray(),
+        await db.routines.toArray(),
+        from,
+        to,
+      );
     }).subscribe({
       next: (data) => {
-        report = data.report;
-        names = {
-          0: 'Geral',
-          ...Object.fromEntries(
-            data.areas.map((area) => [area.id!, area.nome]),
-          ),
-        };
+        report = data;
       },
       error: () =>
         (error =
@@ -55,72 +45,58 @@
   });
 </script>
 
-<section class="rpg-frame productivity-progress">
-  <div class="heading">
-    <div>
-      <p class="lmu-eyebrow">Planejamento e realização</p>
-      <h2>Sua evolução nas atividades</h2>
-    </div>
-    <div>
-      <Button
-        variant="secondary"
-        aria-pressed={range === 7}
-        onclick={() => (range = 7)}>7 dias</Button
-      ><Button
-        variant="secondary"
-        aria-pressed={range === 30}
-        onclick={() => (range = 30)}>30 dias</Button
-      >
-    </div>
-  </div>
+<section class="productivity-progress" aria-labelledby="plan-title">
+  <h2 id="plan-title">Planejado e realizado</h2>
   {#if error}<p role="alert">{error}</p>{/if}
-  {#if report}<div class="metrics">
+  {#if report}<dl>
       <div>
-        <strong
-          >{report.completionRate === null
-            ? '—'
-            : report.completionRate + '%'}</strong
-        ><span>Conclusão · {report.completed}/{report.expected} previstas</span>
+        <dt>Planejado</dt>
+        <dd>{countLabel(report.expected, 'atividade', 'atividades')}</dd>
+        <dd class="muted">
+          {minutesLabel(Math.round(report.estimatedMinutes))} de duração prevista
+        </dd>
       </div>
       <div>
-        <strong>{Math.round(report.minutes)} min</strong><span
-          >Tempo realizado registrado</span
-        >
+        <dt>Feito do que estava planejado</dt>
+        <dd>
+          {report.completed}{#if report.completionRate !== null}<small>
+              ({report.completionRate}%)</small
+            >{/if}
+        </dd>
+        {#if report.recovered}<dd class="muted">
+            {report.recovered} depois da data original
+          </dd>{/if}
       </div>
       <div>
-        <strong>{report.estimatedMinutes} min</strong><span
-          >Tempo estimado no planejamento</span
-        >
+        <dt>Mudou de dia</dt>
+        <dd>
+          {report.reschedules
+            ? countLabel(report.reschedules, 'vez', 'vezes')
+            : 'Nenhuma vez'}
+        </dd>
+        {#if report.excused || report.skipped}<dd class="muted">
+            {[
+              report.excused
+                ? countLabel(report.excused, 'dispensada', 'dispensadas')
+                : '',
+              report.skipped
+                ? countLabel(report.skipped, 'pulada', 'puladas')
+                : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </dd>{/if}
       </div>
-      <div>
-        <strong>{report.reschedules}</strong><span
-          >Reagendamentos no período</span
-        >
-      </div>
-    </div>
-    <p>
-      {report.recovered} realizadas após a data original · {report.excused} pausas
-      justificadas · {report.skipped} puladas · {report.superseded} substituídas.
-      Pausas não contam como execução. Tempo sem registro não é estimado como realizado.
-    </p>
+    </dl>
     <details>
-      <summary>Distribuição por área</summary
-      >{#each report.byArea as area (area.id)}<p>
-          {names[area.id] ?? 'Área histórica'}: {area.completed}/{area.planned} concluídas
-          · {Math.max(0, Math.round(area.minutes))} minutos
-        </p>{/each}
-      <p class="lmu-hint">
-        Só conta o que passa pelo app. Pouco registro numa área não diz como ela
-        está.
-      </p>
-    </details>
-    <details>
-      <summary>Consistência das rotinas</summary
+      <summary>Rotinas</summary
       >{#each report.routineProgress as routine (routine.id)}<p>
           <strong>{routine.name}</strong> · {routine.completion}% do progresso
-          previsto · sequência de {routine.streak} dias de cumprimento integral.
+          previsto{routine.streak
+            ? ` · ${countLabel(routine.streak, 'dia completo seguido', 'dias completos seguidos')}`
+            : ''}.
         </p>{/each}{#if !report.routineProgress.length}<p>
-          Configure uma rotina para acompanhar sua consistência.
+          Nenhuma rotina criada.
         </p>{/if}
     </details>
     <details>
@@ -155,52 +131,63 @@
 
 <style>
   .productivity-progress {
-    padding: 1.2rem;
-    margin: 1rem 0;
-  }
-  .heading {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
-  .metrics {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 1rem;
-    margin: 1rem 0;
+    gap: 12px;
   }
-  .metrics > div {
-    display: grid;
-    gap: 0.4rem;
-  }
-  .metrics strong {
-    font-size: 1.6rem;
-    color: #e1be7c;
-  }
-  .metrics span,
+  h2,
+  dl,
+  dd,
   p {
-    color: #bcc9b9;
-    font-size: 0.9rem;
+    margin: 0;
+  }
+  h2 {
+    font: 500 1.5rem/1.2 var(--lmu-display);
+  }
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 56px;
+  }
+  dt,
+  .muted {
+    color: var(--lmu-muted);
+    font-size: 0.875rem;
+  }
+  dd:not(.muted) {
+    color: #f1ead6;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  small {
+    margin-left: 6px;
+    font-weight: 400;
   }
   details {
-    padding: 0.6rem 0;
-    border-top: 1px solid #a27c4340;
+    border-top: 1px solid var(--lmu-line);
+  }
+  details p {
+    padding: 6px 0;
   }
   summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: #e1be7c;
     cursor: pointer;
   }
   .trend {
     display: flex;
-    gap: 0.7rem;
+    gap: 12px;
     align-items: center;
-    margin: 0.6rem 0;
+    padding: 4px 0;
   }
   .trend span {
     flex: none;
     white-space: nowrap;
   }
   progress {
-    accent-color: #c8a463;
+    flex: 0 1 24rem;
+    min-width: 0;
+    accent-color: var(--lmu-positive);
   }
 </style>

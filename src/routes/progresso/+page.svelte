@@ -1,8 +1,7 @@
 <script lang="ts">
   import Progress from '$lib/journey/Progress.svelte';
-  import ProductivityIndicators from '$lib/journey/ProductivityIndicators.svelte';
+  import Indicators from '$lib/journey/Indicators.svelte';
   import { gameLayer } from '$services/gameLayer';
 </script>
 
-{#if $gameLayer === 'desligada'}<ProductivityIndicators />{:else}<Progress
-  />{/if}
+{#if $gameLayer === 'desligada'}<Indicators />{:else}<Progress />{/if}

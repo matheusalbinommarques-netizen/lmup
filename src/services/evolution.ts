@@ -71,7 +71,9 @@ function areaLabel(id: number | null | undefined, areas: Area[]) {
 }
 
 /** Conclusões que contam: não estornadas, completas e não corrigidas a zero. */
-function countedCompletions(input: EvolutionInput) {
+export function countedCompletions(
+  input: Pick<EvolutionInput, 'events' | 'occurrences'>,
+) {
   const undone = new Set(
     (input.occurrences ?? [])
       .filter((row) => row.value === 0)

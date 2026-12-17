@@ -8,6 +8,7 @@ const routes: [string, string | RegExp][] = [
   ['/projetos', 'Projetos'],
   ['/revisoes', 'Lista de Missões'],
   ['/progresso', 'Meu progresso'],
+  ['/indicadores', 'Indicadores'],
   ['/cla', 'Salão do Clã'],
   ['/config', 'Configurações'],
   ['/loja', 'Loja'],
