@@ -252,7 +252,7 @@ test('rotina abre a fila da seleção sem criar sessão; sessão antiga substitu
   await page.getByRole('button', { name: 'Concluir', exact: true }).click();
   await expect(
     page.getByRole('region', { name: 'Resumo da sessão', exact: true }),
-  ).toContainText('1 concluídas');
+  ).toContainText('1 concluída');
   const before = await state(page);
   await page.clock.setFixedTime(new Date('2026-11-03T15:00:00-03:00'));
   await page.reload();

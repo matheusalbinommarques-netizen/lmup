@@ -1524,7 +1524,7 @@
     gap: 5px;
   }
   .area-group h3 {
-    font: 500 1.15rem var(--lmu-display);
+    font: 600 1rem var(--lmu-font);
     color: var(--d05-heading);
     margin: 6px 0 3px;
   }
@@ -1549,7 +1549,7 @@
   }
   .mission-copy > a,
   .mission-copy > strong {
-    font: 600 1.15rem var(--lmu-display);
+    font: 600 1rem var(--lmu-font);
     color: #f1ead4;
     text-decoration: none;
     overflow-wrap: anywhere;
@@ -1736,7 +1736,7 @@
   }
   .history-period strong {
     color: var(--d05-heading);
-    font: 500 1.3rem var(--lmu-display);
+    font: 600 1.125rem var(--lmu-font);
   }
   .history-period small {
     display: block;
@@ -1885,7 +1885,7 @@
   .completion-feedback strong {
     display: block;
     overflow-wrap: anywhere;
-    font: 500 1.2rem var(--lmu-display);
+    font: 600 1.05rem var(--lmu-font);
   }
   .completion-feedback span {
     display: block;

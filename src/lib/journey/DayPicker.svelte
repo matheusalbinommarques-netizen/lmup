@@ -24,7 +24,7 @@
     /** Missão, para o nome acessível do menu. */
     title: string;
     text?: string;
-    /** Nome acessível do menu; padrão "Escolher dia para <missão>". */
+    /** Nome acessível do menu; padrão: o texto do botão e a missão. */
     label?: string;
     /** Ações depois dos dias (o ⋯ da Semana). */
     extra?: Snippet;
@@ -39,7 +39,10 @@
 
 <ContextMenu
   wide
-  label={label ?? `Escolher dia para ${title}`}
+  label={label ??
+    (text.startsWith('Escolher dia')
+      ? `Escolher dia para ${title}`
+      : `${text.replace(/\s*▾$/, '')}: ${title}`)}
   {text}
   onopen={(value) => (open = value)}
 >

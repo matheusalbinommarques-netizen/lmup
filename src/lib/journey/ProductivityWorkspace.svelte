@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countLabel } from '$lib/plural';
   import { todayView } from './todayView';
   import { DEFAULT_MINUTES } from '$services/dayOrder';
   import { dayPlansQuery, type DayPlan } from '$services/dayLoads';
@@ -585,8 +586,11 @@
                 class="routine-name"
                 onclick={() => editRoutine(routine)}
                 >{routine.name}<small
-                  >{routine.entries.length} atividades · {routine.status ===
-                  'active'
+                  >{countLabel(
+                    routine.entries.length,
+                    'atividade',
+                    'atividades',
+                  )} · {routine.status === 'active'
                     ? 'Ativa'
                     : routine.status === 'paused'
                       ? 'Pausada'
@@ -660,7 +664,7 @@
               <summary>Missões vigentes</summary>
               {#each snapshot.plannedToday.filter((row) => snapshot.tasks.find((task) => task.id === row.taskId)?.routineId === routine.id && !row.supersededBy && !['discarded', 'excused'].includes(row.status)) as row (row.id)}
                 <div class="routine-current-mission">
-                  <strong>{row.title}</strong><small
+                  <strong>{row.title}</strong><small class="mission-state"
                     >{row.skipped
                       ? 'Pulada'
                       : row.status === 'completed'
@@ -1009,7 +1013,7 @@
           <div>
             <h3>{session.name}</h3>
             <p>
-              {total} atividades ·
+              {countLabel(total, 'atividade', 'atividades')} ·
               <span
                 >{session.status === 'active'
                   ? 'Em andamento'
@@ -1310,7 +1314,10 @@
     color: #f0e3bf;
     text-align: left;
     padding: 0;
-    font: 600 1.25rem var(--lmu-display);
+    font: 600 1.0875rem var(--lmu-font);
+  }
+  .mission-state {
+    font-size: 0.8125rem;
   }
   .routine-name small {
     display: block;
@@ -1426,7 +1433,7 @@
     flex-wrap: wrap;
   }
   .sequence-heading h3 {
-    font: 500 1.2rem var(--lmu-display);
+    font: 600 1.05rem var(--lmu-font);
     color: #ebd69e;
   }
   .sequence-heading :global(.lmu-button) {

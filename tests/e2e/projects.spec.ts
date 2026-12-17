@@ -184,7 +184,7 @@ test('a página do projeto mostra a mesma conta e leva ao próximo', async ({
   await expect(
     page.getByRole('heading', { level: 1, name: 'Festa da Lia' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Ir para outro projeto' }).click();
+  await page.getByRole('button', { name: /ir para outro/ }).click();
   await page.getByRole('link', { name: '3. Fotos da família' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Fotos da família' }),

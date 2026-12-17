@@ -1250,7 +1250,7 @@
     border-radius: 6px;
     background: #101f23;
     color: var(--x-text);
-    font-size: 10px;
+    font-size: 12px;
     cursor: pointer;
   }
   .q-move button:disabled {

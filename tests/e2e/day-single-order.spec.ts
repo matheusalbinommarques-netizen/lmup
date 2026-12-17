@@ -183,7 +183,7 @@ test('hora na linha: fixar leva ao lugar da hora, avisa conflito e "só hoje" n�
   // Recurring: "Só hoje" is the default and leaves the mission's time alone.
   await page
     .getByRole('button', {
-      name: /Hora fixa 08:00, já passou\. Alterar hora de Alongar/,
+      name: /Hora fixa 08:00 · passou\. Alterar hora de Alongar/,
     })
     .click();
   await expect(page.getByRole('button', { name: 'Só hoje' })).toHaveAttribute(

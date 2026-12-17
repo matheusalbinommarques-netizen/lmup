@@ -154,7 +154,7 @@
     border: 0;
     color: #f1ebd8;
     padding: 0;
-    font: 600 1.15rem/1.25 var(--lmu-display);
+    font: 600 1rem/1.25 var(--lmu-font);
     text-align: left;
     overflow-wrap: anywhere;
     cursor: pointer;

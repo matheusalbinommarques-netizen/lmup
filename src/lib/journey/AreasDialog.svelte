@@ -118,13 +118,25 @@
   <div class="area-overview">
     <div class="area-counts">
       <span
-        >{tasksFor(id).filter((task) => !task.archived && !task.completed)
-          .length} ativas</span
+        >{countLabel(
+          tasksFor(id).filter((task) => !task.archived && !task.completed)
+            .length,
+          'ativa',
+          'ativas',
+        )}</span
       ><span
-        >{tasksFor(id).filter((task) => !task.archived && task.completed)
-          .length} concluídas</span
+        >{countLabel(
+          tasksFor(id).filter((task) => !task.archived && task.completed)
+            .length,
+          'concluída',
+          'concluídas',
+        )}</span
       ><span
-        >{tasksFor(id).filter((task) => task.archived).length} arquivadas</span
+        >{countLabel(
+          tasksFor(id).filter((task) => task.archived).length,
+          'arquivada',
+          'arquivadas',
+        )}</span
       >
     </div>
     {#if onbrowse}<Button variant="secondary" onclick={() => onbrowse?.(id)}
@@ -214,8 +226,8 @@
     <p>
       {countLabel(snapshot.areas.length + 1, 'área', 'áreas')} · {countLabel(
         snapshot.tasks.filter((task) => !task.archived).length,
-        'cadastro não arquivado',
-        'cadastros não arquivados',
+        'missão não arquivada',
+        'missões não arquivadas',
       )}
     </p>
   </div>
@@ -229,8 +241,12 @@
               size={28}
             /> Geral</strong
           ><small
-            >{snapshot.tasks.filter((task) => !task.archived && !task.areaId)
-              .length} missões · Área padrão</small
+            >{countLabel(
+              snapshot.tasks.filter((task) => !task.archived && !task.areaId)
+                .length,
+              'missão',
+              'missões',
+            )} · Área padrão</small
           >
         </div>
         {#if editing === 0}
@@ -310,9 +326,17 @@
               ><ApprovedIcon name={area.iconKey} size={28} />
               {area.nome}</strong
             ><small
-              >{snapshot.tasks.filter(
-                (task) => !task.archived && task.areaId === area.id,
-              ).length} missões · {routinesFor(area.id!).length} rotinas</small
+              >{countLabel(
+                snapshot.tasks.filter(
+                  (task) => !task.archived && task.areaId === area.id,
+                ).length,
+                'missão',
+                'missões',
+              )} · {countLabel(
+                routinesFor(area.id!).length,
+                'rotina',
+                'rotinas',
+              )}</small
             >
           </div>
           {#if area.descricao}<p class="area-description">
@@ -733,6 +757,7 @@
   }
   small {
     display: block;
+    font-size: 0.8125rem;
     color: var(--lmu-text-muted);
   }
   li form,

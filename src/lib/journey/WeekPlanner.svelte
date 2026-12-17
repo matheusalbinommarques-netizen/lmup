@@ -519,7 +519,7 @@
           type="button"
           class="time-button"
           title="Mudar o tempo deste dia"
-          aria-label={`Mudar tempo de ${dayLabel(day.date, today)}: ${fit.available ? minutesLabel(fit.available) : 'sem tempo'}`}
+          aria-label={`${dayLabel(day.date, today)}: ${ofTime(fit)}. Mudar o tempo`}
           onclick={() => openTime(day.date)}>{ofTime(fit)}</button
         >{/if}</span
     >{/if}
@@ -1047,7 +1047,7 @@
     padding: 0 6px;
     border: 1px solid var(--lmu-control-line, #70868b);
     border-radius: 999px;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
   }

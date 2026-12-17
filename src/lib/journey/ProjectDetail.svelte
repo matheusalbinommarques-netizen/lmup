@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countLabel } from '$lib/plural';
   import { gameLayer } from '$services/gameLayer';
   import { guardUpdates } from './guardUpdates';
   import { onMount } from 'svelte';
@@ -611,7 +612,9 @@
             )}{/each}
         </ul>
         {#if folded.length}<details class="stage-done">
-            <summary>{folded.length} concluídas</summary>
+            <summary
+              >{countLabel(folded.length, 'concluída', 'concluídas')}</summary
+            >
             <ul class="lmu-list">
               {#each folded as task (task.id)}{@render mission(task)}{/each}
             </ul>
