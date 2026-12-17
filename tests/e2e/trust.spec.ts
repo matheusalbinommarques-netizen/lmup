@@ -21,7 +21,8 @@ test('recarregar ou trocar de tela com algo escrito avisa antes', async ({
   });
   const form = await create(page, 'Texto que não pode sumir');
   await page.reload({ timeout: 3000 }).catch(() => undefined);
-  expect(asked).toEqual(['beforeunload']);
+  // O aviso pode chegar ao teste depois de a chamada voltar: espera por ele.
+  await expect.poll(() => asked).toEqual(['beforeunload']);
   await expect(form.getByLabel('O que você quer fazer?')).toHaveValue(
     'Texto que não pode sumir',
   );
@@ -37,7 +38,8 @@ test('recarregar ou trocar de tela com algo escrito avisa antes', async ({
   await page.getByLabel('Nota curta').fill('Rascunho');
   const menu = page.getByRole('link', { name: 'Hoje', exact: true }).first();
   await menu.click();
-  expect(asked).toEqual(['beforeunload', 'confirm']);
+  await expect.poll(() => asked).toEqual(['beforeunload', 'confirm']);
+  await expect(page).toHaveURL(/\/revisao-estrategica$/);
   await expect(page.getByLabel('Nota curta')).toHaveValue('Rascunho');
   leave = true;
   await menu.click();
