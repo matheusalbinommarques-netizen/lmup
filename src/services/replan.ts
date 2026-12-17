@@ -115,7 +115,11 @@ async function undoTaskDay(
     skippedDate: before.skippedDate ?? null,
     definitionRevision: (task.definitionRevision ?? 0) + 1,
     // Volta a data da última mexida: desfazer não tira o selo de parada.
-    updatedAt: before.updatedAt ?? task.updatedAt,
+    // Null é "nunca mexida"; sem o campo, o registro é de versão anterior.
+    updatedAt:
+      before.updatedAt === undefined
+        ? task.updatedAt
+        : (before.updatedAt ?? undefined),
   });
   await savePlanVersion((await db.tasks.get(id))!);
   if (row && before.occurrence)

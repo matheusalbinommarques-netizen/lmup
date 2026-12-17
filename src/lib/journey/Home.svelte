@@ -34,6 +34,11 @@
   import DayTimeDialog from './DayTimeDialog.svelte';
   import ReplanDialog from './ReplanDialog.svelte';
   import DismissDialog from './DismissDialog.svelte';
+  import ComebackPanel from './ComebackPanel.svelte';
+  import CatchUpDialog from './CatchUpDialog.svelte';
+  import StepsDialog from './StepsDialog.svelte';
+  import { awayFrom, leftovers } from '$services/comeback';
+  import { nextStep } from '$services/taskSteps';
   import UndoNotice from './UndoNotice.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
   import CaptureField from './CaptureField.svelte';
@@ -42,6 +47,7 @@
   import FirstUsePanel from './FirstUsePanel.svelte';
   import { dayHoursOf, firstUsePending } from '$services/firstUse';
   import { gameLayer } from '$services/gameLayer';
+  import type { Task } from '$services/db';
   import { getLevelStateFromTotalXp } from '$services/progression';
   import { guardUpdates } from './guardUpdates';
   import DayRow from '$lib/ui/DayRow.svelte';
@@ -277,12 +283,15 @@
     planned.filter((row) => row.status === 'completed').length,
   );
   // Describes the day; never pushes (design: "o app descreve, não cobra").
-  const heroLine = $derived(
-    planned.length === 0
-      ? 'Seu dia está livre. Um passo pequeno já conta como começo.'
-      : completed === planned.length
+  // As paradas têm o próprio grupo: não contam como o que falta hoje.
+  const heroLine = $derived.by(() =>
+    dayList.length === 0
+      ? stalled.length
+        ? 'Nada marcado para hoje. O que ficou de antes continua guardado.'
+        : 'Seu dia está livre. Um passo pequeno já conta como começo.'
+      : completed === dayList.length
         ? 'Plano de hoje cumprido. Seu progresso está registrado.'
-        : `${completed} de ${planned.length} feitos${next ? ` · próxima: ${next.title}` : ''}`,
+        : `${completed} de ${dayList.length} feitos${next ? ` · próxima: ${next.title}` : ''}`,
   );
   const remaining = $derived(
     planned.filter((row) => row.status !== 'completed'),
@@ -328,6 +337,23 @@
       missedPolicyAt(task, row.originDate, data?.versions) === 'keep'
     );
   };
+  // Destravar (lote 5A): dividir sem sair do Hoje.
+  let splitting = $state<Task>(),
+    splitRow: Occurrence | undefined;
+  const canSplit = (row: Occurrence) => {
+    const task = data?.tasks.find((item) => item.id === row.taskId);
+    return (
+      !!task &&
+      !task.reviewEnabled &&
+      (!task.recurrence || row.originDate === today) &&
+      !(task.tracking?.method === 'steps' && row.value > 0)
+    );
+  };
+  const stepNote = (row: Occurrence, task?: Task) => {
+    const step =
+      task && row.status !== 'completed' && nextStep(task, row, today);
+    return step ? `passo ${step.done + 1} de ${step.total}: ${step.label}` : '';
+  };
   function rowInfo(row: Occurrence): RowInfo {
     const task = data?.tasks.find((item) => item.id === row.taskId);
     const area =
@@ -353,6 +379,7 @@
         row.estimatedMinutes ? `${row.estimatedMinutes} min` : '',
         area,
         task ? repeatNote(task) : '',
+        stepNote(row, task),
       ]
         .filter(Boolean)
         .join(' · '),
@@ -666,6 +693,34 @@
     }
   }
   let showAllStalled = $state(false);
+  // Voltar depois de uma ausência (lote 5A).
+  const AWAY_KEY = 'lmup.hoje.retorno.v1';
+  let awayHidden = $state(''),
+    tidyOpen = $state(false);
+  onMount(() => {
+    try {
+      awayHidden = localStorage.getItem(AWAY_KEY) ?? '';
+    } catch {
+      /* Sem armazenamento, o ponto de partida apenas volta a aparecer. */
+    }
+  });
+  const left = $derived(
+    data ? leftovers(planned, data, today) : { tasks: [], dates: [] },
+  );
+  const leftCount = $derived(left.tasks.length + left.dates.length);
+  const away = $derived(data ? awayFrom(data, today) : null);
+  const showAway = $derived(
+    !!away && away.since !== awayHidden && (leftCount > 0 || !!next),
+  );
+  function hideAway() {
+    if (!away) return;
+    awayHidden = away.since;
+    try {
+      localStorage.setItem(AWAY_KEY, away.since);
+    } catch {
+      /* Vale só nesta visita. */
+    }
+  }
   const visibleStalled = $derived(
     showAllStalled ? stalled : stalled.slice(0, 3),
   );
@@ -845,6 +900,15 @@
         profile: data.profile,
       })}
     />
+    {#if showAway && away}<ComebackPanel
+        {away}
+        left={leftCount}
+        next={next?.title}
+        {busy}
+        onstart={() => next && execute(next)}
+        ontidy={() => (tidyOpen = true)}
+        onlater={hideAway}
+      />{/if}
     {#snippet firstUse()}{#if showFirstUse && data?.profile}<FirstUsePanel
           profile={data.profile}
           areas={data.areas}
@@ -884,6 +948,7 @@
           </div>
           {#if next}<Button
               size="l"
+              variant={showAway ? 'secondary' : 'primary'}
               disabled={busy}
               onclick={() =>
                 execute(
@@ -928,7 +993,7 @@
           <header>
             <h2 id="plan-title">
               Plano do dia <small
-                >({countLabel(planned.length, 'missão', 'missões')})</small
+                >({countLabel(dayList.length, 'missão', 'missões')})</small
               >
             </h2>
             <a href="/missoes?view=agenda&mode=day"
@@ -1079,7 +1144,16 @@
                         disabled={busy}
                         onclick={() => chooseAction(row, 'reschedule')}
                         >Remarcar</Button
-                      >{#if ordered && hasRoutines}<Button
+                      >{#if canSplit(row)}<Button
+                          variant="quiet"
+                          disabled={busy}
+                          onclick={() => {
+                            splitRow = row;
+                            splitting = data?.tasks.find(
+                              (item) => item.id === row.taskId,
+                            );
+                          }}>Dividir em passo menor</Button
+                        >{/if}{#if ordered && hasRoutines}<Button
                           variant="quiet"
                           disabled={busy}
                           onclick={() => openBlock(row.id)}
@@ -1152,6 +1226,12 @@
                 <p class="lmu-hint">
                   Nada aqui vence. Se uma couber hoje, comece por ela.
                 </p>
+                {#if leftCount > 1}<Button
+                    variant="secondary"
+                    size="s"
+                    onclick={() => (tidyOpen = true)}
+                    >Arrumar o que ficou ({leftCount})</Button
+                  >{/if}
                 <ul>
                   {#each visibleStalled as row (row.id)}{@render planRow(
                       row,
@@ -1197,7 +1277,7 @@
         {#if !narrow}{@render firstUse()}{/if}
         <section class="daily-summary" aria-labelledby="summary-title">
           <h2 id="summary-title">Hoje</h2>
-          <DayProgress {completed} total={planned.length} noun="missões" />
+          <DayProgress {completed} total={dayList.length} noun="missões" />
           {#if $gameLayer === 'discreta'}<p class="game-line">
               Hoje {received.xp >= 0 ? '+' : ''}{received.xp} XP ·
               <a href="/progresso">Por que ganhei isso?</a>
@@ -1302,6 +1382,13 @@
       </details>{/if}
     <QuickCreate bind:open snapshot={data} />
     <ReplanDialog bind:open={replanOpen} date={today} snapshot={data} />
+    <CatchUpDialog
+      bind:open={tidyOpen}
+      tasks={left.tasks}
+      dates={left.dates}
+      projects={data.projects}
+      {today}
+    />
     <DayTimeDialog
       bind:open={timeOpen}
       date={today}
@@ -1320,6 +1407,14 @@
   {/if}
 </div>
 
+<StepsDialog
+  bind:task={splitting}
+  ondone={(undo) => {
+    notice = undo.text;
+    planUndo = undo;
+  }}
+  onstart={() => splitRow && execute(splitRow)}
+/>
 <DismissDialog
   bind:row={dismissing}
   {today}
