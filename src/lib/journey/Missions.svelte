@@ -571,8 +571,8 @@
       } else
         notice =
           $gameLayer === 'desligada'
-            ? 'Esta ocorrência já foi registrada.'
-            : 'Esta ocorrência já foi registrada. Sua recompensa foi preservada.';
+            ? 'Esta conclusão já estava registrada.'
+            : 'Esta conclusão já estava registrada. Sua recompensa continua igual.';
     });
   }
   function create() {
@@ -1156,7 +1156,7 @@
                   {#if todayRows.length > 1}<details
                       class="mission-occurrences"
                     >
-                      <summary>{todayRows.length} ocorrências hoje</summary
+                      <summary>{todayRows.length} vezes hoje</summary
                       >{#each todayRows as occurrence (occurrence.id)}<a
                           href={executionHref(occurrence.id)}
                           onclick={async (event) => {
@@ -1302,7 +1302,7 @@
     {/if}
     <Dialog bind:open={todayRemovalOpen} title="Tirar de hoje"
       ><p>
-        Escolha a ocorrência. O progresso{$gameLayer === 'desligada'
+        Escolha qual delas. O progresso{$gameLayer === 'desligada'
           ? ''
           : ', as recompensas'} e as sessões iniciadas serão preservados. Esta ação
         não arquiva nem exclui a missão.

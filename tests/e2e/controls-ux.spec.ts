@@ -247,7 +247,7 @@ test('gestão fica após a execução e exclusão continua exigindo confirmaçã
     name: 'Remover missão',
     exact: true,
   });
-  await expect(confirmation).toContainText('irreversível');
+  await expect(confirmation).toContainText('Não dá para desfazer.');
   await confirmation
     .getByRole('button', { name: 'Cancelar', exact: true })
     .click();

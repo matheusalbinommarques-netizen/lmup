@@ -164,11 +164,11 @@
         if (next && loaded !== next.id + ':' + next.revision) {
           if (dirty && !saving && loaded) {
             error =
-              'A ocorrência mudou em outra aba. Seu rascunho foi preservado; reabra para comparar.';
+              'Esta missão mudou em outra aba. Seu rascunho foi preservado; reabra para comparar.';
           } else sync(next);
         }
       },
-      error: () => (error = 'Não foi possível abrir a ocorrência.'),
+      error: () => (error = 'Não foi possível abrir a missão.'),
     });
     return () => sub.unsubscribe();
   });
@@ -197,7 +197,7 @@
     if (notice === text) undo = { id: undoId, text };
   }
   function input(): ProgressInput {
-    if (!row) throw new Error('Reabra a ocorrência.');
+    if (!row) throw new Error('Reabra a missão.');
     return {
       requestId: crypto.randomUUID(),
       sessionId,
@@ -292,7 +292,7 @@
     <progress
       max="100"
       value={Math.round(fraction(row) * 100)}
-      aria-label="Progresso da ocorrência"
+      aria-label="Progresso deste dia"
     ></progress>
     <p>
       {Math.round(fraction(row) * 100)}% · {row.status === 'completed'
@@ -387,9 +387,9 @@
           </p>
           <label class="step"
             ><input type="checkbox" bind:checked={config} />Corrigir também a
-            configuração desta ocorrência</label
+            configuração deste dia</label
           >{#if config}<PlanningDetails bind:value={planning} /><label
-              >Dificuldade desta ocorrência<select bind:value={xp}
+              >Dificuldade neste dia<select bind:value={xp}
                 >{#if !EFFORTS.some((effort) => effort.xp === row?.baseXp)}<option
                     value={row.baseXp}
                     >Manter recompensa legada ({row.baseXp} XP)</option
@@ -512,7 +512,7 @@
       </details>
     {/if}
     <details>
-      <summary>Histórico desta ocorrência</summary>
+      <summary>Histórico deste dia</summary>
       <p>
         {(row.actualMinutes ?? 0).toLocaleString('pt-BR', {
           maximumFractionDigits: 1,
@@ -542,7 +542,7 @@
     <a class="journey-link" href={'/missao/' + row.taskId}
       >Abrir definição da missão →</a
     >
-  {:else}<p>Abrindo ocorrência…</p>{/if}
+  {:else}<p>Abrindo…</p>{/if}
 </section>
 
 <style>

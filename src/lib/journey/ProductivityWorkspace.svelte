@@ -22,7 +22,7 @@
   import OccurrenceRow from '$lib/ui/OccurrenceRow.svelte';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   import DayProgress from '$lib/ui/DayProgress.svelte';
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
   import { liveQuery } from 'dexie';
   import { goto } from '$app/navigation';
   import { executionHref, selectionHref } from './dayQueue';
@@ -90,6 +90,25 @@
   // Missions created inside this routine editor; they only stay if the routine is saved with them.
   let draftMissions = $state<number[]>([]);
   guardUpdates(() => editing || editOpen || busy);
+  const routineDraft = () =>
+    JSON.stringify([
+      routineName,
+      description,
+      routineArea,
+      frequency,
+      start,
+      quota,
+      period,
+      $state.snapshot(days),
+      $state.snapshot(entries),
+    ]);
+  let routineBefore = '';
+  warnUnsaved(
+    () => editing && !busy && routineDraft() !== routineBefore,
+    (to) =>
+      to.pathname === page.url.pathname &&
+      to.searchParams.get('view') === 'routines',
+  );
   $effect(() => {
     void snapshot;
     const date = page.url.searchParams.get('date');
@@ -267,6 +286,7 @@
     quota = row?.pauseQuota ?? 2;
     period = row?.pausePeriodDays ?? 30;
     draftMissions = [];
+    routineBefore = routineDraft();
     editing = true;
   }
   // A selection opens the execution screen with its own queue (lote 5c);

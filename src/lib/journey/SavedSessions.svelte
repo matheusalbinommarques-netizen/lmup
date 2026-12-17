@@ -334,8 +334,8 @@
     {#if summary?.dates.some((day) => day !== dateKey())}<p
         class="journey-banner"
       >
-        Execução anterior: {summary.dates.map(formatCalendar).join(' · ')}. As
-        ocorrências originais foram preservadas.
+        Execução anterior: {summary.dates.map(formatCalendar).join(' · ')}. Os
+        registros originais foram preservados.
         <a href="/missoes?view=routines">Ver rotinas do dia atual</a>
       </p>{/if}
     <div class="session-layout" class:overview={session.mode === 'overview'}>
@@ -461,11 +461,11 @@
               <summary>Configuração desta execução preservada</summary>
               <p>
                 Esta execução mantém a configuração anterior da missão. As
-                alterações do cadastro valem para as próximas ocorrências.
+                alterações do cadastro valem a partir da próxima vez.
               </p>
             </details>{/if}
           {#if summary?.outside.includes(current.id)}<p class="lmu-hint">
-              Concluída individualmente, fora desta sessão. A mesma ocorrência
+              Concluída individualmente, fora desta sessão. A mesma conclusão
               conta no progresso, sem nova recompensa.
             </p>{/if}
           <Tabs

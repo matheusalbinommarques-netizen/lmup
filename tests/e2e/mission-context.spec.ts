@@ -130,8 +130,8 @@ for (const archived of [false, true])
       'Missão pessoal',
       'Excluir definitivamente',
     );
-    await expect(dialog).toContainText('irreversível');
-    await expect(dialog).toContainText('recibos contábeis');
+    await expect(dialog).toContainText('Não dá para desfazer.');
+    await expect(dialog).toContainText('não mudam');
     expect((await state(page)).tasks).toHaveLength(2);
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     expect((await state(page)).tasks).toHaveLength(2);

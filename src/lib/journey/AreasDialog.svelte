@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { gameLayer } from '$services/gameLayer';
   import { countLabel } from '$lib/plural';
   import MergeDialog from './MergeDialog.svelte';
   let mergeOpen = $state(false),
@@ -218,10 +219,7 @@
       )}
     </p>
   </div>
-  <p class="lmu-hint">
-    Os totais contam cadastros de missões, sem somar suas ocorrências
-    recorrentes.
-  </p>
+  <p class="lmu-hint">Cada missão conta uma vez, mesmo quando se repete.</p>
   <ul class="area-list">
     {#if !search || 'geral'.includes(search.toLocaleLowerCase('pt-BR'))}<li>
         <div>
@@ -358,10 +356,10 @@
         {#if editing !== area.id}{@render overview(area.id!, area.nome)}{/if}
         {#if removing === area.id}<div class="area-confirm">
             <p>
-              Excluir a área “{area.nome}”? Suas missões serão transferidas. Os
-              registros de XP, progresso, ocorrências e recompensas serão
-              mantidos. Rotinas que usam esta área como padrão também receberão
-              o destino escolhido.
+              Excluir a área “{area.nome}”? Suas missões serão transferidas. O
+              histórico{$gameLayer === 'desligada' ? '' : ' e as recompensas'} não
+              {$gameLayer === 'desligada' ? 'muda' : 'mudam'}. Rotinas que usam
+              esta área como padrão também receberão o destino escolhido.
             </p>
             <label class="journey-label lmu-field"
               >Transferir missões para<select bind:value={destination}
@@ -403,8 +401,8 @@
   <details class="area-transfer">
     <summary>Transferir várias missões</summary>
     <p class="lmu-hint">
-      Altera somente a área atual dos cadastros selecionados. Progresso,
-      ocorrências, projetos, rotinas e recibos permanecem preservados.
+      Muda só a área das missões escolhidas. Progresso, projetos, rotinas e
+      histórico continuam iguais.
     </p>
     <label class="journey-label"
       >Buscar missão para transferir<input
@@ -467,7 +465,7 @@
                 selected = [];
                 expectedSelection = [];
                 transferConfirm = false;
-                notice = `${count} missões transferidas.`;
+                notice = `${countLabel(count, 'missão transferida', 'missões transferidas')}.`;
               }, 'Classificação atualizada; histórico preservado.')}
             >Confirmar transferência</Button
           ><Button

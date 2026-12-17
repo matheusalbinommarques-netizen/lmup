@@ -63,7 +63,7 @@ test('avaliar parte das áreas, ligar área, focar com intenção e criar missã
     .getByLabel('Ligar uma área a Relações')
     .selectOption({ label: 'Família' });
   await expect(relations).toContainText('Áreas: Família');
-  await expect(relations).toContainText('1 dias com ação nos últimos 30');
+  await expect(relations).toContainText('1 dia com ação nos últimos 30');
 
   // Avaliação parcial: só duas áreas.
   await page.getByRole('button', { name: 'Fazer uma avaliação' }).click();

@@ -49,7 +49,9 @@
   import WaitingLine from './WaitingLine.svelte';
   import StepsDialog from './StepsDialog.svelte';
   import UndoNotice from './UndoNotice.svelte';
-  import type { PlanUndo } from './planUndo';
+  import { newPlanId, type PlanUndo } from './planUndo';
+  import { replanTask } from '$services/replan';
+  import { countLabel } from '$lib/plural';
   import { isContinuousContribution } from '$services/projectRules';
   import ObjectiveLink from '$lib/objectives/ObjectiveLink.svelte';
   let {
@@ -395,6 +397,34 @@
       busy = false;
     }
   }
+  // Missão marcada para outro dia: traz para hoje e já abre a execução.
+  const postponed = $derived(
+    !!task?.plannedDate &&
+      !sessionMode &&
+      !task.recurrence &&
+      !task.reviewEnabled &&
+      !task.completed &&
+      !task.archived &&
+      task.plannedDate > today,
+  );
+  async function doNow() {
+    if (!task || busy) return;
+    busy = true;
+    error = '';
+    try {
+      await replanTask(id, today, newPlanId());
+      const moved = await ensureOccurrence(id, today);
+      busy = false;
+      await goto(executionHref(moved.id));
+    } catch (cause) {
+      error =
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível trazer para hoje. Nada foi alterado.';
+    } finally {
+      busy = false;
+    }
+  }
   async function leaveUnsaved() {
     await queue;
     dirty = false;
@@ -513,7 +543,7 @@
         <div>
           <p class="lmu-eyebrow">
             {data.projects.find((item) => item.id === task.projectId)?.name ??
-              'Um passo na sua jornada'}
+              (task.routineId ? 'Missão de rotina' : 'Missão avulsa')}
           </p>
           <h1>{task.title}</h1>
           <p class="lmu-hint">
@@ -524,7 +554,7 @@
               : ''}
           </p>
           {#if task.recurrence && task.routineId}<p class="lmu-hint">
-              Próxima ocorrência: {formatCalendar(nextPlannedDate(task, today))}
+              Próxima vez: {formatCalendar(nextPlannedDate(task, today))}
             </p>{/if}
           {#if task.description}<p style="white-space: pre-wrap">
               {task.description}
@@ -626,11 +656,18 @@
           ? 'Sua próxima revisão ainda não está disponível.'
           : task.recurrence
             ? 'Esta rotina não está prevista para hoje. Você pode editar seu planejamento.'
-            : 'Esta missão está planejada para uma data futura.'}
+            : `Planejada para ${formatCalendar(task.plannedDate)}.`}
+        {#if postponed}<Button
+            variant="secondary"
+            size="s"
+            disabled={busy}
+            class="do-now"
+            onclick={doNow}>Fazer agora</Button
+          >{/if}
       </p>{:else if sessionMode}<Card
         >{#if steps.length}<p class="lmu-muted">
             {steps.filter((step) => checkedSteps.includes(step.index)).length} de
-            {steps.length} passos
+            {countLabel(steps.length, 'passo', 'passos')}
           </p>
           <progress
             max={steps.length}
@@ -859,6 +896,9 @@
 />
 
 <style>
+  .journey-banner > :global(.do-now) {
+    margin: 4px 0 4px 12px;
+  }
   .mission-management {
     border-top: 1px solid #8d744a55;
     margin-top: 24px;

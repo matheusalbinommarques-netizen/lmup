@@ -712,7 +712,9 @@
               ? ' Mudar para dias úteis, pausar ou manter?'
               : ' Pausar ou manter?'}
           </p>
-          <p class="muted small">Base: ocorrências da rotina nesta semana.</p>
+          <p class="muted small">
+            Base: dias previstos da rotina nesta semana.
+          </p>
           {#if decided.has(idea.id)}<p class="decided">
               {decisionText(idea.id)}
             </p>{:else}<div class="choices">

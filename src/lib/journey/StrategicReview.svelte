@@ -20,7 +20,7 @@
   import { assessmentLabel } from '$lib/objectives/objectives';
   import { objectives } from '$lib/objectives/store';
   import Button from '$lib/ui/Button.svelte';
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
 
   let data = $state.raw<JourneySnapshot>(),
     error = $state(''),
@@ -35,6 +35,7 @@
     field = $state<HTMLTextAreaElement>();
   // Nota começada e não guardada segura a atualização do app.
   guardUpdates(() => busy || !!text.trim());
+  warnUnsaved(() => !busy && !!text.trim());
   onMount(() => {
     const sub = journeyQuery().subscribe({
       next: (value) => {

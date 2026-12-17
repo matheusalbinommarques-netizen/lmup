@@ -864,6 +864,28 @@ Os lotes 5A a 5C não criam campo novo. Saldos e recibos não mudam em nenhum de
 - [x] Esforço, progresso e resultado separados por projeto, objetivo e foco, sem ver o jogo
 - [x] Revisão estratégica opcional, sem cobrança
 
+### 8.8 Fase 6: refino e validação (planejada em 16/12/2026)
+
+Fecha o que as fases anteriores adiaram. Nenhum item muda schema, formato de backup, economia ou RPG.
+
+#### 8.8.1 Os três lotes
+
+| Lote | Entrega utilizável sozinha                                                                    | Achados                                                       |
+| ---- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 6A   | Não perder nada sem aviso e entender o que o app diz                                          | PRD-069, -039, -064, -023, -042, -057, -058, -063, -053, -054 |
+| 6B   | Ler e operar bem: contraste, tamanho, estado desabilitado, nomes e aviso que não cobre a tela | PRD-032, -034, -037, -038, -033, -013 (mm:ss), -066, D-12     |
+| 6C   | Começar sem tropeço e abrir rápido: primeiro uso, Configurações, Áreas e primeira carga       | PRD-031, -059, -060, -062, -035, -067                         |
+
+Antes de cada lote, cada achado é conferido no código atual: vários já podem ter sido resolvidos no caminho. O que já estiver certo só é marcado na matriz.
+
+#### 8.8.2 Validação
+
+A jornada inteira (C1 a C7) refeita por agente, com perfis sintéticos e com a Desligada, em desktop e 390 px. É indicador auxiliar: a validação humana é a do autor, no uso próprio (D-13).
+
+#### 8.8.3 Fica fora
+
+Busca global (OP-18, PRD-065), fechamento diário (OP-16) e método no primeiro uso (OP-20) continuam condicionados a evidência de uso. PRD-068 também: nenhum avaliador tropeçou. O RPG é a Fase 7, adiada.
+
 ## 9. Decisões técnicas ainda indispensáveis
 
 Só o que falta para começar a Fase 2. As decisões de produto D-01 a D-13 já estão tomadas.
@@ -935,7 +957,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143) e 5B (#144), publicados em 16/12, 5C (#145) e 5D, que a encerra quando publicado. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143), 5B (#144), 5C (#145) e 5D (#146), publicados em 16/12; a fase está encerrada. A Fase 6 fecha o que ficou, em três lotes (§8.8). O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 
