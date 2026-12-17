@@ -104,6 +104,58 @@ Parte do ganho de altura vem de recolher o bloco que já passou da hora e de jun
 
 **Prévia:** protótipo em `.claude/previa-6d/proto/` (local, fora do Git), com a versão atual, a A e a B lado a lado na mesma origem. No protótipo, concluir, adicionar, desfazer, buscar, agrupar e navegar funcionam; os demais botões só dizem o que fariam.
 
+### 4.1 Prévia refinada da B
+
+Protótipo navegável, com dados sintéticos e em memória; nada do app mudou. Compara a versão publicada e a B na mesma origem.
+
+- **Desktop:** Fazer, Planejar e Acompanhar são só rótulos. Semana, Missões, Rotinas, Projetos e Objetivos têm link próprio na lateral.
+- **De 761 a 1.180 px:** a lateral vira um trilho de ícones com nome. Nenhum destino some.
+- **Celular:** Hoje, Semana, +, Planejar e Evolução. "Planejar" abre uma folha com as quatro listas, os objetivos ativos e os projetos que pedem atenção.
+- **Captura:** campo fixo no topo, ou "+" no celular, em qualquer tela menos na execução. Mostra o destino antes de gravar; dentro de um projeto, a missão entra nele.
+- **Identidade:** pintura no Hoje e atrás dos títulos (no celular, só no Hoje e na execução), Cormorant, fio dourado, ícones aprovados. Só artes que o app já tem.
+
+Cliques até o fim do fluxo (entre parênteses, a rolagem somada, em px):
+
+| Fluxo                                           | Desktop, atual | Desktop, B | Celular, atual | Celular, B |
+| ----------------------------------------------- | -------------- | ---------- | -------------- | ---------- |
+| Abrir a Semana                                  | 2              | 1          | 2              | 1          |
+| Abrir um projeto qualquer                       | 3              | 2          | 3 (2.743)      | 3          |
+| Abrir um objetivo                               | 2              | 2          | 2 (442)        | 2          |
+| Ver as rotinas                                  | 2              | 1          | 2              | 2          |
+| Ver a frequência das rotinas                    | 3 (1.973)      | 1          | 3 (5.008)      | 2          |
+| Adicionar missão, estando no Hoje               | 1 (1.811)      | 1          | 1 (3.486)      | 1          |
+| Adicionar missão, estando em Projetos, e voltar | 4 (1.811)      | 1          | 4 (4.457)      | 1          |
+| Iniciar e concluir a próxima missão             | 2              | 2          | 2              | 2          |
+| Concluir direto na lista do Hoje                | 1 (593)        | 1          | 1 (1.315)      | 1          |
+| Passar uma missão de hoje para terça            | 4 (614)        | 3          | 4 (929)        | 3          |
+| Pôr a próxima ação de um projeto em amanhã      | 3 (448)        | 2          | 3 (1.244)      | 3          |
+| Nova missão com detalhes                        | 2              | 2          | 2              | 2          |
+| Começar a revisão semanal                       | 2 (904)        | 2          | 2 (1.824)      | 2          |
+
+Itens inteiros na primeira tela:
+
+| Tela           | 1.440 px, atual | B   | 1.000 px, atual | B   | Celular, atual | B   |
+| -------------- | --------------- | --- | --------------- | --- | -------------- | --- |
+| Hoje, tarefas  | 3               | 14  | 0               | 10  | 0              | 6   |
+| Missões        | 7               | 16  | 5               | 12  | 1              | 8   |
+| Rotinas, de 5  | 1               | 5   | 3               | 5   | 1              | 5   |
+| Projetos, de 8 | 4               | 8   | 1               | 8   | 0              | 5   |
+
+Na Semana, o primeiro item sobe de 988 para 284 px no desktop e de 1.284 para 289 px no celular.
+
+Legibilidade e acesso: menor letra de 12 px nas duas versões; menor alvo de toque ou clique de 17 px na atual e 24 px na B (26 px no celular). Na B, 98 verificações do axe (telas, situações e diálogos em três tamanhos) sem falha, nenhum transbordo em 17 telas de 320 a 1.920 px nem em 320 px com texto a 200%, e os 26 roteiros de uso (27 no celular) funcionam nos três tamanhos.
+
+**Limites desta comparação.** Os cliques são de um roteiro automático que já sabe o caminho; não medem dúvida nem conforto. Parte do ganho no Hoje vem de recolher o bloco que já passou da hora e juntar repetições iguais. Indicadores, Roda e Configurações aparecem resumidos, então a altura delas não serve de comparação. O protótipo não grava nada: backup, recuperação, seleção em lote, sessões salvas, mesclar rotinas e outras semanas só indicam onde ficariam. Estes fluxos precisam entrar na conferência de cada lote para nada se perder.
+
+### 4.2 Busca global, avaliada à parte (OP-18)
+
+Na prévia, a busca é uma opção desligada por padrão, separada do campo de adicionar (na primeira versão da B os dois dividiam o campo, e Enter podia criar em vez de achar).
+
+- **O que ela resolve:** achar algo pelo nome sem saber onde está, sobretudo missões concluídas e de outros projetos. Para um projeto no celular, são 2 toques e a digitação em vez de 3 toques.
+- **O que a B já resolve sem ela:** todo projeto, objetivo e rotina fica a 1 ou 2 cliques no desktop e a 2 ou 3 toques no celular, e Missões continua com filtro por texto.
+- **Custo:** mais um controle no topo em todas as telas e uma tela de resultados para manter acessível. Não exige mudança de schema.
+- **Recomendação:** não incluir no 6D-2. Decidir com a pergunta 5 do [roteiro de uso](ROTEIRO-USO-14-DIAS.md): se a falta aparecer duas vezes em situações reais, vira um PR próprio. A B não depende dela.
+
 ## 5. Ordem dos lotes
 
 | Lote     | Conteúdo                                                   | Situação                      |
