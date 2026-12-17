@@ -12,7 +12,7 @@ Rastreia as 13 decisões, os 62 achados e as 20 oportunidades da auditoria de 06
 | ID   | Resumo                                          | Prioridade original | Fase         | Decisão | Tratamento  | Critério ou referência                         | Status                                |
 | ---- | ----------------------------------------------- | ------------------- | ------------ | ------- | ----------- | ---------------------------------------------- | ------------------------------------- |
 | D-01 | Objetivo como entidade leve                     | —                   | 0, 2         | D-01    | implementar | Espec. §2.3, §8; prévia `PREVIA-OBJETIVOS.md`  | pendente                              |
-| D-02 | Revisão semanal integrada; estratégica opcional | —                   | 5            | D-02    | implementar | Espec. §3 F-H, F-I                             | pendente                              |
+| D-02 | Revisão semanal integrada; estratégica opcional | —                   | 5            | D-02    | implementar | Espec. §3 F-H, F-I                             | nos Lotes 5B e 5D (§8.7)              |
 | D-03 | Cumprir a Desligada; separar indicadores        | —                   | 1            | D-03    | implementar | Espec. §7 PRD-006, PRD-005                     | feito na Fase 1 (§7.1)                |
 | D-04 | Cartão "Próxima missão" só com finalidade       | —                   | 0, 4         | D-04    | implementar | Avaliar na prévia; decidir com OP-04           | feito no 4C (§8.6.4)                  |
 | D-05 | Sugestões explicáveis, sem reordenar            | —                   | 4            | D-05    | implementar | Cada sugestão tem motivo em texto              | feito no 4C (§8.6.4)                  |

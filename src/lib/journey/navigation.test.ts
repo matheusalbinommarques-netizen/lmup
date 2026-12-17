@@ -29,6 +29,7 @@ describe('navegação de quatro destinos', () => {
     ['/progresso', '/evolucao'],
     ['/indicadores', '/evolucao'],
     ['/revisao-semanal', '/evolucao'],
+    ['/revisao-estrategica', '/evolucao'],
     ['/perfil', '/perfil'],
     ['/inventario', '/perfil'],
     ['/aposentos', '/perfil'],

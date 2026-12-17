@@ -852,17 +852,17 @@ Atividade com progresso, de rotina ou numa sessão aberta fica fora da lista e c
 #### 8.7.5 Lote 5D: revisão estratégica
 
 - Opcional. A pessoa abre quando quiser ou escolhe ser lembrada a cada mês ou trimestre, por uma linha na Evolução. Sem contagem de atraso.
-- Percorre focos, objetivos e resultados do período e guarda uma nota curta, em um campo opcional do perfil. Sem schema novo e sem mudar o formato do backup. Antes de publicar, o ensaio confere que a versão anterior aceita e preserva esse campo; se não aceitar, a leitura sai numa versão antes da escrita.
+- Percorre focos, objetivos e resultados do período e guarda uma nota curta, em um campo opcional do perfil. Sem schema novo e sem mudar o formato do backup. Antes de publicar, o ensaio confere que a versão anterior aceita e preserva esse campo; se não aceitar, a leitura sai numa versão antes da escrita. **Conferido em 16/12:** o 5C abre o banco, grava no perfil, exporta e importa sem perder a nota nem o lembrete (`profile.strategicReview`), então leitura e escrita saem juntas.
 
 #### 8.7.6 Dados, volta e aceite
 
 Os lotes 5A a 5C não criam campo novo. Saldos e recibos não mudam em nenhum deles. Cada lote fecha com ida e volta contra a versão publicada, usando os builds reais e dados sintéticos.
 
-- [ ] Voltar depois de 3 semanas: ponto de partida claro, arrumação em lote e nenhuma contagem de atraso como culpa (C5)
-- [ ] Dividir em passo menor sem sair da tela, com o próximo passo visível no Hoje
-- [ ] A revisão semanal passa por focos, objetivos, projetos e capacidade, e retoma no mesmo passo (C6)
-- [ ] Esforço, progresso e resultado separados por projeto, objetivo e foco, sem ver o jogo
-- [ ] Revisão estratégica opcional, sem cobrança
+- [x] Voltar depois de 3 semanas: ponto de partida claro, arrumação em lote e nenhuma contagem de atraso como culpa (C5)
+- [x] Dividir em passo menor sem sair da tela, com o próximo passo visível no Hoje
+- [x] A revisão semanal passa por focos, objetivos, projetos e capacidade, e retoma no mesmo passo (C6)
+- [x] Esforço, progresso e resultado separados por projeto, objetivo e foco, sem ver o jogo
+- [x] Revisão estratégica opcional, sem cobrança
 
 ## 9. Decisões técnicas ainda indispensáveis
 
@@ -935,7 +935,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143) e 5B (#144), publicados em 16/12, 5C (#145) e 5D, que a encerra quando publicado. A Fase 6 fecha o que ficou e roda as verificações pendentes da auditoria. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

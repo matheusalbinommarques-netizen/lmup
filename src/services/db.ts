@@ -53,6 +53,8 @@ export interface Profile {
   lifeWheel?: import('./lifeWheelService').LifeWheelState;
   /** Revisão semanal (lote 6a): histórico por semana revisada. */
   weeklyReview?: import('./weeklyReview').WeeklyReviewState;
+  /** Revisão estratégica (lote 5D): notas curtas e o lembrete escolhido. */
+  strategicReview?: import('./strategicReview').StrategicReviewState;
   /** Chosen investment pointer; never reserves or moves balances. */
   investmentGoal?: { id: string; chosenAt: string };
   /** Camada de jogo (lote 4b); ausente = 'completa'. Só muda a exibição. */

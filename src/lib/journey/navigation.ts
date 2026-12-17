@@ -77,6 +77,7 @@ export function activeDestination(path: string): string | null {
       '/progresso',
       '/indicadores',
       '/revisao-semanal',
+      '/revisao-estrategica',
     ])
   )
     return '/evolucao';

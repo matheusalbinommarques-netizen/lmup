@@ -37,7 +37,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 const route =
-  /^\/(?:$|missoes\/?$|sessao\/?$|sessoes\/?$|(?:ocorrencia|executar)\/mission(?::|%3A)\d+(?::|%3A)(?:once|\d{4}-\d{2}-\d{2})\/?$|mundo(?:\/campanha)?\/?$|aposentos\/?$|acampamento\/?$|progresso\/?$|indicadores\/?$|evolucao\/?$|revisao-semanal\/?$|roda\/?$|config\/?$|refugio(?:\/acampamento)?\/?$|aventura\/?$|bestiario\/?$|inventario\/?$|loja\/?$|trofeus\/?$|perfil\/?$|santuario\/?$|revisoes\/?$|cla\/?$|arquivo\/missoes\/?$|laboratorio\/?$|(?:missao|projetos)\/\d+\/?$|projetos\/?$)/;
+  /^\/(?:$|missoes\/?$|sessao\/?$|sessoes\/?$|(?:ocorrencia|executar)\/mission(?::|%3A)\d+(?::|%3A)(?:once|\d{4}-\d{2}-\d{2})\/?$|mundo(?:\/campanha)?\/?$|aposentos\/?$|acampamento\/?$|progresso\/?$|indicadores\/?$|evolucao\/?$|revisao-(?:semanal|estrategica)\/?$|roda\/?$|config\/?$|refugio(?:\/acampamento)?\/?$|aventura\/?$|bestiario\/?$|inventario\/?$|loja\/?$|trofeus\/?$|perfil\/?$|santuario\/?$|revisoes\/?$|cla\/?$|arquivo\/missoes\/?$|laboratorio\/?$|(?:missao|projetos)\/\d+\/?$|projetos\/?$)/;
 async function storeArt(request, response) {
   try {
     if (
