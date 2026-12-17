@@ -11,7 +11,7 @@
   import { gameLayer } from '$services/gameLayer';
   import Button from '$lib/ui/Button.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
   import { newPlanId } from './planUndo';
   let {
     project = $bindable(),
@@ -30,6 +30,7 @@
     busy = $state(false),
     requestId = '';
   guardUpdates(() => open || busy);
+  warnUnsaved(() => open && !busy && !!reason.trim());
   $effect(() => {
     if (!project) return;
     reason = error = '';

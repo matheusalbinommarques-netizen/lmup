@@ -2,7 +2,7 @@
   // Avaliar resultado: a mesma ficha na página do objetivo e na revisão
   // semanal. Nada é deduzido do esforço; só grava o que a pessoa escolhe.
   import Button from '$lib/ui/Button.svelte';
-  import { guardUpdates } from '$lib/journey/guardUpdates';
+  import { guardUpdates, warnUnsaved } from '$lib/journey/guardUpdates';
   import { ASSESSMENTS, type Assessment, type Objective } from './objectives';
   import { storeError, updateObjective } from './store';
   const uid = $props.id();
@@ -27,11 +27,10 @@
     error = $state('');
   // Um valor só por ficha: repetir o envio não cria duas avaliações.
   const entryId = crypto.randomUUID();
-  guardUpdates(
-    () =>
-      saving ||
-      !!(assessment || value.trim() || note.trim() || adjustment.trim()),
-  );
+  const filled = () =>
+    !!(assessment || value.trim() || note.trim() || adjustment.trim());
+  guardUpdates(() => saving || filled());
+  warnUnsaved(() => !saving && filled());
   async function save(event: SubmitEvent) {
     event.preventDefault();
     if (saving) return;

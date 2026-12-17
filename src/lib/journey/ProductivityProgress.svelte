@@ -104,8 +104,8 @@
       >{#each report.monthly as month (month.month)}<p>
           {formatCalendarMonth(month.month)}: {countLabel(
             month.completed,
-            'ocorrência concluída',
-            'ocorrências concluídas',
+            'conclusão',
+            'conclusões',
           )}.
         </p>{/each}
       {#each report.weekly as point (point.from)}<div class="trend">

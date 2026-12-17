@@ -120,7 +120,7 @@
       },
       error: () =>
         (error =
-          'Não foi possível carregar sua jornada. Seus dados foram preservados.'),
+          'Não foi possível carregar o seu dia. Seus dados foram preservados.'),
     });
     const update = () => (now = new Date());
     const sync = (event: StorageEvent) => {
@@ -824,7 +824,7 @@
       error =
         cause instanceof Error
           ? cause.message
-          : 'Não foi possível abrir a ocorrência.';
+          : 'Não foi possível abrir a missão.';
     } finally {
       busy = false;
     }
@@ -853,8 +853,7 @@
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
       <span class="undo-text"
-        >“{lastDone.title}” concluída.{#if lastReward && $gameLayer !== 'desligada'}
-          +{lastReward.xp} XP{#if $gameLayer === 'completa'}
+        >“{lastDone.title}” concluída.{#if lastReward && $gameLayer !== 'desligada'}{` +${lastReward.xp} XP`}{#if $gameLayer === 'completa'}
             · +{lastReward.gold} Ouro{/if}{/if}</span
       >
       {#if $gameLayer !== 'desligada'}<a href="/progresso"
@@ -869,7 +868,7 @@
       >
     </div>{/if}
   {#if actionError}<p class="journey-error" role="alert">{actionError}</p>{/if}
-  {#if !data}<p role="status">Abrindo sua jornada…</p>{:else}
+  {#if !data}<p role="status">Abrindo o seu dia…</p>{:else}
     <header class="journey-heading today-hero">
       <img
         src={paintings.vedria}
@@ -942,8 +941,9 @@
               {#if nearer}<p class="next-nearer">
                   {nearerText(nearer, today)}
                 </p>{/if}{:else}<p>
-                Escolha uma missão curta, de poucos minutos, para abrir sua
-                jornada de hoje.
+                {planned.length
+                  ? 'Tudo o que estava no plano de hoje foi concluído.'
+                  : 'Pode ser algo curto, de poucos minutos.'}
               </p>{/if}
           </div>
           {#if next}<Button

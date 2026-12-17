@@ -310,7 +310,9 @@
                   )}</strong
                 ><span
                   >{view.projects.length
-                    ? `Concluídas em ${view.progress.projectsTouched} dos ${view.projects.length} projetos ativos.`
+                    ? view.projects.length === 1
+                      ? 'Concluídas no projeto ativo.'
+                      : `Concluídas em ${view.progress.projectsTouched} dos ${view.projects.length} projetos ativos.`
                     : 'Nenhum projeto ativo agora.'}</span
                 >
               </dd>

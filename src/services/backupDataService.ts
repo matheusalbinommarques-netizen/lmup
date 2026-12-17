@@ -1,3 +1,4 @@
+import { eachRow, refuseBackup } from './backupErrors';
 import { validateCampSettlement } from '$lib/camp/cinematic/settlementState';
 import { validateCampPreview } from '$lib/camp/cinematic/state';
 import {
@@ -72,9 +73,7 @@ export interface JourneyBackup {
   data: { profile: Profile | null; [name: string]: unknown };
 }
 
-function fail(message: string): never {
-  throw new Error(`Backup inválido: ${message}`);
-}
+const fail: (message: string) => never = refuseBackup;
 function calendar(value: unknown, label: string) {
   if (value == null) return;
   if (typeof value !== 'string' && !(value instanceof Date))
@@ -389,7 +388,7 @@ export function validateBackup(input: unknown): JourneyBackup {
     )
       fail('companheiro ativo não encontrado.');
   }
-  for (const area of lists.areas) {
+  for (const area of eachRow('areas', lists.areas)) {
     text(area.nome, 'areas.nome', MAX_BACKUP_TITLE);
     if (area.descricao != null && typeof area.descricao !== 'string')
       fail('descrição de área inválida.');
@@ -402,7 +401,7 @@ export function validateBackup(input: unknown): JourneyBackup {
   }
   const areaIds = new Set([0, ...lists.areas.map((row) => row.id)]);
   const projectIds = new Set(lists.projects.map((row) => row.id));
-  for (const task of lists.tasks) {
+  for (const task of eachRow('tasks', lists.tasks)) {
     if (task.iconKey != null && !isTaskIconKey(task.iconKey))
       fail('ícone de missão inválido.');
     text(task.title, 'tasks.title', MAX_BACKUP_TITLE);
@@ -546,7 +545,7 @@ export function validateBackup(input: unknown): JourneyBackup {
     for (const key of ['completedAt', 'updatedAt', 'reviewStartedAt'])
       date(task[key], `tasks.${key}`, true);
   }
-  for (const project of lists.projects) {
+  for (const project of eachRow('projects', lists.projects)) {
     text(project.name, 'projects.name', MAX_BACKUP_TITLE);
     date(project.createdAt, 'projects.createdAt');
     if (
@@ -648,7 +647,7 @@ export function validateBackup(input: unknown): JourneyBackup {
         note(outcome[key], 2000, 'resultado do projeto');
     }
   }
-  for (const pet of lists.companions) {
+  for (const pet of eachRow('companions', lists.companions)) {
     text(pet.name, 'companions.name');
     if (pet.careHistory != null) {
       if (!Array.isArray(pet.careHistory) || pet.careHistory.length > 10000)
@@ -683,7 +682,7 @@ export function validateBackup(input: unknown): JourneyBackup {
       fail('desbloqueio de companheiro inválido.');
   }
   for (const name of ['inventory', 'shopItems'])
-    for (const row of lists[name]) {
+    for (const row of eachRow(name, lists[name])) {
       text(row.key, `${name}.key`);
       text(row.name, `${name}.name`);
       if (
@@ -700,7 +699,7 @@ export function validateBackup(input: unknown): JourneyBackup {
       if (name === 'shopItems') integer(row.price, 'shopItems.price');
       else if (typeof row.owned !== 'boolean') fail('posse de item inválida.');
     }
-  for (const row of lists.ownedShopItems) {
+  for (const row of eachRow('ownedShopItems', lists.ownedShopItems)) {
     integer(row.itemId, 'ownedShopItems.itemId', 1);
     date(row.acquiredAt, 'ownedShopItems.acquiredAt');
     if (typeof row.equipped !== 'boolean') fail('equipamento inválido.');
@@ -711,14 +710,14 @@ export function validateBackup(input: unknown): JourneyBackup {
     lists.ownedShopItems.length
   )
     fail('itens comprados duplicados.');
-  for (const item of lists.items) {
+  for (const item of eachRow('items', lists.items)) {
     text(item.titulo, 'items.titulo');
     if (item.xp != null) integer(item.xp, 'items.xp');
   }
   const events = lists.activityEvents;
   const byId = new Map(events.map((event) => [event.id, event]));
   const sequence = new Set<number>();
-  for (const event of events) {
+  for (const event of eachRow('activityEvents', events)) {
     if (
       !['task', 'review', 'project', 'adjustment', 'reversal'].includes(
         event.kind,
@@ -855,7 +854,7 @@ export function validateBackup(input: unknown): JourneyBackup {
     if (occurrences.has(key)) fail('ocorrência com recompensas duplicadas.');
     occurrences.add(key);
   }
-  for (const task of lists.tasks) {
+  for (const task of eachRow('tasks', lists.tasks)) {
     if (
       task.lastOccurrenceDate != null &&
       !events.some(
@@ -890,7 +889,7 @@ export function validateBackup(input: unknown): JourneyBackup {
     if (!reversals.some((reversal) => reversal.sourceEventId === event.id))
       fail('evento estornado sem registro de reversão.');
   const logged = new Set<string>();
-  for (const log of lists.xpLogs) {
+  for (const log of eachRow('xpLogs', lists.xpLogs)) {
     date(log.date, 'xpLogs.date');
     if (!Number.isSafeInteger(log.amount))
       fail('quantidade de XP do histórico inválida.');
@@ -909,7 +908,7 @@ export function validateBackup(input: unknown): JourneyBackup {
   }
   if (events.some((event) => !logged.has(event.id)))
     fail('evento sem histórico de XP.');
-  for (const task of lists.tasks)
+  for (const task of eachRow('tasks', lists.tasks))
     if (task.completionEventId != null) {
       const event = byId.get(task.completionEventId);
       if (
@@ -921,7 +920,7 @@ export function validateBackup(input: unknown): JourneyBackup {
       )
         fail('conclusão não corresponde à missão.');
     }
-  for (const project of lists.projects)
+  for (const project of eachRow('projects', lists.projects))
     if (project.rewardEventId != null) {
       const event = byId.get(project.rewardEventId);
       if (

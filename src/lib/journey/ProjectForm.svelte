@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
   import { untrack } from 'svelte';
   import { db, type Area, type HeroProject } from '$services/db';
   import { saveHeroProject } from '$services/projectService';
@@ -38,6 +38,12 @@
   let revision = 0,
     requestId = '';
   guardUpdates(() => open || busy);
+  const draft = () =>
+    JSON.stringify([name, vision, target, area, $state.snapshot(stages)]);
+  let draftBefore = '';
+  warnUnsaved(
+    () => open && !busy && (draft() !== draftBefore || extra !== extraBefore),
+  );
   $effect(() => {
     if (open)
       untrack(() => {
@@ -81,6 +87,7 @@
         revision = project?.revision ?? 0;
         requestId = crypto.randomUUID();
         error = '';
+        draftBefore = draft();
       });
   });
   async function save(event: SubmitEvent) {

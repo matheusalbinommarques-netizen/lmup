@@ -1,3 +1,4 @@
+import { eachRow, refuseBackup } from './backupErrors';
 import { calendarDate } from './calendar';
 import {
   occurrenceDue,
@@ -18,7 +19,7 @@ export const PRODUCTIVITY_TABLES = [
 ];
 type Row = Record<string, any>;
 function requireValue(ok: unknown, message: string): asserts ok {
-  if (!ok) throw new Error(`Backup inválido: ${message}.`);
+  if (!ok) refuseBackup(message);
 }
 function resources(value: Row) {
   requireValue(
@@ -41,7 +42,7 @@ export function validateProductivityBackup(
   // pessoa corrigir (invalidPlanningTasks); recusar o arquivo inteiro faria
   // o backup não voltar. Ocorrências, saldos e recibos seguem estritos; o
   // aviso da importação conta esses cadastros (inspectJourneyBackup).
-  for (const row of lists.occurrences) {
+  for (const row of eachRow('occurrences', lists.occurrences)) {
     requireValue(tasks.has(row.taskId), 'ocorrência sem missão');
     if (row.supersededBy !== undefined)
       requireValue(
@@ -163,7 +164,7 @@ export function validateProductivityBackup(
   }
   const bound = new Set<number>();
   const areaIds = new Set([0, ...lists.areas.map((area) => area.id)]);
-  for (const area of lists.areas) {
+  for (const area of eachRow('areas', lists.areas)) {
     if (area.archived !== undefined)
       requireValue(
         typeof area.archived === 'boolean',
@@ -177,7 +178,7 @@ export function validateProductivityBackup(
         'mesclagem de área inválida',
       );
   }
-  for (const row of lists.routines) {
+  for (const row of eachRow('routines', lists.routines)) {
     if (row.mergedInto !== undefined)
       requireValue(
         row.status === 'archived' &&
@@ -239,7 +240,7 @@ export function validateProductivityBackup(
       );
     }
   }
-  for (const task of lists.tasks)
+  for (const task of eachRow('tasks', lists.tasks))
     if (task.routineId)
       requireValue(
         routines
@@ -247,7 +248,7 @@ export function validateProductivityBackup(
           ?.entries.some((entry: Row) => entry.taskId === task.id),
         'vínculo com rotina inválido',
       );
-  for (const row of lists.planVersions)
+  for (const row of eachRow('planVersions', lists.planVersions))
     requireValue(
       tasks.has(row.taskId) &&
         calendarDate(row.effectiveFrom) &&
@@ -255,7 +256,7 @@ export function validateProductivityBackup(
         Number.isFinite(Date.parse(row.recordedAt)),
       'versão de planejamento inválida',
     );
-  for (const row of lists.executionRecords) {
+  for (const row of eachRow('executionRecords', lists.executionRecords)) {
     if (row.source !== undefined)
       requireValue(
         ['individual', 'session'].includes(row.source),
@@ -309,7 +310,10 @@ export function validateProductivityBackup(
     );
   }
   let active = 0;
-  for (const row of lists.savedMissionSessions) {
+  for (const row of eachRow(
+    'savedMissionSessions',
+    lists.savedMissionSessions,
+  )) {
     if (row.closedAt !== undefined || row.closedReason !== undefined)
       requireValue(
         row.status === 'ended' &&
@@ -349,8 +353,9 @@ export function validateProductivityBackup(
       )
       .flatMap((event) => event.awardedStages),
   );
-  for (const event of [...lists.activityEvents].sort(
-    (a, b) => a.sequence - b.sequence,
+  for (const event of eachRow(
+    'activityEvents',
+    [...lists.activityEvents].sort((a, b) => a.sequence - b.sequence),
   )) {
     requireValue(
       new Set(event.awardedStages).size === event.awardedStages.length,
@@ -455,7 +460,7 @@ export function validateProductivityBackup(
     (profile?.ecoGoldClaimedUpToStage ?? 1) >= protectedStage,
     'marco protegido foi removido',
   );
-  for (const row of lists.occurrences) {
+  for (const row of eachRow('occurrences', lists.occurrences)) {
     const due = { xp: 0, gold: 0, food: 0 };
     for (const event of lists.activityEvents.filter(
       (entry) => entry.occurrenceId === row.id,
@@ -475,8 +480,11 @@ export function validateProductivityBackup(
     );
   }
   const awardedProgress = new Set<string>();
-  for (const event of lists.activityEvents.filter(
-    (row) => row.occurrenceId && row.kind === 'task',
+  for (const event of eachRow(
+    'activityEvents',
+    lists.activityEvents.filter(
+      (row) => row.occurrenceId && row.kind === 'task',
+    ),
   )) {
     const requestId = event.id.replace(/^progress:/, '');
     const record = lists.executionRecords.find((row) => row.id === requestId);
@@ -493,7 +501,7 @@ export function validateProductivityBackup(
       debt[key] >= 0 && debt[key] === (profile?.rewardDebt?.[key] ?? 0),
       'débito difere do histórico',
     );
-  for (const row of lists.achievementReceipts)
+  for (const row of eachRow('achievementReceipts', lists.achievementReceipts))
     requireValue(
       Number.isFinite(Date.parse(row.earnedAt)) &&
         (!row.invalidatedAt || Number.isFinite(Date.parse(row.invalidatedAt))),

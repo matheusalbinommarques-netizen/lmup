@@ -68,7 +68,7 @@
       year: 'numeric',
     });
 
-  // Radar geometry: 10 axes, 0–10 scale; unrated axes are drawn hollow at 0.
+  // Radar geometry: 10 axes, 0–10 scale; an unrated axis has no point, only its label.
   const SIZE = 320,
     C = SIZE / 2,
     R = 118;
@@ -192,20 +192,13 @@
             />{/each}
           {#if ratedCount >= 3}<polygon class="area" points={polygon} />{/if}
           {#each rows as row, i (row.key)}
-            {@const [x, y] = point(i, row.rating ?? 0)}
             {@const [lx, ly] = labelPos(i)}
-            <circle
-              class="dot"
-              class:empty={row.rating === null}
-              cx={x}
-              cy={y}
-              r="5"
-              ><title
-                >{row.label}: {row.rating === null
-                  ? 'sem avaliação'
-                  : `${row.rating}/10`}</title
-              ></circle
-            >
+            {#if row.rating !== null}{@const [x, y] = point(
+                i,
+                row.rating,
+              )}<circle class="dot" cx={x} cy={y} r="5"
+                ><title>{row.label}: {row.rating}/10</title></circle
+              >{/if}
             <text
               class="label"
               class:focus={!!row.focus}
@@ -281,8 +274,15 @@
                 type="checkbox"
                 checked={!!row.focus}
                 disabled={busy}
-                onchange={(event) =>
-                  run(() => setFocus(row.key, event.currentTarget.checked))}
+                onchange={(event) => {
+                  const on = event.currentTarget.checked;
+                  void run(
+                    () => setFocus(row.key, on),
+                    on
+                      ? `${row.label} está em foco.`
+                      : `${row.label} saiu do foco.`,
+                  );
+                }}
               />Em foco</label
             >
           </div>
@@ -308,7 +308,9 @@
             {row.areas.length
               ? `Áreas: ${row.areas.map((area) => area.nome).join(', ')}`
               : 'Nenhuma área ligada a esta parte da vida.'}
-            · {row.activeDays} dias com ação nos últimos 30
+            {row.areas.length
+              ? ` · ${countLabel(row.activeDays, 'dia', 'dias')} com ação nos últimos 30`
+              : ''}
           </p>
           {#if row.routines.length}<p class="domain-meta">
               Rotinas: {row.routines.join(', ')}
@@ -353,8 +355,11 @@
                 class="unlink"
                 disabled={busy}
                 aria-label={`Desligar ${area.nome} de ${row.label}`}
-                onclick={() => run(() => setAreaDomain(area.id, null))}
-                >{area.nome} ✕</button
+                onclick={() =>
+                  run(
+                    () => setAreaDomain(area.id, null),
+                    `${area.nome} desligada de ${row.label}.`,
+                  )}>{area.nome} ✕</button
               >{/each}
           </div>
         </li>
@@ -482,10 +487,6 @@
     fill: #e8ad57;
     stroke: #061115;
     stroke-width: 2;
-  }
-  .dot.empty {
-    fill: #061115;
-    stroke: #8c9a94;
   }
   .label {
     fill: #c3cabd;

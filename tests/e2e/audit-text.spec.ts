@@ -11,12 +11,12 @@ test('A04: indicadores apresentam meses, singular e datas acessíveis em portugu
     .getByText('Tendências semanais, mensais e horários', { exact: true })
     .click();
   await expect(
-    report.getByText('outubro de 2026: 1 ocorrência concluída.', {
+    report.getByText('outubro de 2026: 1 conclusão.', {
       exact: true,
     }),
   ).toBeVisible();
   await expect(
-    report.getByText('novembro de 2026: 2 ocorrências concluídas.', {
+    report.getByText('novembro de 2026: 2 conclusões.', {
       exact: true,
     }),
   ).toBeVisible();

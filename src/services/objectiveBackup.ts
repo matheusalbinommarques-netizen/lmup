@@ -3,6 +3,7 @@
 // existe mais e objetivo cuja área sumiu (como o PRD-090) e os conta no aviso.
 // A versão de schema 6 abre o banco 7 e não conhece objetivos: pode apagar a
 // área ou o item de um objetivo sem atualizar o vínculo.
+import { eachRow, refuseBackup } from './backupErrors';
 import { calendarDate } from './calendar';
 import {
   ASSESSMENTS,
@@ -17,9 +18,7 @@ import {
 type Row = Record<string, any>;
 const BACKUP_NAME_LIMIT = 1000;
 
-function fail(message: string): never {
-  throw new Error(`Backup inválido: ${message}`);
-}
+const fail: (message: string) => never = refuseBackup;
 function requireThat(condition: unknown, message: string) {
   if (!condition) fail(message);
 }
@@ -42,7 +41,7 @@ const optionalNumber = (value: unknown) =>
 
 export function validateObjectivesBackup(lists: Record<string, Row[]>) {
   const objectiveIds = new Set<string>();
-  for (const row of lists.objectives) {
+  for (const row of eachRow('objectives', lists.objectives)) {
     requireThat(
       isText(row.name, BACKUP_NAME_LIMIT) && row.name.trim(),
       'objetivo sem nome válido.',
@@ -116,7 +115,7 @@ export function validateObjectivesBackup(lists: Record<string, Row[]>) {
     objectiveIds.add(row.id);
   }
   const targets = new Set<string>();
-  for (const link of lists.objectiveLinks) {
+  for (const link of eachRow('objectiveLinks', lists.objectiveLinks)) {
     requireThat(
       objectiveIds.has(link.objectiveId),
       'vínculo para objetivo inexistente.',
@@ -136,7 +135,7 @@ export function validateObjectivesBackup(lists: Record<string, Row[]>) {
     targets.add(key);
     requireThat(isDate(link.createdAt), 'data de vínculo inválida.');
   }
-  for (const review of lists.objectiveReviews) {
+  for (const review of eachRow('objectiveReviews', lists.objectiveReviews)) {
     requireThat(
       objectiveIds.has(review.objectiveId),
       'avaliação de objetivo inexistente.',

@@ -101,7 +101,7 @@
   title={targetSession ? 'Adicionar missões à sessão' : 'Executar uma seleção'}
   description={targetSession
     ? 'As atividades entram no fim da fila. A atividade atual e seu progresso continuam preservados.'
-    : 'Selecione ocorrências disponíveis hoje. Elas abrem na tela de execução, na ordem do Dia; nenhuma data muda.'}
+    : 'Selecione missões disponíveis hoje. Elas abrem na tela de execução, na ordem do Dia; nenhuma data muda.'}
   dismissible={!busy}
 >
   <label class="journey-label lmu-field"
@@ -145,11 +145,7 @@
   </div>
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   <p class="lmu-hint">
-    {countLabel(
-      selected.length,
-      'ocorrência selecionada',
-      'ocorrências selecionadas',
-    )} ·
+    {countLabel(selected.length, 'missão selecionada', 'missões selecionadas')} ·
     <a href="/missoes?view=sessions">Ver sessões ativas</a>
   </p>
   <div class="journey-actions">

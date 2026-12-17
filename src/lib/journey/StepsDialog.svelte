@@ -6,7 +6,7 @@
   import { MAX_NEW_STEPS, splitTask, undoSplit } from '$services/taskSteps';
   import Button from '$lib/ui/Button.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
   import { newPlanId, type PlanUndo } from './planUndo';
   let {
     task = $bindable(),
@@ -25,6 +25,7 @@
     error = $state(''),
     busy = $state(false);
   guardUpdates(() => open || busy);
+  warnUnsaved(() => open && !busy && drafts.some((text) => text.trim()));
   $effect(() => {
     if (!task) return;
     drafts = [''];

@@ -5,7 +5,7 @@
   import { isDropped, saveProjectOutcome } from '$services/projectCycle';
   import type { Objective } from '$lib/objectives/objectives';
   import Button from '$lib/ui/Button.svelte';
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
   let { project, objective }: { project: HeroProject; objective?: Objective } =
     $props();
   let editing = $state(false),
@@ -15,6 +15,14 @@
     error = $state(''),
     busy = $state(false);
   guardUpdates(() => editing || busy);
+  warnUnsaved(
+    () =>
+      editing &&
+      !busy &&
+      (result !== (project.outcome?.result ?? '') ||
+        learned !== (project.outcome?.learned ?? '') ||
+        reason !== (project.outcome?.reason ?? '')),
+  );
   const dropped = $derived(isDropped(project));
   const notes = $derived(
     (dropped

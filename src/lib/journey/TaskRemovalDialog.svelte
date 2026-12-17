@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countLabel } from '$lib/plural';
   import { gameLayer } from '$services/gameLayer';
   import type { Task } from '$services/db';
   import {
@@ -82,58 +83,69 @@
       Conferindo histórico e vínculos…
     </p>{/if}
   {#if preview}
-    <h3>{preview.title}</h3>
-    {#if mode === 'delete'}
-      {#if !preview.canDelete}<p role="alert">
-          Missões de história não podem ser excluídas definitivamente.
-        </p>{:else}
+    <div class="removal">
+      <h3>{preview.title}</h3>
+      {#if mode === 'delete'}
+        {#if !preview.canDelete}<p role="alert">
+            Missões de história não podem ser excluídas definitivamente.
+          </p>{:else}
+          <p>
+            A missão, os passos, as notas e o progresso dela serão apagados{preview.occurrences
+              ? `, junto com ${countLabel(preview.occurrences, 'dia planejado', 'dias planejados')}`
+              : ''}. <strong>Não dá para desfazer.</strong>
+          </p>
+          <p>
+            {$gameLayer === 'desligada'
+              ? 'Os totais continuam certos: as conclusões ficam contadas, sem o nome da missão.'
+              : 'XP, ouro, comida e níveis não mudam: as conclusões ficam contadas, sem o nome da missão.'}
+          </p>
+          <details>
+            <summary>O que mais acontece</summary>
+            <ul>
+              <li>
+                Ela sai das rotinas e sessões; as outras atividades continuam.
+              </li>
+              <li>
+                {countLabel(
+                  preview.receipts,
+                  'registro de conclusão fica',
+                  'registros de conclusão ficam',
+                )} sem título, notas ou vínculo.
+              </li>
+              <li>As cópias locais de recuperação são limpas.</li>
+              <li>
+                Importar um backup antigo nesta instalação não traz a missão de
+                volta.
+              </li>
+              <li>O app não apaga arquivos que você já exportou.</li>
+            </ul>
+          </details>{/if}
+      {:else}
         <p>
-          O cadastro, a descrição, os passos, as notas e o progresso pessoal
-          serão apagados definitivamente, incluindo {preview.occurrences} ocorrências.
-          Os vínculos desta missão com rotinas e sessões serão removidos; as demais
-          atividades serão preservadas.
+          Esta missão será arquivada e sairá das atividades ativas. Seu
+          histórico{$gameLayer === 'desligada'
+            ? ' e as notas serão preservados'
+            : ', notas, XP e recompensas serão preservados'}. Dá para restaurar
+          depois em Missões (menu ⋯ › Arquivadas).
         </p>
-        <p>
-          {$gameLayer === 'desligada'
-            ? `${preview.receipts} registros de conclusão serão mantidos sem título, notas ou vínculo com a missão, para os totais continuarem certos.`
-            : `${preview.receipts} recibos contábeis serão mantidos sem título, notas ou vínculo com a missão para preservar XP, ouro, comida, níveis e saldos. Não haverá recompensa nem estorno.`}
-        </p>
-        <p>
-          As cópias locais de recuperação também serão limpas. Um registro de
-          exclusão impedirá que esta missão reapareça ao restaurar backups nesta
-          instalação. Arquivos exportados anteriormente não podem ser apagados
-          pelo aplicativo.
-        </p>
-        <p>
-          <strong>Esta ação é irreversível.</strong> O histórico pessoal da missão
-          não poderá ser recuperado por esse fluxo.
-        </p>{/if}
-    {:else}
-      <p>
-        Esta missão será arquivada e sairá das atividades ativas. Seu histórico{$gameLayer ===
-        'desligada'
-          ? ' e as notas serão preservados'
-          : ', notas, XP e recompensas serão preservados'}. Dá para restaurar
-        depois em Missões (menu ⋯ › Arquivadas).
+        <ul>
+          {#each preview.reasons as reason (reason)}<li>{reason}</li>{/each}
+        </ul>
+        {#if preview.routines || preview.sessions}<p>
+            Ela sairá das sequências ativas de rotinas e sessões. Registros
+            anteriores continuam guardados. Uma rotina que ficar vazia será
+            pausada.
+          </p>{/if}
+        {#if preview.project}<p>
+            O vínculo com o projeto permanece no histórico. Arquivar não conclui
+            o projeto nem concede ou estorna bônus.
+          </p>{/if}
+        <p>Você poderá consultar a missão em Arquivadas.</p>
+      {/if}
+      <p class="lmu-hint">
+        Tirar de hoje ou de uma sessão é outra ação e não apaga a missão.
       </p>
-      <ul>
-        {#each preview.reasons as reason (reason)}<li>{reason}</li>{/each}
-      </ul>
-      {#if preview.routines || preview.sessions}<p>
-          Ela sairá das sequências ativas de rotinas e sessões. Registros
-          anteriores continuam guardados. Uma rotina que ficar vazia será
-          pausada.
-        </p>{/if}
-      {#if preview.project}<p>
-          O vínculo com o projeto permanece no histórico. Arquivar não conclui o
-          projeto nem concede ou estorna bônus.
-        </p>{/if}
-      <p>Você poderá consultar a missão em Arquivadas.</p>
-    {/if}
-    <p class="lmu-hint">
-      Tirar de hoje ou remover de uma sessão são ações separadas e mantêm o
-      cadastro ativo.
-    </p>
+    </div>
     <div class="journey-actions">
       <Button
         variant={mode === 'delete' ? 'danger' : 'secondary'}
@@ -153,3 +165,20 @@
       >Fechar</Button
     >{/if}
 </Dialog>
+
+<style>
+  .removal {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .removal > :global(*) {
+    margin: 0;
+  }
+  .removal ul {
+    display: grid;
+    gap: 6px;
+    padding-left: 20px;
+    list-style: disc;
+  }
+</style>

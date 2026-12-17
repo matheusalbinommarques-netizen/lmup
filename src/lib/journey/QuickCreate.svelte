@@ -1,7 +1,7 @@
 <script lang="ts">
   import { gameLayer } from '$services/gameLayer';
   import '$lib/rpg-theme.css';
-  import { guardUpdates } from './guardUpdates';
+  import { guardUpdates, warnUnsaved } from './guardUpdates';
   import type { MissionStarter } from '$lib/content/experience';
   import { untrack, tick } from 'svelte';
   import type { MissedPolicy, Task, TaskRecurrence } from '$services/db';
@@ -178,6 +178,7 @@
   let requestId = $state('');
   let definitionRevision = 0;
   guardUpdates(() => open || busy);
+  warnUnsaved(() => open && !busy && changed.length > 0);
   $effect(() => {
     if (open)
       untrack(() => {

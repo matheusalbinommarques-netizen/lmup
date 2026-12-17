@@ -1,6 +1,7 @@
 <script lang="ts">
   // Prévia de objetivos: só o nome é obrigatório; o resto fica em "Mais
   // detalhes" e pode ser preenchido depois (profundidade opcional).
+  import { warnUnsaved } from '$lib/journey/guardUpdates';
   import { untrack } from 'svelte';
   import type { Area } from '$services/db';
   import type { Objective } from './objectives';
@@ -50,6 +51,10 @@
     ),
     details = $state(!startCompact),
     error = $state('');
+  const typed = () =>
+    JSON.stringify([name, reason, expected, criterion, deadline, unit, target]);
+  const typedBefore = typed();
+  warnUnsaved(() => typed() !== typedBefore);
   const number = (value: string) => {
     const parsed = Number(value.replace(',', '.'));
     return value.trim() && Number.isFinite(parsed) ? parsed : null;

@@ -18,12 +18,30 @@
   import Button from '$lib/ui/Button.svelte';
   import { downloadRawDatabase } from '$services/rawExport';
   import { dbConnection } from '$services/dbLifecycle';
+  import { liveQuery } from 'dexie';
+  import { db } from '$services/db';
+  import { protectStorageOnce } from '$services/storagePersistence';
   let { children }: { children: Snippet } = $props();
   let ready = $state(false);
   let failed = $state(false);
   let initialized = false;
   let failureMessage = $state('');
   let rawCopy = $state('');
+  // Com a primeira missão ou projeto, há o que proteger (PRD-039).
+  $effect(() => {
+    if (!ready) return;
+    const sub = liveQuery(
+      async () => (await db.tasks.count()) + (await db.projects.count()),
+    ).subscribe({
+      next: (count) => {
+        if (count) void protectStorageOnce();
+      },
+      error: () => {
+        /* O painel de Configurações ainda permite pedir. */
+      },
+    });
+    return () => sub.unsubscribe();
+  });
   // Sem abrir o app, o backup normal fica inacessível: a cópia bruta só lê
   // e guarda tudo como está (PRD-090).
   async function saveRawCopy() {

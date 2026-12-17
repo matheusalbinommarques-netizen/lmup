@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { countLabel } from '$lib/plural';
   import UpdateCenter from './UpdateCenter.svelte';
   import BackupReminder from './BackupReminder.svelte';
   import FolderBackup from './FolderBackup.svelte';
@@ -227,10 +228,7 @@
       importOpen = true;
     } catch (cause) {
       prepared = null;
-      error =
-        cause instanceof Error
-          ? cause.message
-          : 'Não foi possível ler o backup. Os dados atuais foram preservados.';
+      error = `${cause instanceof Error ? cause.message : 'Não foi possível ler o backup.'} Nada foi importado e seus dados atuais continuam como estavam. Tente outra cópia; antes de mexer no arquivo, exporte os dados atuais.`;
     } finally {
       busy = false;
       input.value = '';
@@ -325,8 +323,11 @@
         </p>
       </div>
       {#if data}<p>
-          {data.tasks} missões · {data.projects} projetos · {data.events} registros
-          de progresso.
+          {countLabel(data.tasks, 'missão', 'missões')} · {countLabel(
+            data.projects,
+            'projeto',
+            'projetos',
+          )} · {countLabel(data.events, 'registro', 'registros')} de progresso.
         </p>{/if}
       <p class="lmu-hint">
         {lastExport
@@ -505,7 +506,12 @@
                     : recovery.reason === 'migration-v6'
                       ? 'Antes da atualização dos dados (objetivos)'
                       : 'Migração do banco antigo'}</strong
-              ><span>{date(recovery.createdAt)} · {recovery.tasks} missões</span
+              ><span
+                >{date(recovery.createdAt)} · {countLabel(
+                  recovery.tasks,
+                  'missão',
+                  'missões',
+                )}</span
               >
             </li>{/each}
         </ul>
@@ -585,8 +591,11 @@
   >{#if prepared}<div class="collection-confirm">
       <p>Jornada de <strong>{prepared.summary.name}</strong>.</p>
       <p>
-        {prepared.summary.tasks} missões · {prepared.summary.projects} projetos ·
-        {prepared.summary.events} registros de progresso.
+        {countLabel(prepared.summary.tasks, 'missão', 'missões')} · {countLabel(
+          prepared.summary.projects,
+          'projeto',
+          'projetos',
+        )} · {countLabel(prepared.summary.events, 'registro', 'registros')} de progresso.
       </p>
       <p>
         XP acumulado: {prepared.backup.data.profile?.totalXpEarned ?? 0} · Ouro:
