@@ -19,7 +19,7 @@
   import type { Task } from '$services/db';
   import QuickCreate from './QuickCreate.svelte';
   import ReviewHistory from './ReviewHistory.svelte';
-  import { beforeNavigate, goto } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import {
     beginTask,
@@ -44,6 +44,7 @@
   import Card from '$lib/ui/Card.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import Icon from '$lib/ui/Icon.svelte';
+  import { MISSIONS_BACK, rememberBack } from './backLink';
   import { executionHref } from './dayQueue';
   import RecurrenceSection from './RecurrenceSection.svelte';
   import WaitingLine from './WaitingLine.svelte';
@@ -317,7 +318,7 @@
       if (task && ['active', 'paused'].includes(task.executionState ?? ''))
         await pauseTask(id);
       busy = false;
-      await goto('/missoes');
+      await goto(back.href);
     } catch (cause) {
       error =
         cause instanceof Error ? cause.message : 'Não foi possível pausar.';
@@ -397,6 +398,11 @@
       busy = false;
     }
   }
+  // "Voltar" devolve à tela de onde a missão foi aberta (PRD-056).
+  let back = $state(MISSIONS_BACK);
+  afterNavigate(({ from }) => {
+    back = rememberBack(id, from?.url);
+  });
   // Missão marcada para outro dia: traz para hoje e já abre a execução.
   const postponed = $derived(
     !!task?.plannedDate &&
@@ -429,15 +435,15 @@
     await queue;
     dirty = false;
     noteError = '';
-    await goto('/missoes');
+    await goto(back.href);
   }
 </script>
 
 <svelte:head><title>{task?.title ?? 'Missão'} · Level Me Up</title></svelte:head
 >
 <div class="journey-execution" class:compact>
-  {#if !sessionMode}<a class="journey-link" href="/missoes"
-      ><Icon name="back" size={18} />Voltar às missões</a
+  {#if !sessionMode}<a class="journey-link" href={back.href}
+      ><Icon name="back" size={18} />{back.label}</a
     >{/if}
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   {#if correctionNotice}<p role="status" class="journey-banner">
@@ -506,7 +512,7 @@
           href={'/ocorrencia/' + encodeURIComponent(occurrence.id)}
           >Consultar execução de {occurrence.originDate} →</a
         >{/each}
-      <a class="journey-link" href="/missoes">Voltar às missões →</a>
+      <a class="journey-link" href={back.href}>{back.label} →</a>
     </Card>
   {:else if finished}
     {#key event?.id}
@@ -710,7 +716,7 @@
           onclick={pause}
           ><Icon name="pause" size={18} />{!task ||
           !['active', 'paused'].includes(task.executionState ?? '')
-            ? 'Voltar às missões'
+            ? back.label
             : sessionMode
               ? 'Pausar e voltar às missões'
               : 'Pausar e voltar'}</Button
@@ -799,7 +805,9 @@
         {#if task.productivityVersion && !task.reviewEnabled}<Button
             disabled={busy || saves > 0 || dirty}
             onclick={openProgress}
-            >{finished ? 'Corrigir progresso' : 'Registrar parte'}</Button
+            >{finished
+              ? 'Corrigir progresso'
+              : 'Registrar o que já fiz'}</Button
           >{/if}
         <Button
           variant="secondary"

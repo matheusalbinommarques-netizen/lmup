@@ -30,7 +30,7 @@ test('exclusão de cadastro sem uso funciona offline e permanece após recarga',
     .getByRole('button', { name: 'Excluir definitivamente', exact: true })
     .click();
   const dialog = page.getByRole('dialog', {
-    name: 'Remover missão',
+    name: 'Excluir missão',
     exact: true,
   });
   await dialog

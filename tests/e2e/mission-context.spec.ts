@@ -55,7 +55,7 @@ async function action(page: Page, title: string, name: string) {
     .getByRole('dialog', { name: `Menu: Ações para ${title}`, exact: true })
     .getByRole('button', { name, exact: true })
     .click();
-  return page.getByRole('dialog', { name: 'Remover missão', exact: true });
+  return page.getByRole('dialog', { name: /^(Excluir|Arquivar) missão$/ });
 }
 
 test('concluir na Lista preserva URL, busca, aba e recompensa no contexto', async ({
@@ -183,7 +183,7 @@ test('execução individual iniciada em Hoje conclui e exclui sem mudar de pági
     .getByRole('button', { name: 'Excluir definitivamente', exact: true })
     .click();
   const dialog = page.getByRole('dialog', {
-    name: 'Remover missão',
+    name: 'Excluir missão',
     exact: true,
   });
   await dialog

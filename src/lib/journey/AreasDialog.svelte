@@ -17,6 +17,8 @@
   import IconPicker from '$lib/ui/IconPicker.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import { guardUpdates } from './guardUpdates';
+  import { DOMAINS, type DomainKey } from '$lib/content/domains';
+  import { setAreaDomain } from '$services/lifeWheelService';
   let {
     open = $bindable(false),
     snapshot,
@@ -100,6 +102,7 @@
     notice = $state('');
   let newIcon = $state<string | null>(null);
   let editIcon = $state<string | null>(null);
+  let editDomain = $state<DomainKey | ''>('');
   let generalExpected = $state<string | null | undefined>();
   let editing = $state<number | null>(null),
     rename = $state(''),
@@ -258,15 +261,25 @@
               event.preventDefault();
               void act(async () => {
                 await saveGeneralAreaIcon(editIcon, generalExpected);
+                if (editDomain !== (snapshot.profile?.generalAreaDomain ?? ''))
+                  await setAreaDomain(0, editDomain || null);
                 editing = null;
-              }, 'Ícone de Geral atualizado.');
+              }, 'Geral atualizada.');
             }}
           >
             <fieldset disabled={busy} class="area-icon-field">
               <IconPicker bind:value={editIcon} />
             </fieldset>
+            <label class="journey-label lmu-field"
+              >Parte da Roda da Vida (opcional)<select bind:value={editDomain}
+                ><option value="">Nenhuma</option
+                >{#each DOMAINS as domain (domain.key)}<option
+                    value={domain.key}>{domain.label}</option
+                  >{/each}</select
+              ></label
+            >
             <div class="journey-actions">
-              <Button type="submit" loading={busy}>Salvar ícone</Button>
+              <Button type="submit" loading={busy}>Salvar área</Button>
               <Button
                 variant="quiet"
                 disabled={busy}
@@ -278,13 +291,14 @@
           <Button
             variant="quiet"
             disabled={busy}
-            aria-label="Editar ícone de Geral"
+            aria-label="Editar Geral"
             onclick={() => {
               editing = 0;
               editIcon = snapshot.profile?.generalAreaIconKey ?? null;
               generalExpected = snapshot.profile?.generalAreaIconKey;
+              editDomain = snapshot.profile?.generalAreaDomain ?? '';
               removing = null;
-            }}>Editar ícone</Button
+            }}>Editar</Button
           >
         {/if}
         {@render overview(0, 'Geral')}
@@ -296,7 +310,16 @@
             onsubmit={(event) => {
               event.preventDefault();
               void act(async () => {
-                await saveArea(rename, area.id, editIcon, editDescription);
+                await saveArea(
+                  rename,
+                  area.id,
+                  editIcon,
+                  editDescription,
+                  // Só grava a parte da Roda quando ela mudou aqui.
+                  editDomain === (area.domain ?? '')
+                    ? undefined
+                    : editDomain || null,
+                );
                 editing = null;
               }, 'Área atualizada.');
             }}
@@ -317,6 +340,14 @@
             <fieldset disabled={busy} class="area-icon-field">
               <IconPicker bind:value={editIcon} />
             </fieldset>
+            <label class="journey-label lmu-field"
+              >Parte da Roda da Vida (opcional)<select bind:value={editDomain}
+                ><option value="">Nenhuma</option
+                >{#each DOMAINS as domain (domain.key)}<option
+                    value={domain.key}>{domain.label}</option
+                  >{/each}</select
+              ></label
+            >
             <div class="journey-actions">
               <Button type="submit" disabled={busy}>Salvar área</Button><Button
                 variant="quiet"
@@ -359,6 +390,7 @@
                 editing = area.id!;
                 rename = area.nome;
                 editIcon = area.iconKey ?? null;
+                editDomain = area.domain ?? '';
                 editDescription = area.descricao ?? '';
                 removing = null;
               }}>Editar</Button

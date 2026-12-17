@@ -110,7 +110,7 @@
     !!task?.recurrence && !!row && row.originDate !== today,
   );
   // Steps of today's mission are saved on each check (as before lote 3);
-  // only a past day's row keeps them on screen until "Registrar parte".
+  // only a past day's row keeps them on screen until "Registrar o que já fiz".
   const taskStepMode = $derived(
     legacy || (['steps', 'direct'].includes(method) && !oldDay),
   );
@@ -771,7 +771,7 @@
                 class="big desktop-only"
                 variant="secondary"
                 disabled={busy}
-                onclick={registerPart}>Registrar parte</Button
+                onclick={registerPart}>Registrar o que já fiz</Button
               >{/if}
             {#if next && queue.length}<Button
                 class="big desktop-only"
@@ -787,7 +787,7 @@
                   >{#if canPart}<Button
                       variant="quiet"
                       disabled={busy}
-                      onclick={registerPart}>Registrar parte</Button
+                      onclick={registerPart}>Registrar o que já fiz</Button
                     >{/if}{#if next && queue.length}<Button
                       variant="quiet"
                       disabled={busy}

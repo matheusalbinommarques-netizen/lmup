@@ -77,7 +77,11 @@
   }
 </script>
 
-<Dialog bind:open title="Remover missão" dismissible={!busy}>
+<Dialog
+  bind:open
+  title={mode === 'delete' ? 'Excluir missão' : 'Arquivar missão'}
+  dismissible={!busy}
+>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if !preview && busy}<p role="status">
       Conferindo histórico e vínculos…

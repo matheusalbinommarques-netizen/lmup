@@ -1417,10 +1417,12 @@
   }
   .organizer-toolbar {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     margin: 0 0 12px;
   }
   .organizer-primary-controls {
+    min-width: 0;
     display: flex;
     justify-content: space-between;
     gap: 10px;
@@ -1780,7 +1782,8 @@
     padding: 2px 6px;
     margin: 4px 0;
   }
-  @media (max-width: 600px) {
+  /* Cinco abas com ícone ao lado só cabem a partir daqui. */
+  @media (max-width: 760px) {
     .workspace-navigation {
       flex-wrap: wrap;
       gap: 8px;
@@ -1796,6 +1799,8 @@
       font-size: 0.8rem;
       white-space: nowrap;
     }
+  }
+  @media (max-width: 600px) {
     .history-period {
       padding: 12px;
       gap: 8px;

@@ -1,5 +1,6 @@
 import { db } from './db';
 import { isTaskIconKey } from '$lib/content/visualAssets';
+import { isDomainKey, type DomainKey } from '$lib/content/domains';
 
 /** Customize the implicit area without creating a second Geral or touching missions. */
 export async function saveGeneralAreaIcon(
@@ -40,7 +41,11 @@ export async function saveArea(
   id?: number,
   iconKey?: string | null,
   description?: string,
+  /** Parte da Roda da Vida; `undefined` deixa como está. */
+  domain?: DomainKey | null,
 ) {
+  if (domain != null && !isDomainKey(domain))
+    throw new Error('Escolha uma parte da Roda da lista.');
   if (iconKey != null && !isTaskIconKey(iconKey))
     throw new Error('Escolha um ícone da biblioteca disponível.');
   const nome = areaName(name);
@@ -74,6 +79,7 @@ export async function saveArea(
         nome,
         ...(description !== undefined ? { descricao: description.trim() } : {}),
         ...(iconKey !== undefined ? { iconKey, iconConflict: false } : {}),
+        ...(domain !== undefined ? { domain } : {}),
       });
       await db.productivityAudit.add({
         id: crypto.randomUUID(),
@@ -89,6 +95,7 @@ export async function saveArea(
       nome,
       iconKey: iconKey ?? null,
       ...(description !== undefined ? { descricao: description.trim() } : {}),
+      ...(domain !== undefined ? { domain } : {}),
     });
     await db.productivityAudit.add({
       id: crypto.randomUUID(),

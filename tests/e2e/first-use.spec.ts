@@ -164,7 +164,7 @@ test('jornada completa: áreas, horários e camada escolhida', async ({
     .check();
   await panel(page).getByRole('button', { name: 'Usar Completa' }).click();
   await expect(page.getByRole('status').first()).toContainText(
-    'ficam em Configurações',
+    'Áreas ficam em Missões; horários do dia e camada de jogo, em Configurações.',
   );
   await expect(panel(page)).toHaveCount(0);
   await expect(page.locator('.journey-card')).toBeVisible();

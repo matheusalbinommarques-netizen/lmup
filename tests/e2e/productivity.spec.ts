@@ -50,7 +50,7 @@ async function saveTime(page: Page, value: number, correction = false) {
     .setChecked(correction);
   await page
     .getByRole('button', {
-      name: correction ? 'Revisar correção' : 'Registrar parte',
+      name: correction ? 'Revisar correção' : 'Registrar o que já fiz',
       exact: true,
     })
     .click();

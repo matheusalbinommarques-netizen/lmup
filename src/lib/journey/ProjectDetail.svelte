@@ -391,7 +391,7 @@
               : 'Projeto arquivado'
             : project.status === 'pausado'
               ? 'Projeto pausado'
-              : 'Uma direção em construção'}
+              : 'Projeto em andamento'}
       </p>
       <h1>{project.name}</h1>
       <p>{formatCalendar(project.targetDate)}</p>
@@ -541,10 +541,11 @@
         <a href={`/missao/${task.id}`}>{task.title}</a>
         <p class="journey-task-meta">
           {#if task.reviewEnabled}{task.completed
-              ? 'Primeira conclusão registrada'
+              ? 'Concluída uma vez'
               : 'Próximo passo disponível'} · revisão recorrente{:else if repeats}Rotina,
-            contribui sem bloquear a conclusão{:else if doneTask}Primeira
-            conclusão registrada{:else}{hasDuration(task)
+            contribui sem bloquear a conclusão{:else if doneTask}Concluída{:else}{hasDuration(
+              task,
+            )
               ? minutesLabel(task.estimatedMinutes!)
               : 'sem duração, conta 15 min'} · {whenText(task)}{task.id ===
             nextFinite?.id

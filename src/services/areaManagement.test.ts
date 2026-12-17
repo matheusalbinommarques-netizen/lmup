@@ -194,3 +194,20 @@ it('repetir transferência para o destino atual não altera revisão ou gera nov
   expect(await db.tasks.get(id)).toEqual(before);
   expect(await db.productivityAudit.count()).toBe(audits);
 });
+
+it('guarda a parte da Roda junto com a área e não a apaga ao editar o resto', async () => {
+  const id = await saveArea('Estudos');
+  await saveArea('Estudos', id, undefined, undefined, 'knowledge');
+  expect((await db.areas.get(id))?.domain).toBe('knowledge');
+  await saveArea('Estudos e cursos', id, null, 'Descrição');
+  expect(await db.areas.get(id)).toMatchObject({
+    nome: 'Estudos e cursos',
+    domain: 'knowledge',
+  });
+  await saveArea('Estudos e cursos', id, undefined, undefined, null);
+  expect((await db.areas.get(id))?.domain).toBeNull();
+  await expect(
+    saveArea('Estudos', id, undefined, undefined, 'inexistente' as never),
+  ).rejects.toThrow('Escolha uma parte da Roda da lista.');
+  expect((await db.areas.get(id))?.nome).toBe('Estudos e cursos');
+});

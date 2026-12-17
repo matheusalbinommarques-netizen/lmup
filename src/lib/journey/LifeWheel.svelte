@@ -416,6 +416,7 @@
 <style>
   .life-wheel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     max-width: 1180px;
     margin: 0 auto;
@@ -428,7 +429,11 @@
     gap: 16px;
     flex-wrap: wrap;
   }
+  .wheel-heading > div {
+    min-width: 0;
+  }
   .wheel-heading h1 {
+    overflow-wrap: anywhere;
     margin: 0;
     font: 500 2.2rem var(--lmu-display, serif);
   }
@@ -439,7 +444,7 @@
   }
   .wheel-charts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: 16px;
   }
   .wheel-card {
@@ -542,11 +547,12 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 12px;
   }
   .domain-card {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     align-content: start;
     padding: 12px;
@@ -579,6 +585,7 @@
   }
   .intention {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     font-size: 0.82rem;
     color: #c3cabd;
@@ -601,12 +608,17 @@
   }
   .domain-meta a {
     color: #d6e2db;
+    text-decoration: underline;
   }
   .domain-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
+  }
+  .domain-actions > :global(*) {
+    min-width: 0;
+    max-width: 100%;
   }
   .unlink {
     border: 1px solid #5f6f6a66;

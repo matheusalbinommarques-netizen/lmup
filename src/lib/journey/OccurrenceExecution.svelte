@@ -426,7 +426,9 @@
         </div>
       {:else}<div class="journey-actions">
           <Button disabled={saving} onclick={prepare}
-            >{correction ? 'Revisar correção' : 'Registrar parte'}</Button
+            >{correction
+              ? 'Revisar correção'
+              : 'Registrar o que já fiz'}</Button
           ><Button
             variant="secondary"
             disabled={saving}

@@ -2025,11 +2025,21 @@
     .today-main {
       grid-template-columns: 1.6fr 1fr;
     }
+    /* O texto ocupa a linha e o botão desce: ao lado dele sobravam de 22 a
+       113 px, e o título quebrava letra por letra. */
     .next-mission {
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: start;
     }
-    .next-mission > .next-start {
-      margin-left: auto;
+    .next-mission > .next-copy {
+      grid-column: 2/4;
+    }
+    .next-mission .next-start {
+      grid-column: 2;
+    }
+    .next-mission :global(.context-trigger) {
+      grid-column: 3;
     }
   }
   @media (max-width: 760px) {
@@ -2096,21 +2106,10 @@
 
   @media (max-width: 760px) {
     .next-mission {
-      display: grid;
       grid-template-columns: 48px minmax(0, 1fr) auto;
-      align-items: start;
-    }
-    .next-mission > .next-copy {
-      grid-column: 2/4;
     }
     .next-mission > .next-copy h2 {
       font-size: 1.7rem;
-    }
-    .next-mission .next-start {
-      grid-column: 2;
-    }
-    .next-mission :global(.context-trigger) {
-      grid-column: 3;
     }
     .next-copy .gold-label {
       font-size: 1rem;

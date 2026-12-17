@@ -20,6 +20,7 @@
     week,
     taskId,
     title = 'Metas da semana',
+    level = 3,
     onplaced,
     onfail,
   }: {
@@ -30,6 +31,8 @@
     /** Só esta missão, na página dela. */
     taskId?: number;
     title?: string;
+    /** Nível do título na página em que aparece. */
+    level?: 2 | 3;
     onplaced: (text: string, undoId: string) => void;
     onfail: (text: string) => void;
   } = $props();
@@ -85,7 +88,9 @@
 
 {#if rows.length}<section class="week-goals" aria-labelledby={`${uid}-title`}>
     <div class="goals-head">
-      <h3 id={`${uid}-title`}>{title}</h3>
+      <svelte:element this={`h${level}`} class="goals-title" id={`${uid}-title`}
+        >{title}</svelte:element
+      >
       <span class="goals-range">{rangeLabel(week)}</span>
       {#if missing}<span class="goals-load"
           >{missing === 1
@@ -153,7 +158,7 @@
     align-items: baseline;
     gap: 2px 10px;
   }
-  h3 {
+  .goals-title {
     margin: 0;
     font-size: 0.95rem;
     font-weight: 600;
