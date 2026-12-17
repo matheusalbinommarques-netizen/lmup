@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
    * Barra de um dia: o que está planejado contra o tempo disponível. É só o
-   * desenho; o texto ao lado sempre diz o mesmo. O que passa do disponível
-   * fica hachurado depois da marca do limite, para não depender da cor.
+   * desenho; o texto ao lado sempre diz o mesmo. Com tempo informado, a barra
+   * vai até o disponível e para ali: o que passa fica no texto ao lado
+   * ("passa 3h42", "+3h42"), e a ponta da barra muda de cor.
    */
   let {
     planned,
@@ -21,17 +22,17 @@
     /** null = não informado: a barra não tem limite. */
     available?: number | null;
     reserve?: number;
-    /** Escala comum em minutos, para comparar dias. */
+    /** Escala comum em minutos, para comparar dias (o disponível de cada um). */
     scale?: number;
     thin?: boolean;
   } = $props();
   const sum = $derived(planned + add);
-  const max = $derived(Math.max(scale, sum, available ?? 0, 1));
+  const max = $derived(Math.max(scale, available ?? sum, 1));
   const at = (minutes: number) => `${(minutes / max) * 100}%`;
   const limit = $derived(available ?? Infinity);
 </script>
 
-<span class="meter" class:thin aria-hidden="true">
+<span class="meter" class:thin class:full={sum > limit} aria-hidden="true">
   {#if available !== null}<span class="track" style:width={at(available)}
     ></span>{#if reserve}<span
         class="reserve"
@@ -46,11 +47,6 @@
       style:left={at(planned)}
       style:width={at(Math.min(sum, limit) - planned)}
     ></span>{/if}
-  {#if sum > limit}<span
-      class="over"
-      style:left={at(limit)}
-      style:width={at(sum - limit)}
-    ></span>{/if}
   {#if available !== null}<span class="limit" style:left={at(available)}
     ></span>{/if}
 </span>
@@ -59,11 +55,11 @@
   .meter {
     position: relative;
     display: block;
-    height: 14px;
+    height: 8px;
     margin: 3px 2px 3px 0;
   }
   .meter.thin {
-    height: 8px;
+    height: 6px;
   }
   .meter > span {
     position: absolute;
@@ -101,21 +97,19 @@
   .add {
     box-shadow: inset 2px 0 0 var(--lmu-bg, #071114);
   }
-  .over {
-    border: 1px solid var(--lmu-danger, #ffb4a9);
-    background: repeating-linear-gradient(
-      135deg,
-      var(--lmu-danger, #ffb4a9) 0 2px,
-      #3a1f1c 2px 6px
-    );
-  }
   .meter > .limit {
-    top: -3px;
-    bottom: -3px;
+    top: -2px;
+    bottom: -2px;
     width: 2px;
     margin-left: -1px;
     border-radius: 0;
     background: var(--lmu-text, #eee9db);
+  }
+  /* Passou do disponível: a ponta fica terracota; o quanto, o texto diz. */
+  .full > .limit {
+    width: 4px;
+    margin-left: -4px;
+    background: var(--lmu-over, #d98b74);
   }
   @media (forced-colors: active) {
     .meter > span {

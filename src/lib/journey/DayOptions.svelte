@@ -72,8 +72,8 @@
   const scale = $derived(
     Math.max(
       0,
-      ...[...plans.values()].map((day) =>
-        Math.max(day.load.total + minutes, day.fit.available ?? 0),
+      ...[...plans.values()].map(
+        (day) => day.fit.available ?? day.load.total + minutes,
       ),
     ),
   );

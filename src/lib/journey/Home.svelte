@@ -609,6 +609,18 @@
   let replanOpen = $state(false),
     timeOpen = $state(false);
   // Fim do dia: hora marcada é compromisso; o resto pode mudar de dia.
+  const overrunNote = $derived.by(() => {
+    const over = timeline.overrun;
+    if (!over) return '';
+    const when = over.passed
+      ? `Seu fim do dia (${over.dayEnd}) já passou. Pela estimativa, o que falta vai até ${over.end}.`
+      : `Pela estimativa, o plano vai até ${over.end}, ${over.minutes} min depois do fim do dia (${over.dayEnd}).`;
+    return `${when} ${
+      fixedLate.length
+        ? `Com hora marcada depois disso: ${fixedLate.join('; ')}. O resto segue a ordem do dia e pode mudar.`
+        : 'Nada disso tem hora marcada: pode mudar de ordem ou de dia.'
+    }`;
+  });
   const fixedLate = $derived.by(() => {
     if (!timeline.overrun) return [];
     const limit = toMinutes(timeline.overrun.dayEnd);
@@ -1231,17 +1243,13 @@
                 label="Carga de hoje"
                 heading={planTitle}
                 actions={planTools}
+                note={overrunNote}
               />{:else}<header class="plan-bare">
                 {@render planTitle()}
-              </header>{/if}
-            {#if timeline.overrun}<p class="day-overrun" role="note">
-                {timeline.overrun.passed
-                  ? `Seu fim do dia (${timeline.overrun.dayEnd}) já passou. Pela estimativa, o que falta vai até ${timeline.overrun.end}.`
-                  : `Pela estimativa, o plano vai até ${timeline.overrun.end}, ${timeline.overrun.minutes} min depois do fim do dia (${timeline.overrun.dayEnd}).`}
-                {fixedLate.length
-                  ? `Com hora marcada depois disso: ${fixedLate.join('; ')}. O resto segue a ordem do dia e pode mudar.`
-                  : 'Nada disso tem hora marcada: pode mudar de ordem ou de dia.'}
-              </p>{/if}
+              </header>
+              {#if overrunNote}<p class="day-overrun" role="note">
+                  {overrunNote}
+                </p>{/if}{/if}
             <p class="sr-only" role="status" aria-live="polite">{moved}</p>
             <SundayReviewLine state={data?.profile?.weeklyReview} {today} />
             {#if dayList.length}<ul class="day-list">

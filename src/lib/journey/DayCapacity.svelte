@@ -13,6 +13,7 @@
     label = 'Carga do dia',
     actions,
     heading,
+    note = '',
   }: {
     load: DayLoad;
     fit: DayFit;
@@ -20,6 +21,8 @@
     actions?: Snippet;
     /** Título na mesma linha da carga (Hoje): faixa compacta. */
     heading?: Snippet;
+    /** Aviso curto que entra na linha de detalhes (fim do dia estimado). */
+    note?: string;
   } = $props();
   const started = $derived(load.done > 0 || load.recorded > 0);
   const against = $derived(
@@ -67,13 +70,13 @@
         >reserva {minutesLabel(fit.reserve)}</span
       >{/if}
   </p>
-  {#if load.noDuration || load.stalled}<p class="capacity-line">
+  {#if load.noDuration || load.stalled || note}<p class="capacity-line">
       {#if load.noDuration}<span>{noDurationLabel(load.noDuration)}</span
         >{/if}{#if load.stalled}<span
           >{load.stalled === 1
             ? '1 parada fora da conta'
             : `${load.stalled} paradas fora da conta`}</span
-        >{/if}
+        >{/if}{#if note}<span class="note" role="note">{note}</span>{/if}
     </p>{/if}
   {#if actions}<div class="capacity-actions">{@render actions()}</div>{/if}
 </section>
@@ -151,6 +154,18 @@
     color: var(--lmu-muted, #a6b9a6);
     font-size: 0.82rem;
     font-variant-numeric: tabular-nums;
+  }
+  .capacity-line .note {
+    flex: 1 1 100%;
+  }
+  /* Na faixa compacta, o estado do dia é texto, não selo. */
+  .compact .capacity-head :global(.fit) {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .compact .capacity-head :global(.fit.over) {
+    color: var(--lmu-over, #d98b74);
   }
   .capacity-line:empty {
     display: none;

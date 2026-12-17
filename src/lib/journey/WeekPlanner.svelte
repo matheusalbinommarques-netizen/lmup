@@ -146,10 +146,7 @@
   );
   // Escala comum: a mesma largura vale o mesmo tempo em todos os dias.
   const scale = $derived(
-    Math.max(
-      60,
-      ...days.map((day) => Math.max(day.load.total, fitOf(day).available ?? 0)),
-    ),
+    Math.max(60, ...days.map((day) => fitOf(day).available ?? day.load.total)),
   );
   const ahead = $derived(days.filter((day) => day.date >= today));
   const week = $derived({
