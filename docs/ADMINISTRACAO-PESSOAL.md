@@ -878,9 +878,29 @@ Fecha o que as fases anteriores adiaram. Nenhum item muda schema, formato de bac
 
 Antes de cada lote, cada achado é conferido no código atual: vários já podem ter sido resolvidos no caminho. O que já estiver certo só é marcado na matriz.
 
+O que mudou em cada um:
+
+- **6A** (#147): pergunta antes de perder edição; "Fazer agora" em missão de outro dia; backup recusado diz o registro; proteção do armazenamento pedida uma vez.
+- **6B** (#148): nada abaixo de 12 px nas telas do dia a dia; fonte decorativa a partir de 22 px; botão desabilitado se distingue; aviso de conclusão fora da lista; cronômetro visível no Hoje.
+- **6C** (#149): no celular, adicionar ao dia vem antes da preparação opcional; "Iniciar dia" diz o que faz; a Discreta só mostra XP quando houve; Configurações termina com o aplicativo, e a publicação fica recolhida; Áreas com cartões curtos e criação em uma linha; pinturas do Hoje e de Missões em cópia leve (`scripts/optimize-banner-art.py`), e as originais saem do pré-cache.
+- **Arte na Desligada** (PRD-041, D-03): conferida nas telas; fica, porque não atrapalha a leitura nem a navegação.
+
 #### 8.8.2 Validação
 
 A jornada inteira (C1 a C7) refeita por agente, com perfis sintéticos e com a Desligada, em desktop e 390 px. É indicador auxiliar: a validação humana é a do autor, no uso próprio (D-13).
+
+Resultado em 17/12, sobre o 6C, igual nos dois tamanhos:
+
+- primeira missão capturada em 1 ação, com o campo visível sem rolar;
+- do objetivo à próxima ação na semana em 3 cliques (limite: 6), com desfazer;
+- repetição "toda seg, qua e sex" criada pela captura;
+- dia e semana dizem quanto passa do tempo disponível; a próxima missão diz por quê;
+- tirar de hoje e desfazer devolve o plano como estava;
+- retomada depois de 21 dias sem tom de cobrança;
+- backup exportado e importado de volta;
+- 14 telas na Desligada sem termo do jogo (Configurações fora da busca: é onde a camada é escolhida), sem transbordo e sem erro no console.
+
+Primeira carga de Hoje e Missões: de 3,2 MB para 1,5 MB no desktop e 1,3 MB no celular. Áreas: de 152 para 39 controles visíveis no perfil S2.
 
 #### 8.8.3 Fica fora
 
@@ -957,7 +977,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143), 5B (#144), 5C (#145) e 5D (#146), publicados em 16/12; a fase está encerrada. A Fase 6 fecha o que ficou, em três lotes (§8.8). O RPG fica fora (Fase 7).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143), 5B (#144), 5C (#145) e 5D (#146), publicados em 16/12; a fase está encerrada. A Fase 6 fecha o que ficou, em três lotes (§8.8): 6A (#147), 6B (#148) e 6C (#149). O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 

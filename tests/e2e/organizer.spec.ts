@@ -120,17 +120,20 @@ test('áreas no cadastro, edição, exclusão com transferência e criação ape
   await areas.getByLabel('Novo nome de Casa').fill('Meu lar');
   await areas.getByRole('button', { name: 'Salvar área', exact: true }).click();
   await expect(
-    areas.getByRole('button', { name: 'Excluir Meu lar', exact: true }),
+    areas.getByRole('button', { name: 'Editar Meu lar', exact: true }),
   ).toBeVisible();
+  await areas
+    .getByRole('button', { name: 'Mais ações para Pessoal', exact: true })
+    .click();
   await areas
     .getByRole('button', { name: 'Excluir Pessoal', exact: true })
     .click();
   await areas
     .getByRole('button', { name: 'Cancelar exclusão', exact: true })
     .click();
-  await expect(
-    areas.getByRole('button', { name: 'Excluir Pessoal', exact: true }),
-  ).toBeVisible();
+  await areas
+    .getByRole('button', { name: 'Mais ações para Pessoal', exact: true })
+    .click();
   await areas
     .getByRole('button', { name: 'Excluir Pessoal', exact: true })
     .click();
@@ -141,7 +144,7 @@ test('áreas no cadastro, edição, exclusão com transferência e criação ape
     .getByRole('button', { name: 'Confirmar exclusão da área', exact: true })
     .click();
   await expect(
-    areas.getByRole('button', { name: 'Excluir Pessoal', exact: true }),
+    areas.getByRole('button', { name: 'Editar Pessoal', exact: true }),
   ).toHaveCount(0);
   await page.goto(url);
   await expect(

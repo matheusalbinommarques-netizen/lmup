@@ -23,17 +23,12 @@ const exact = new Set([
   ...['Hoje', 'Missoes', 'Recuperar', 'XP'].flatMap((key) =>
     [64, 128].map((size) => `art/approved/navigation/${key}_${size}.png`),
   ),
-  ...[
-    '01_Hoje_Vedria_panorama',
-    '02_Cartao_Aventura',
-    '03_Cartao_Refugio',
-    '04_Cartao_Projetos',
-    '05_Cartao_Mapa',
-  ].map((key) => `art/approved/paintings/${key}.webp`),
   '200.html',
   'manifest.webmanifest',
   'favicon.ico',
   'art/ui/sidebar-map.webp',
+  'art/ui/vedria-banner.webp',
+  'art/ui/projetos-cartao.webp',
   'art/brand/logo-400.webp',
   'art/brand/logo-800.webp',
   'art/brand/monograma-64.webp',
@@ -62,7 +57,8 @@ const campModularAssets = new Set([
   'art/camp-modular/center-runes.svg',
 ]);
 // Fatia da Serraria: camadas da cena só entram no build com VITE_CAMP_LAYERS.
-const campLayersAsset = /^art\/camp-layers\/ermos\/(?:desktop|mobile)\/[a-z0-9-]+\.(?:webp|json)$/;
+const campLayersAsset =
+  /^art\/camp-layers\/ermos\/(?:desktop|mobile)\/[a-z0-9-]+\.(?:webp|json)$/;
 export function isPrecacheAsset(path, { campLayers = false } = {}) {
   if (path.startsWith('art/camp-layers/'))
     return campLayers && campLayersAsset.test(path);

@@ -179,11 +179,15 @@ test('Geral persiste seu ícone e campos de área permanecem compactos', async (
   const name = page
     .locator('.area-workspace')
     .getByLabel('Nome da nova área', { exact: true });
+  await page
+    .locator('.area-workspace')
+    .getByText('Descrição e ícone (opcional)')
+    .click();
   const description = page.locator('.area-workspace .area-create textarea');
   await description.fill('Uma descrição longa. '.repeat(150));
   const a = await name.boundingBox(),
     b = await description.boundingBox();
-  expect(Math.abs(a!.width - b!.width)).toBeLessThan(2);
+  expect(a!.width).toBeLessThanOrEqual(b!.width + 1);
   expect(b!.height).toBeLessThanOrEqual(80);
   await capture(page, `areas-${info.project.name}`);
   await page.reload();

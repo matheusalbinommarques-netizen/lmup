@@ -127,15 +127,12 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
     name: 'Gerenciar áreas',
     exact: true,
   });
+  await areas.getByText('Descrição e ícone (opcional)').click();
   const icon = areas.getByRole('button', {
       name: 'Editar ícone da área',
       exact: true,
     }),
     create = areas.getByRole('button', { name: 'Criar área', exact: true });
-  const iconBox = await icon.boundingBox(),
-    createBox = await create.boundingBox();
-  if (page.viewportSize()!.width > 600)
-    expect(iconBox!.x).toBeLessThan(createBox!.x);
   await icon.click();
   const picker = page.getByRole('dialog', {
     name: 'Escolher ícone da área',
@@ -236,6 +233,9 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
         ).length,
     )
     .toBe(2);
+  await areas
+    .getByRole('button', { name: 'Mais ações para Saúde', exact: true })
+    .click();
   await areas
     .getByRole('button', { name: 'Excluir Saúde', exact: true })
     .click();

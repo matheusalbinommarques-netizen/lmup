@@ -780,6 +780,7 @@
       ? data?.events.find((event) => event.id === lastDone!.eventId)?.reward
       : undefined,
   );
+  const startLabel = $derived(dayStartLabel(dayList));
   const levelState = $derived(
     getLevelStateFromTotalXp(data?.profile?.totalXpEarned ?? 0),
   );
@@ -944,20 +945,31 @@
                   : 'Pode ser algo curto, de poucos minutos.'}
               </p>{/if}
           </div>
-          {#if next}<Button
-              size="l"
-              variant={showAway ? 'secondary' : 'primary'}
-              disabled={busy}
-              onclick={() =>
-                execute(
-                  next!,
-                  dayList.some((row) => row.id === next!.id)
-                    ? 'dia'
-                    : undefined,
-                )}>{dayStartLabel(dayList)}</Button
-            >{:else}<Button size="l" onclick={() => (open = true)}
-              >Nova missão</Button
-            >{/if}
+          <div class="next-start">
+            {#if next}<Button
+                size="l"
+                variant={showAway ? 'secondary' : 'primary'}
+                disabled={busy}
+                onclick={() =>
+                  execute(
+                    next!,
+                    dayList.some((row) => row.id === next!.id)
+                      ? 'dia'
+                      : undefined,
+                  )}
+                aria-describedby={startLabel === 'Iniciar dia'
+                  ? 'start-hint'
+                  : undefined}>{startLabel}</Button
+              >{#if startLabel === 'Iniciar dia'}<p
+                  class="start-hint"
+                  id="start-hint"
+                >
+                  Abre a primeira do plano e segue para a próxima quando você
+                  concluir.
+                </p>{/if}{:else}<Button size="l" onclick={() => (open = true)}
+                >Nova missão</Button
+              >{/if}
+          </div>
           <ContextMenu
             label={next
               ? `Ações de hoje para ${next.title}`
@@ -985,8 +997,6 @@
             >
           </ContextMenu>
         </section>
-        <!-- Mobile: o painel vem depois da próxima missão também no documento. -->
-        {#if narrow}{@render firstUse()}{/if}
         <section class="day-plan rpg-frame" aria-labelledby="plan-title">
           <header>
             <h2 id="plan-title">
@@ -1270,14 +1280,16 @@
             <a href="/missoes">Ver todas as missões</a>
           </div>
         </section>
+        <!-- Celular: adicionar a primeira missão vem antes da preparação opcional. -->
+        {#if narrow}{@render firstUse()}{/if}
       </div>
       <aside class="today-aside">
         {#if !narrow}{@render firstUse()}{/if}
         <section class="daily-summary" aria-labelledby="summary-title">
           <h2 id="summary-title">Hoje</h2>
           <DayProgress {completed} total={dayList.length} noun="missões" />
-          {#if $gameLayer === 'discreta'}<p class="game-line">
-              Hoje {received.xp >= 0 ? '+' : ''}{received.xp} XP ·
+          {#if $gameLayer === 'discreta' && received.xp}<p class="game-line">
+              Jogo: {received.xp > 0 ? '+' : ''}{received.xp} XP hoje ·
               <a href="/progresso">Por que ganhei isso?</a>
             </p>{/if}
         </section>
@@ -1649,7 +1661,7 @@
     padding: 20px;
     background:
       linear-gradient(90deg, #2f2418f0, #111916df),
-      url('/art/approved/paintings/04_Cartao_Projetos.webp') center/cover;
+      url('/art/ui/projetos-cartao.webp') center/cover;
   }
   .next-mission.next-empty {
     padding: 14px 18px;
@@ -1684,6 +1696,18 @@
     gap: 6px;
     flex-wrap: wrap;
     font-size: 0.75rem;
+    color: #d5d8c9;
+  }
+  .next-start {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+    max-width: 15rem;
+  }
+  .start-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.35;
     color: #d5d8c9;
   }
   .next-why,
@@ -2004,7 +2028,7 @@
     .next-mission {
       flex-wrap: wrap;
     }
-    .next-mission > :global(.lmu-button) {
+    .next-mission > .next-start {
       margin-left: auto;
     }
   }
@@ -2082,9 +2106,8 @@
     .next-mission > .next-copy h2 {
       font-size: 1.7rem;
     }
-    .next-mission :global(.lmu-button) {
+    .next-mission .next-start {
       grid-column: 2;
-      justify-self: start;
     }
     .next-mission :global(.context-trigger) {
       grid-column: 3;

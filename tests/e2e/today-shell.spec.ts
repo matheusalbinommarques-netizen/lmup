@@ -54,7 +54,7 @@ test('banner de Hoje reaproveita a pintura e mantém a próxima ação na primei
   await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(hero.locator(':scope > img')).toHaveAttribute(
     'src',
-    '/art/approved/paintings/01_Hoje_Vedria_panorama.webp',
+    '/art/ui/vedria-banner.webp',
   );
   await expect
     .poll(() =>

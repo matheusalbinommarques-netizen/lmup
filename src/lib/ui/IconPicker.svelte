@@ -71,6 +71,10 @@
     id={uid}
     popover="auto"
     class="icon-popover"
+    onbeforetoggle={(event) => {
+      if (event.newState === 'open') expanded = true;
+    }}
+    ontoggle={(event) => (expanded = event.newState === 'open')}
     role="dialog"
     aria-label="Escolher ícone da área"
   >
@@ -82,13 +86,13 @@
         aria-label="Fechar seleção de ícone">✕</button
       >
     </header>
-    {@render choicesPanel()}
+    {#if expanded}{@render choicesPanel()}{/if}
   </div>
 {:else}
   <details class="icon-picker" bind:open={expanded}>
     <summary
       ><ApprovedIcon name={value} size={28} /><span>{label}</span></summary
-    >{@render choicesPanel()}
+    >{#if expanded}{@render choicesPanel()}{/if}
   </details>
 {/if}
 

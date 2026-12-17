@@ -6,12 +6,9 @@ export const navigationIconFiles: Record<string, string> = {
   recover: 'Recuperar',
   xp: 'XP',
 };
+/** Cópias leves das pinturas aprovadas (scripts/optimize-banner-art.py). */
 export const paintings = {
-  vedria: '/art/approved/paintings/01_Hoje_Vedria_panorama.webp',
-  adventure: '/art/approved/paintings/02_Cartao_Aventura.webp',
-  refuge: '/art/approved/paintings/03_Cartao_Refugio.webp',
-  projects: '/art/approved/paintings/04_Cartao_Projetos.webp',
-  map: '/art/approved/paintings/05_Cartao_Mapa.webp',
+  vedria: '/art/ui/vedria-banner.webp',
 };
 export function approvedIconPath(key: string | null | undefined, width = 64) {
   width = width <= 64 ? 64 : 128;
