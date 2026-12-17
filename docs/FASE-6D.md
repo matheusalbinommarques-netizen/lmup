@@ -2,7 +2,7 @@
 
 Última etapa antes do RPG (Fase 7, que continua adiada). Reúne a reconciliação da auditoria, as medições que faltavam e a reorganização da interface.
 
-**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi autorizado e está na branch `fix/6d-1-correcoes`. A reorganização (6D-2 em diante) espera a aprovação de uma prévia refinada da B.
+**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). A reorganização (6D-2 em diante) espera a aprovação de uma prévia refinada da B.
 
 Base: commit f556912, versão publicada 85d8c407a48024bb, dados sintéticos (perfil S2, camada Desligada, salvo indicação).
 
@@ -160,7 +160,7 @@ Na prévia, a busca é uma opção desligada por padrão, separada do campo de a
 
 | Lote     | Conteúdo                                                   | Situação                      |
 | -------- | ---------------------------------------------------------- | ----------------------------- |
-| **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Pronto, à espera de revisão   |
+| **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Publicado (#150)              |
 | **6D-2** | Peças comuns, navegação, captura e Hoje                    | Espera a prévia refinada da B |
 | **6D-3** | Semana, Missões e Rotinas                                  | Depois do 6D-2                |
 | **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-2                |
