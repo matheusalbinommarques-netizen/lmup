@@ -30,7 +30,10 @@
     }),
   );
   const scale = $derived(
-    Math.max(60, ...plans.map((day) => day.fit.available ?? day.load.total)),
+    Math.max(
+      60,
+      ...plans.map((day) => Math.max(day.load.total, day.fit.available ?? 0)),
+    ),
   );
   const said = ({ load, fit }: DayPlan) =>
     fit.over
@@ -112,7 +115,7 @@
     font-variant-numeric: tabular-nums;
   }
   .said.over {
-    color: var(--lmu-over, #d98b74);
+    color: var(--lmu-over, #f08e80);
   }
   .sr {
     position: absolute;

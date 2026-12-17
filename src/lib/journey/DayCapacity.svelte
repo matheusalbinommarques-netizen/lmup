@@ -165,7 +165,7 @@
     border-radius: 0;
   }
   .compact .capacity-head :global(.fit.over) {
-    color: var(--lmu-over, #d98b74);
+    color: var(--lmu-over, #f08e80);
   }
   .capacity-line:empty {
     display: none;

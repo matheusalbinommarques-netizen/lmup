@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * Barra de um dia: o que está planejado contra o tempo disponível. É só o
-   * desenho; o texto ao lado sempre diz o mesmo. Com tempo informado, a barra
-   * vai até o disponível e para ali: o que passa fica no texto ao lado
-   * ("passa 3h42", "+3h42"), e a ponta da barra muda de cor.
+   * desenho; o texto ao lado sempre diz o mesmo ("passa 3h42", "+3h42"). O que
+   * passa do disponível segue em vermelho liso depois da marca do limite, no
+   * tamanho real; a marca e o texto dizem o mesmo sem depender da cor.
    */
   let {
     planned,
@@ -22,17 +22,17 @@
     /** null = não informado: a barra não tem limite. */
     available?: number | null;
     reserve?: number;
-    /** Escala comum em minutos, para comparar dias (o disponível de cada um). */
+    /** Escala comum em minutos, para comparar dias. */
     scale?: number;
     thin?: boolean;
   } = $props();
   const sum = $derived(planned + add);
-  const max = $derived(Math.max(scale, available ?? sum, 1));
+  const max = $derived(Math.max(scale, sum, available ?? 0, 1));
   const at = (minutes: number) => `${(minutes / max) * 100}%`;
   const limit = $derived(available ?? Infinity);
 </script>
 
-<span class="meter" class:thin class:full={sum > limit} aria-hidden="true">
+<span class="meter" class:thin aria-hidden="true">
   {#if available !== null}<span class="track" style:width={at(available)}
     ></span>{#if reserve}<span
         class="reserve"
@@ -46,6 +46,11 @@
       class="add"
       style:left={at(planned)}
       style:width={at(Math.min(sum, limit) - planned)}
+    ></span>{/if}
+  {#if sum > limit}<span
+      class="over"
+      style:left={at(limit)}
+      style:width={at(sum - limit)}
     ></span>{/if}
   {#if available !== null}<span class="limit" style:left={at(available)}
     ></span>{/if}
@@ -105,11 +110,8 @@
     border-radius: 0;
     background: var(--lmu-text, #eee9db);
   }
-  /* Passou do disponível: a ponta fica terracota; o quanto, o texto diz. */
-  .full > .limit {
-    width: 4px;
-    margin-left: -4px;
-    background: var(--lmu-over, #d98b74);
+  .over {
+    background: var(--lmu-over-bar, #c0574b);
   }
   @media (forced-colors: active) {
     .meter > span {
