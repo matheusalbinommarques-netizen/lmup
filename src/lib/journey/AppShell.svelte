@@ -7,16 +7,29 @@
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import '$lib/rpg-theme.css';
   import './visual.css';
-  import Dialog from '$lib/ui/Dialog.svelte';
-  import { afterNavigate } from '$app/navigation';
+  import CaptureBar from './CaptureBar.svelte';
+  import PlanSheet from './PlanSheet.svelte';
   import { gameLayer } from '$services/gameLayer';
   import {
     activeDestination,
-    destinationsFor,
+    barDestinations,
+    captureHidden,
+    destinationGroups,
+    JOURNEY,
     journeyTab,
     journeyTabs,
+    planDestinations,
+    SETTINGS,
+    type Destination,
   } from './navigation';
-  let { children }: { children: Snippet } = $props();
+  let {
+    ready = true,
+    children,
+  }: {
+    /** Antes de os dados abrirem não há onde guardar uma missão. */
+    ready?: boolean;
+    children: Snippet;
+  } = $props();
   // A15: silent copy to the chosen folder; it never blocks or warns here.
   onMount(() => {
     void runAutomaticFolderBackup();
@@ -34,13 +47,15 @@
       document.removeEventListener('visibilitychange', hidden);
     };
   });
-  const links = $derived(destinationsFor($gameLayer));
-  let more = $state(false);
-  afterNavigate(() => {
-    more = false;
-  });
+  const groups = $derived(destinationGroups($gameLayer));
+  let planning = $state(false),
+    adding = $state(false);
   const path = $derived(page.url.pathname);
-  const current = $derived(activeDestination(path));
+  const current = $derived(activeDestination(page.url));
+  const inPlan = $derived(
+    planDestinations.some((item) => item.href === current),
+  );
+  const capture = $derived(ready && !captureHidden(path));
   const tab = $derived(journeyTab(path));
   // Camada Desligada (PRD-006): as telas do jogo não abrem nem por endereço
   // direto. Nada é apagado; ligar a camada traz tudo de volta.
@@ -48,6 +63,14 @@
     $gameLayer === 'desligada' && (!!tab || path === '/cla'),
   );
 </script>
+
+{#snippet link(item: Destination, size: number)}<a
+    href={item.href}
+    aria-current={current === item.href ? 'page' : undefined}
+    ><ApprovedIcon name={item.icon} {size} /><span class="journey-nav-label"
+      >{item.label}</span
+    ></a
+  >{/snippet}
 
 <svelte:head
   >{#if gameOff}<title>Camada de jogo desligada · Level Me Up</title
@@ -77,53 +100,55 @@
       /></a
     >
     <nav aria-label="Navegação principal">
-      {#each links as link (link.href)}<a
-          href={link.href}
-          aria-label={link.label}
-          title={link.label}
-          aria-current={current === link.href ? 'page' : undefined}
-          ><ApprovedIcon name={link.icon} size={32} /><span
-            class="journey-nav-label">{link.label}</span
-          ></a
-        >{/each}
+      {#each groups as group (group.label)}<div
+          class="journey-nav-group"
+          role="group"
+          aria-labelledby={`nav-${group.label}`}
+        >
+          <p class="journey-nav-title" id={`nav-${group.label}`}>
+            {group.label}
+          </p>
+          {#each group.links as item (item.href)}{@render link(item, 24)}{/each}
+        </div>{/each}
     </nav>
     <div class="journey-sidebar-bottom">
-      {#if $gameLayer === 'discreta'}<a
-          href="/perfil"
-          class="journey-settings-link"
-          aria-current={current === '/perfil' ? 'page' : undefined}
-          ><ApprovedIcon name="mundo" size={24} /><span
-            class="journey-nav-label">Jornada</span
-          ></a
-        >{/if}
-      <a
-        href="/config"
-        class="journey-settings-link"
-        aria-current={path === '/config' ? 'page' : undefined}
-        ><ApprovedIcon name="opcoes" size={24} /><span class="journey-nav-label"
-          >Configurações</span
-        ></a
-      >
+      {#if $gameLayer === 'discreta'}{@render link(JOURNEY, 24)}{/if}
+      {@render link(SETTINGS, 24)}
     </div>
   </aside>
   <div class="journey-content">
     <header class="journey-mobile-header">
-      <a href="/" class="journey-brand"
-        ><img
-          src="/art/brand/monograma-64.webp"
-          srcset="/art/brand/monograma-64.webp 1x, /art/brand/monograma-128.webp 2x"
-          width="30"
-          height="32"
-          alt=""
-        />{identity.name}</a
-      ><a
-        href="/config"
-        class="journey-mobile-settings"
-        aria-label="Configurações"
-        aria-current={path === '/config' ? 'page' : undefined}
-        ><ApprovedIcon name="opcoes" size={26} /></a
+      {#if inPlan}<nav class="journey-plan-strip" aria-label="Planejar">
+          {#each planDestinations as item (item.href)}<a
+              href={item.href}
+              aria-current={current === item.href ? 'page' : undefined}
+              >{item.label}</a
+            >{/each}
+        </nav>{:else}<a href="/" class="journey-brand"
+          ><img
+            src="/art/brand/monograma-64.webp"
+            srcset="/art/brand/monograma-64.webp 1x, /art/brand/monograma-128.webp 2x"
+            width="30"
+            height="32"
+            alt=""
+          />{identity.name}</a
+        >{/if}<span class="journey-mobile-tools"
+        >{#if $gameLayer !== 'desligada'}<a
+            href={JOURNEY.href}
+            class="journey-mobile-settings"
+            aria-label={JOURNEY.label}
+            aria-current={current === JOURNEY.href ? 'page' : undefined}
+            ><ApprovedIcon name={JOURNEY.icon} size={26} /></a
+          >{/if}<a
+          href={SETTINGS.href}
+          class="journey-mobile-settings"
+          aria-label={SETTINGS.label}
+          aria-current={current === SETTINGS.href ? 'page' : undefined}
+          ><ApprovedIcon name={SETTINGS.icon} size={26} /></a
+        ></span
       >
     </header>
+    {#if capture}<CaptureBar bind:sheet={adding} />{/if}
     <main id="journey-main" tabindex="-1">
       {#if gameOff}<section class="journey-game-off rpg-frame">
           <h1>A camada de jogo está desligada</h1>
@@ -153,30 +178,33 @@
           </p>{/if}{@render children()}{/if}
     </main>
   </div>
-  <nav
-    class="journey-bottom-nav"
-    aria-label="Navegação móvel"
-    style:grid-template-columns={`repeat(${links.length + ($gameLayer === 'discreta' ? 1 : 0)}, minmax(0, 1fr))`}
-  >
-    {#each links as link (link.href)}<a
-        href={link.href}
-        aria-current={current === link.href ? 'page' : undefined}
-        ><ApprovedIcon name={link.icon} size={28} /><span>{link.label}</span></a
-      >{/each}
-    {#if $gameLayer === 'discreta'}<button
-        type="button"
-        class="journey-more"
-        aria-expanded={more}
-        aria-current={current === '/perfil' ? 'page' : undefined}
-        onclick={() => {
-          more = true;
-        }}><ApprovedIcon name="mundo" size={28} /><span>Mais</span></button
-      >{/if}
+  <nav class="journey-bottom-nav" aria-label="Navegação móvel">
+    {#each barDestinations.before as item (item.href)}{@render link(
+        item,
+        24,
+      )}{/each}
+    <button
+      type="button"
+      class="journey-add"
+      aria-label="Adicionar missão"
+      aria-haspopup="dialog"
+      disabled={!capture}
+      onclick={() => (adding = true)}><span aria-hidden="true">+</span></button
+    >
+    <button
+      type="button"
+      class="journey-plan"
+      aria-haspopup="dialog"
+      aria-expanded={planning}
+      aria-current={inPlan ? 'true' : undefined}
+      onclick={() => (planning = true)}
+      ><ApprovedIcon name="projetos_navegacao" size={24} /><span>Planejar</span
+      ></button
+    >
+    {#each barDestinations.after as item (item.href)}{@render link(
+        item,
+        24,
+      )}{/each}
   </nav>
-  <Dialog bind:open={more} title="Jornada"
-    ><nav class="journey-more-links" aria-label="Jornada no menu Mais">
-      {#each journeyTabs as item (item.href)}<a href={item.href}>{item.label}</a
-        >{/each}
-    </nav></Dialog
-  >
+  <PlanSheet bind:open={planning} />
 </div>

@@ -73,7 +73,8 @@
       parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
     );
   });
-  const narrow = $derived(width > 0 && width < 47.5 * rem);
+  // Com o trilho da janela média (6D-2), sete colunas pedem mais espaço.
+  const narrow = $derived(width > 0 && width < 52 * rem);
   const wide = $derived(width >= 72 * rem);
   let open = $state<string | null>(null);
   let dragging = $state<

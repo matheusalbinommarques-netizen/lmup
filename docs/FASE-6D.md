@@ -2,7 +2,7 @@
 
 Última etapa antes do RPG (Fase 7, que continua adiada). Reúne a reconciliação da auditoria, as medições que faltavam e a reorganização da interface.
 
-**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). A reorganização (6D-2 em diante) espera a aprovação de uma prévia refinada da B.
+**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). O autor aprovou a prévia refinada da B, sem a busca global, e o **6D-2** (seção 4.3) está pronto para a prévia no app real.
 
 Base: commit f556912, versão publicada 85d8c407a48024bb, dados sintéticos (perfil S2, camada Desligada, salvo indicação).
 
@@ -156,14 +156,39 @@ Na prévia, a busca é uma opção desligada por padrão, separada do campo de a
 - **Custo:** mais um controle no topo em todas as telas e uma tela de resultados para manter acessível. Não exige mudança de schema.
 - **Recomendação:** não incluir no 6D-2. Decidir com a pergunta 5 do [roteiro de uso](ROTEIRO-USO-14-DIAS.md): se a falta aparecer duas vezes em situações reais, vira um PR próprio. A B não depende dela.
 
+### 4.3 O que o 6D-2 entrega
+
+Peças comuns, navegação, captura e Hoje, no app real. Schema, backup, regras, economia e RPG não mudam; todos os endereços continuam abrindo.
+
+- **Navegação** (`navigation.ts`, `AppShell.svelte`): na lateral, Fazer (Hoje, Semana), Planejar (Missões, Rotinas, Projetos, Objetivos) e Acompanhar (Evolução) são só rótulos; Jornada (na Discreta) e Configurações ficam no rodapé. De 761 a 1.180 px a lateral vira um trilho com ícone e nome. Até 760 px, a barra de baixo tem Hoje, Semana, "+", Planejar e Evolução; Jornada e Configurações ficam no cabeçalho. Nas telas de planejar, o cabeçalho do celular troca a marca por Missões, Rotinas, Projetos e Objetivos.
+- **Objetivos** abre em `/evolucao?view=objetivos`, a mesma seção da Evolução com título próprio. O detalhe volta para lá. Não há rota nova.
+- **Planejar** (`PlanSheet.svelte`): folha do celular com as quatro listas e suas contagens, os objetivos ativos e os projetos que pedem atenção. "Missões" conta o mesmo que "Pendentes" em Missões (`pendingMission.ts`).
+- **Adicionar de qualquer tela** (`CaptureBar.svelte`, `CaptureField.svelte`): campo fixo no topo ou "+" no celular. A tela de execução e o Acampamento não têm o campo. O destino aparece antes de gravar e pode ser trocado: Hoje, outro dia, Sem dia ou Algum dia, mas o dia escrito na frase vale mais. A dica diz se a missão cabe no dia. Na tela de um projeto aberto, a missão entra nele, a não ser que a pessoa use "Tirar". Projeto encerrado não recebe missão. "Desfazer" apaga a missão recém-criada, e "Mais detalhes" leva o texto para o formulário completo. A tecla N abre o campo e pode ser desligada em Configurações (`comfort.noShortcut`).
+- **Hoje** (`Home.svelte`, `DayRow.svelte`): uma faixa baixa reúne a pintura, a data, o "N de M missões feitas" e a próxima missão com "Iniciar dia". Título, carga e ações ficam numa linha. Reordenar, ocultar concluídas, mudar o tempo e ver na agenda ficam em "Opções do plano". Cada linha tem uma altura, com área e duração à direita. O bloco de rotina cuja hora já passou fica recolhido ("já passou da hora"), e "Daqui para a frente" marca o que ainda vem. Repetições iguais em aberto viram uma linha ("3 vezes: …"), que abre as datas. O ⋯ da linha ganhou Abrir a missão, Editar, Subir e Descer, Fixar hora e Arquivar. Ao lado do plano ficam "Sua semana" (7 dias, com a conta da Semana), os projetos que pedem atenção, as paradas e a linha ou o cartão do jogo. O campo de captura do próprio Hoje saiu; o de Sem dia fica até o 6D-3.
+- **Ajustes trazidos pela janela média:** o topo de Missões ficou mais baixo, as abas de Missões usam o arranjo compacto até 1.000 px e a Semana passa a lista abaixo de 52rem de largura útil (era 47,5rem). Sem isso, "Semana" e "Rotinas" quebravam no meio da palavra, e a lista de Missões descia 58 px.
+
+Medido no app real, com os dados da prévia (perfil S2):
+
+| Medida                                                 | Antes | 6D-2 | Alvo da prévia |
+| ------------------------------------------------------ | ----- | ---- | -------------- |
+| Tarefas inteiras na primeira tela do Hoje: 1.440 × 900 | 3     | 12   | 14             |
+| Idem, 1.000 × 800                                      | 0     | 8    | 10             |
+| Idem, celular 390 × 844                                | 0     | 4    | 6              |
+| Cliques para a Semana, Rotinas ou Projetos (desktop)   | 2 a 3 | 1    | 1              |
+| Adicionar missão estando em Projetos e continuar lá    | 4     | 1    | 1              |
+
+A diferença para o alvo no Hoje vem de dados reais na tela (aviso de carga, legenda, selos) que o protótipo resumia. No celular, a faixa e a carga ocupam cerca de 430 px antes do plano.
+
+Testes: tipos e ESLint sem erro; Vitest 1.111 de 1.111; E2E 662 aprovados e 8 pulados de propósito, em desktop e em 390 px. No PWA, 48 de 50 passaram; os 2 restantes, um único teste nos dois projetos, procuravam a pintura pelo texto alternativo e, ajustados, passaram. O axe não acusou falha em 17 telas, 3 perfis e nos diálogos; nenhuma tela transborda em 320 px com texto a 200%. Vinte specs foram ajustadas às mudanças pretendidas (saudação fora do título, campo único no topo, repetições juntas, destinos novos), sem afrouxar limite. `navigation-capture.spec.ts` é nova.
+
 ## 5. Ordem dos lotes
 
-| Lote     | Conteúdo                                                   | Situação                      |
-| -------- | ---------------------------------------------------------- | ----------------------------- |
-| **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Publicado (#150)              |
-| **6D-2** | Peças comuns, navegação, captura e Hoje                    | Espera a prévia refinada da B |
-| **6D-3** | Semana, Missões e Rotinas                                  | Depois do 6D-2                |
-| **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-2                |
+| Lote     | Conteúdo                                                   | Situação                  |
+| -------- | ---------------------------------------------------------- | ------------------------- |
+| **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Publicado (#150)          |
+| **6D-2** | Peças comuns, navegação, captura e Hoje                    | Prévia pronta (seção 4.3) |
+| **6D-3** | Semana, Missões e Rotinas                                  | Depois do 6D-2            |
+| **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-2            |
 
 Correção e reorganização ficam em PRs independentes. Cada lote fecha com prévia em desktop e 390 px. Todos os endereços atuais continuam abrindo.
 

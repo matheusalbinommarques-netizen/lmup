@@ -134,6 +134,12 @@
       description:
         'Desativa animações e rolagem suave. A preferência de movimento do sistema também é respeitada.',
     },
+    {
+      key: 'noShortcut',
+      title: 'Desligar o atalho N',
+      description:
+        'Fora de um campo de texto, a tecla N leva ao campo de adicionar missão. Desligue se ela atrapalhar, por exemplo no comando por voz.',
+    },
   ];
   protectMutation(
     () => busy,

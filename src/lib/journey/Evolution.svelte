@@ -69,6 +69,10 @@
   );
   // Objetivos (Fase 2b): seção da Evolução e página ?objetivo=<id>.
   const objectiveId = $derived(page.url.searchParams.get('objetivo'));
+  // Objetivos como destino próprio (lote 6D-2): a mesma seção, sem o resto.
+  const onlyObjectives = $derived(
+    page.url.searchParams.get('view') === 'objetivos',
+  );
   const objectiveProps = $derived(
     data && view
       ? {
@@ -112,11 +116,28 @@
   }
 </script>
 
-<svelte:head><title>Evolução · Level Me Up</title></svelte:head>
+<svelte:head
+  ><title
+    >{onlyObjectives || objectiveId ? 'Objetivos' : 'Evolução'} · Level Me Up</title
+  ></svelte:head
+>
 {#if objectiveId && objectiveProps}<div class="evolution">
     <ObjectiveDetail {...objectiveProps} id={objectiveId} />
+  </div>{:else if onlyObjectives}<div class="evolution">
+    <header class="evolution-head">
+      <h1>Objetivos</h1>
+      <p>
+        O que você quer alcançar ou manter, com o que já foi feito por cada um.
+      </p>
+    </header>
+    {#if error}<p role="alert" class="journey-error">{error}</p>
+    {:else if objectiveProps}<ObjectivesSection {...objectiveProps} own />
+    {:else}<p role="status">Abrindo seus objetivos…</p>{/if}
   </div>{/if}
-<div class="evolution" style:display={objectiveId ? 'none' : undefined}>
+<div
+  class="evolution"
+  style:display={objectiveId || onlyObjectives ? 'none' : undefined}
+>
   <header class="evolution-head">
     <h1>Evolução</h1>
     <p>
@@ -214,7 +235,9 @@
         </div>{/if}
     </section>
 
-    {#if objectiveProps}<ObjectivesSection {...objectiveProps} />{/if}
+    {#if objectiveProps && !onlyObjectives}<ObjectivesSection
+        {...objectiveProps}
+      />{/if}
 
     <section class="evolution-section" aria-labelledby="evolution-projects">
       <div class="evolution-section-head evolution-ruled">

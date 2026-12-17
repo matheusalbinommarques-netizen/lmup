@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openCapture } from './capture';
 import { expectFits } from './layout-guards';
 
 // Fase 3, lote C: criar, editar, dispensar e encerrar repetições e planejar
@@ -9,10 +10,7 @@ async function open(page: Page, path = '/missoes') {
   await page.clock.setFixedTime(new Date(`${TODAY}T09:00:00-03:00`));
   await page.goto(path);
   await expect(
-    page
-      .getByRole('button', { name: 'Nova missão', exact: true })
-      .or(page.getByLabel('Adicionar ao dia'))
-      .first(),
+    page.getByRole('button', { name: 'Nova missão', exact: true }).first(),
   ).toBeVisible();
 }
 const read = (page: Page, store: string) =>
@@ -253,6 +251,9 @@ test('pendentes: dispensar uma data, desfazer e encerrar sem tocar em saldo', as
   await page.goto('/');
   const list = page.locator('.day-list');
   const rent = list.locator('> li[data-day-row]', { hasText: 'Pagar aluguel' });
+  // Repetições iguais em aberto: uma linha, com as datas (6D-2).
+  await expect(rent).toHaveCount(1);
+  await rent.getByRole('button', { name: '2 vezes: 5 nov., 5 dez.' }).click();
   await expect(rent).toHaveCount(2);
   await expect(rent.first()).toContainText('5 nov');
   await expect(rent.last()).toContainText('5 dez');
@@ -264,14 +265,14 @@ test('pendentes: dispensar uma data, desfazer e encerrar sem tocar em saldo', as
   );
   expect(rents[1] - rents[0]).toBe(1);
 
-  // Cinco em aberto: as três mais antigas e "mais 2".
+  // Cinco em aberto: a mais antiga, com as três primeiras datas e "mais 2".
   const report = list.locator('> li[data-day-row]', {
     hasText: 'Enviar relatório',
   });
-  await expect(report).toHaveCount(3);
-  await expect(report.first()).toContainText('13 nov');
-  await page
-    .getByRole('button', { name: 'Mais 2 de “Enviar relatório”' })
+  await expect(report).toHaveCount(1);
+  await expect(report).toContainText('13 nov');
+  await report
+    .getByRole('button', { name: '5 vezes: 13 nov., 20 nov., 27 nov., mais 2' })
     .click();
   await expect(report).toHaveCount(5);
 
@@ -328,16 +329,14 @@ test('meta semanal: planejar, trocar o dia, concluir e contar dias', async ({
   page,
 }) => {
   await open(page, '/');
-  const capture = page.getByLabel('Adicionar ao dia');
+  const { field: capture, preview, notice } = await openCapture(page);
   await capture.fill('Treinar 3x por semana 40min');
-  await expect(page.locator('.capture-preview')).toContainText(
+  await expect(preview).toContainText(
     'Vai repetir: 3 dias por semana · os dias você escolhe na Semana',
   );
   await expectFits(page);
   await capture.press('Enter');
-  await expect(page.locator('.capture-notice')).toContainText(
-    'Repetição criada: Treinar',
-  );
+  await expect(notice).toContainText('Repetição criada: Treinar');
   await page.goto('/missoes?view=agenda');
   const goals = page.getByRole('region', { name: 'Metas da semana' });
   await expect(goals).toContainText('0 de 3 dias');
@@ -394,17 +393,14 @@ test('captura: conta do mês pendente até resolver e "sem dia" no Hoje', async 
   page,
 }) => {
   await open(page, '/');
-  const capture = page.getByLabel('Adicionar ao dia');
+  const { field: capture, preview, notice } = await openCapture(page);
   await capture.fill('Pagar internet todo dia 10 às 9h 15min');
-  const preview = page.locator('.capture-preview');
   await expect(preview).toContainText(
     'Vai repetir: Todo mês · dia 10 · a partir de domingo, 10 jan. 2027, 09:00',
   );
   await preview.getByLabel('Fica pendente até eu resolver').check();
   await capture.press('Enter');
-  await expect(page.locator('.capture-notice')).toContainText(
-    'Repetição criada: Pagar internet',
-  );
+  await expect(notice).toContainText('Repetição criada: Pagar internet');
   expect(await taskOf(page, 'Pagar internet')).toMatchObject({
     recurrence: { kind: 'monthly', startDate: TODAY, monthDay: 10 },
     missedPolicy: 'keep',

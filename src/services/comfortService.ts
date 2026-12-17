@@ -5,6 +5,8 @@ export const defaultComfort = {
   largeText: false,
   lowStimulus: false,
   reducedMotion: false,
+  /** Desliga o atalho de uma letra (N) que abre o campo de adicionar. */
+  noShortcut: false,
 };
 export type ComfortPrefs = typeof defaultComfort;
 export const comfort = writable<ComfortPrefs>({ ...defaultComfort });

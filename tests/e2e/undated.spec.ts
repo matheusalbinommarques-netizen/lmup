@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { closeCapture, openCapture } from './capture';
 
 // Domingo, 15 de novembro de 2026.
 const TODAY = '2026-11-15';
@@ -99,11 +100,12 @@ test('captura mostra o destino antes de confirmar e grava nele', async ({
   await page.goto('/missoes?view=semdia');
   const field = page.getByLabel('Capturar uma missão');
   await field.fill('Ligar para o seguro 30min sex');
-  const preview = page.locator('.capture-preview');
+  const form = page.locator('main');
+  const preview = form.locator('.capture-preview');
   await expect(preview).toContainText('Vai para: Sexta, 20 nov.');
   await expect(preview).toContainText('Ligar para o seguro');
   await expect(preview).toContainText('30 min');
-  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await form.getByRole('button', { name: 'Adicionar', exact: true }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Adicionada' }),
   ).toContainText('Sexta, 20 nov.');
@@ -159,7 +161,10 @@ test('mover da caixa para hoje, para um dia e para algum dia', async ({
   await someday
     .getByRole('button', { name: 'Trazer para a semana: Aprender a fazer pão' })
     .click();
-  await page.getByRole('button', { name: /^Hoje/ }).click();
+  await page
+    .locator('.day-option')
+    .filter({ visible: true, hasText: /^Hoje/ })
+    .click();
   // Espera a gravação antes de sair da página.
   await expect(
     page.getByRole('status').filter({ hasText: 'foi para' }),
@@ -176,12 +181,11 @@ test('mover da caixa para hoje, para um dia e para algum dia', async ({
 test('captura do Hoje sem data entra no Dia', async ({ page }) => {
   await seed(page);
   await page.goto('/');
-  const field = page.getByLabel('Adicionar ao dia');
+  const { field, preview } = await openCapture(page);
   await field.fill('Regar as plantas 10min');
-  await expect(page.locator('.capture-preview')).toContainText(
-    'Vai para: Hoje',
-  );
+  await expect(preview).toContainText('Vai para: Hoje');
   await field.press('Enter');
+  await closeCapture(page);
   await expect(
     page
       .getByRole('region', { name: /Plano do dia/ })

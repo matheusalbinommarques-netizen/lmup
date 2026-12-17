@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openCapture } from './capture';
 
 // Correções de confiabilidade da Fase 1 (docs/ADMINISTRACAO-PESSOAL.md).
 const TODAY = '2026-11-16';
@@ -151,9 +152,8 @@ test('captura com data já passada no ano: "Era este ano" corrige com um clique'
 }) => {
   await open(page);
   await page.goto('/');
-  const field = page.getByPlaceholder('Ex.: Pagar a conta de luz 15min');
+  const { field, preview } = await openCapture(page);
   await field.fill('Pagar IPVA 05/11');
-  const preview = page.locator('.capture-preview');
   await expect(preview).toContainText('no ano que vem');
   await preview
     .getByRole('button', { name: 'Era este ano', exact: true })

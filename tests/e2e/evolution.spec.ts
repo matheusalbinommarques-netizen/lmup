@@ -241,7 +241,12 @@ test('Jornada reúne Herói, Acampamento, Mundo e Loja em abas', async ({
   // Perfil anterior ao lote 7 (camada Completa): o teste depende dela.
   await existingUser({ page });
   await open(page);
-  await nav(page).getByRole('link', { name: 'Jornada', exact: true }).click();
+  // No celular, a Jornada fica no cabeçalho (6D-2).
+  await page
+    .locator('.journey-sidebar, .journey-mobile-header')
+    .getByRole('link', { name: 'Jornada', exact: true })
+    .filter({ visible: true })
+    .click();
   await expect(page).toHaveURL(/\/perfil$/);
   const tabs = page.getByRole('navigation', { name: 'Jornada', exact: true });
   await expect(tabs.getByRole('link')).toHaveText([
@@ -261,7 +266,10 @@ test('Jornada reúne Herói, Acampamento, Mundo e Loja em abas', async ({
     'page',
   );
   await expect(
-    nav(page).getByRole('link', { name: 'Jornada', exact: true }),
+    page
+      .locator('.journey-sidebar, .journey-mobile-header')
+      .getByRole('link', { name: 'Jornada', exact: true })
+      .filter({ visible: true }),
   ).toHaveAttribute('aria-current', 'page');
   await page.goto('/evolucao');
   await expect(tabs).toHaveCount(0);

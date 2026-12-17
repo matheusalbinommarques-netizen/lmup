@@ -18,7 +18,9 @@ export function backLinkFor(url: URL): BackLink | null {
   if (path === '/evolucao')
     return url.searchParams.has('objetivo')
       ? { href, label: 'Voltar ao objetivo' }
-      : { href, label: 'Voltar à Evolução' };
+      : url.searchParams.get('view') === 'objetivos'
+        ? { href, label: 'Voltar aos objetivos' }
+        : { href, label: 'Voltar à Evolução' };
   if (path === '/projetos') return { href, label: 'Voltar aos projetos' };
   if (/^\/projetos\/[^/]+$/.test(path))
     return { href, label: 'Voltar ao projeto' };

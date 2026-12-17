@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const routes: [string, string | RegExp][] = [
-  ['/', /^Bo(m dia|a tarde|a noite)\.$/],
+  ['/', 'Qual será seu primeiro passo?'],
   ['/missoes', 'Lista de Missões'],
   ['/arquivo/missoes', 'Lista de Missões'],
   ['/perfil', 'Herói'],

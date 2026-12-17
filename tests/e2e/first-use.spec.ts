@@ -278,9 +278,16 @@ test('ordem do documento segue a ordem visual: no celular, adicionar vem antes d
       inAside: true,
     });
   }
-  // No celular, o campo de captura aparece sem rolar.
-  const field = (await page.getByLabel('Adicionar ao dia').boundingBox())!;
-  expect(field.y + field.height).toBeLessThan(page.viewportSize()!.height - 62);
+  // Adicionar está à vista sem rolar: campo do topo ou o "+" da barra.
+  const add =
+    page.viewportSize()!.width <= 760
+      ? page
+          .getByRole('navigation', { name: 'Navegação móvel' })
+          .getByRole('button', { name: 'Adicionar missão' })
+      : page
+          .getByRole('region', { name: 'Adicionar missão' })
+          .getByRole('textbox');
+  await expect(add).toBeInViewport({ ratio: 1 });
   // Teclado: a ação principal do Hoje vem antes das saídas do painel.
   const create = page.getByRole('button', { name: 'Nova missão', exact: true });
   const later = panel(page).getByRole('button', { name: 'Agora não' });

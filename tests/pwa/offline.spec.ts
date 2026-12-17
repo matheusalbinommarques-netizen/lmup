@@ -31,10 +31,8 @@ test('Home RPG mantém cena, cartão Jornada e Mundo disponíveis sem conexão',
   });
   expect(offlineFonts.length).toBeGreaterThan(0);
   expect(offlineFonts.every((status) => status === 'loaded')).toBe(true);
-  const scene = page.getByRole('img', {
-    name: 'Viajante contemplando Vèdria ao pôr do sol',
-    exact: true,
-  });
+  // Pintura da faixa do Hoje: decorativa desde o 6D-2, e carrega sem rede.
+  const scene = page.locator('.today-hero > img');
   await expect(scene).toBeVisible();
   await expect
     .poll(() => scene.evaluate((el) => (el as HTMLImageElement).naturalWidth))

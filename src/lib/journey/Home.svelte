@@ -27,10 +27,12 @@
   import { paintings } from '$lib/content/visualAssets';
   import Button from '$lib/ui/Button.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
-  import DayProgress from '$lib/ui/DayProgress.svelte';
   import QuickCreate from './QuickCreate.svelte';
   import DayCapacity from './DayCapacity.svelte';
   import DayOptions from './DayOptions.svelte';
+  import ProjectAttention from './ProjectAttention.svelte';
+  import TaskRemovalDialog from './TaskRemovalDialog.svelte';
+  import TodayWeek from './TodayWeek.svelte';
   import DayTimeDialog from './DayTimeDialog.svelte';
   import ReplanDialog from './ReplanDialog.svelte';
   import DismissDialog from './DismissDialog.svelte';
@@ -41,7 +43,6 @@
   import { nextStep } from '$services/taskSteps';
   import UndoNotice from './UndoNotice.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
-  import CaptureField from './CaptureField.svelte';
   import InsertBlock from './InsertBlock.svelte';
   import SundayReviewLine from './SundayReviewLine.svelte';
   import FirstUsePanel from './FirstUsePanel.svelte';
@@ -52,7 +53,7 @@
   import { guardUpdates } from './guardUpdates';
   import DayRow from '$lib/ui/DayRow.svelte';
   import InvalidTasksNotice from './InvalidTasksNotice.svelte';
-  import { dayLabel } from '$services/capture';
+  import { dayLabel, minutesLabel } from '$services/capture';
   import { goalCount, recentTally, weekGoal } from '$services/frequency';
   import { isFrequencyGoal } from '$services/recurrence';
   import { missedPolicyAt } from '$services/operationalPlanning';
@@ -284,19 +285,31 @@
   );
   // Describes the day; never pushes (design: "o app descreve, não cobra").
   // As paradas têm o próprio grupo: não contam como o que falta hoje.
-  const heroLine = $derived.by(() =>
-    dayList.length === 0
-      ? stalled.length
-        ? 'Nada marcado para hoje. O que ficou de antes continua guardado.'
-        : 'Seu dia está livre. Um passo pequeno já conta como começo.'
-      : completed === dayList.length
-        ? 'Plano de hoje cumprido. Seu progresso está registrado.'
-        : `${completed} de ${dayList.length} feitos${next ? ` · próxima: ${next.title}` : ''}`,
+  const heroLine = $derived(
+    planned.length
+      ? 'Plano de hoje cumprido. Seu progresso está registrado.'
+      : 'Seu dia está livre. Um passo pequeno já conta como começo.',
+  );
+  const doneLine = $derived.by(
+    () =>
+      `${completed} de ${countLabel(dayList.length, 'missão feita', 'missões feitas')}`,
+  );
+  const helloLine = $derived(`${greeting}${name ? `, ${name}` : ''} · `);
+  const dayLine = $derived.by(
+    () =>
+      now.toLocaleDateString('pt-BR', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      }) + (dayList.length ? ' · ' : ''),
   );
   const remaining = $derived(
     planned.filter((row) => row.status !== 'completed'),
   );
   type RowInfo = {
+    area: string;
+    duration: string;
+    project: string;
     stale: number | null;
     focus: boolean;
     important: boolean;
@@ -371,13 +384,15 @@
       important: (row.importance ?? task?.importance) === 'high',
       recurring: !!task?.recurrence,
       canComplete: canCompleteInline(task, row, today),
+      area,
+      duration: row.estimatedMinutes ? minutesLabel(row.estimatedMinutes) : '',
+      project:
+        data?.projects.find((item) => item.id === task?.projectId)?.name ?? '',
       support: [
         // Repetição de outro dia que segue aberta: diz de quando é (PRD-025).
         task?.recurrence && row.originDate < today && row.status !== 'completed'
           ? `de ${dayLabel(row.originDate, today).toLocaleLowerCase('pt-BR')}`
           : '',
-        row.estimatedMinutes ? `${row.estimatedMinutes} min` : '',
-        area,
         task ? repeatNote(task) : '',
         stepNote(row, task),
       ]
@@ -434,8 +449,9 @@
   const doneCount = $derived(
     dayList.filter((row) => row.status === 'completed').length,
   );
-  // Com mais de três pendentes da mesma missão, só as três mais antigas.
-  const PENDING_SHOWN = 3;
+  // Repetições iguais em aberto ficam juntas na mais antiga ("3 vezes: …").
+  // É só a exibição: cada data continua sendo concluída por si.
+  const PENDING_SHOWN = 1;
   let openPending = $state<number[]>([]);
   const extraPending = $derived(
     new Map(
@@ -465,13 +481,30 @@
         .flatMap(([, rows]) => rows.slice(PENDING_SHOWN).map((row) => row.id)),
     ),
   );
-  /** Depois de qual linha fica o "mais N" de cada missão. */
+  const shortDay = (date: string) =>
+    date === today
+      ? 'hoje'
+      : new Date(`${date}T12:00:00Z`)
+          .toLocaleDateString('pt-BR', {
+            day: 'numeric',
+            month: 'short',
+            timeZone: 'UTC',
+          })
+          .replace(' de ', ' ');
+  /** Na linha mais antiga: quantas são e de quais dias. */
   const pendingMore = $derived(
     new Map(
       [...extraPending].map(([taskId, rows]) => [
-        (openPending.includes(taskId) ? rows.at(-1)! : rows[PENDING_SHOWN - 1])
-          .id,
-        { taskId, title: rows[0].title, count: rows.length - PENDING_SHOWN },
+        rows[0].id,
+        {
+          taskId,
+          count: rows.length,
+          days: rows
+            .slice(0, 3)
+            .map((row) => shortDay(row.originDate))
+            .concat(rows.length > 3 ? [`mais ${rows.length - 3}`] : [])
+            .join(', '),
+        },
       ]),
     ),
   );
@@ -516,6 +549,12 @@
             ?.name ?? 'Rotina',
         done,
         complete: done === rows.length,
+        // A hora marcada de tudo o que falta já passou: fica recolhido.
+        past:
+          done < rows.length &&
+          rows
+            .filter(isPending)
+            .every((row) => slots.get(row.id)?.kind === 'missed'),
         first: rows.find(isPending),
         range:
           first?.time && end
@@ -536,10 +575,24 @@
   const foldedRows = $derived(
     new Set(
       blocks
-        .filter((block) => block.complete && !openBlocks.includes(block.key))
+        .filter(
+          (block) =>
+            (block.complete || block.past) && !openBlocks.includes(block.key),
+        )
         .flatMap((block) => block.ids),
     ),
   );
+  // Onde começa o que ainda vem, quando algo acima já passou da hora.
+  const forwardId = $derived.by(() => {
+    const behind = (row: Occurrence) =>
+      foldedRows.has(row.id) || slots.get(row.id)?.kind === 'missed';
+    const index = visibleDay.findIndex(
+      (row) => row.status !== 'completed' && !behind(row),
+    );
+    return index > 0 && visibleDay.slice(0, index).some(behind)
+      ? visibleDay[index].id
+      : '';
+  });
   const conflictBefore = $derived(
     new Map(timeline.conflicts.map((item) => [item.anchorId, item])),
   );
@@ -801,6 +854,23 @@
         { xp: 0, gold: 0, food: 0 },
       ),
   );
+  // Editar, arquivar e mudar a hora sem sair do Hoje (lote 6D-2).
+  let editTask = $state<Task>(),
+    removalTask = $state<Task>(),
+    removalOpen = $state(false);
+  const rowRefs: Record<string, DayRow | undefined> = $state({});
+  const taskOf = (row: Occurrence) =>
+    data?.tasks.find((item) => item.id === row.taskId);
+  function create() {
+    editTask = undefined;
+    open = true;
+  }
+  // O painel que lê várias semanas espera o plano aparecer.
+  let settled = $state(false);
+  onMount(() => {
+    const timer = setTimeout(() => (settled = true), 400);
+    return () => clearTimeout(timer);
+  });
   const taskIcon = (row: Occurrence) =>
     areaIconKey(
       data?.tasks.find((task) => task.id === row.taskId),
@@ -868,108 +938,52 @@
     </div>{/if}
   {#if actionError}<p class="journey-error" role="alert">{actionError}</p>{/if}
   {#if !data}<p role="status">Abrindo o seu dia…</p>{:else}
-    <header class="journey-heading today-hero">
-      <img
-        src={paintings.vedria}
-        alt="Viajante contemplando Vèdria ao pôr do sol"
-        fetchpriority="high"
-      />
-      <div class="hero-copy">
-        <h1>{greeting}{name ? `, ${name}` : ''}.</h1>
-        <p>{heroLine}</p>
-      </div>
-      <span class="today-date"
-        ><ApprovedIcon name="agenda" size={26} />{now.toLocaleDateString(
-          'pt-BR',
-          { weekday: 'short', day: '2-digit', month: 'short' },
-        )}</span
+    <section class="today-body" aria-label="Hoje">
+      <header
+        class="journey-heading today-hero next-mission"
+        class:next-empty={!next}
       >
-      <a class="hero-profile" href="/perfil" data-game="card"
-        >Seu personagem · Nível {data.profile?.level ?? 1}{data.companion
-          ? ` · ${data.companion.name}`
-          : ''}</a
-      >
-    </header>
-    <BackupReminder
-      hasContent={hasBackupContent({
-        tasks: data.tasks.length,
-        projects: data.projects.length,
-        events: data.events.length,
-        profile: data.profile,
-      })}
-    />
-    {#if showAway && away}<ComebackPanel
-        {away}
-        left={leftCount}
-        next={next?.title}
-        {busy}
-        onstart={() => next && execute(next)}
-        ontidy={() => (tidyOpen = true)}
-        onlater={hideAway}
-      />{/if}
-    {#snippet firstUse()}{#if showFirstUse && data?.profile}<FirstUsePanel
-          profile={data.profile}
-          areas={data.areas}
-          onnotice={(message) => (notice = message)}
-        />{/if}{/snippet}
-    <div class="today-main">
-      <div class="today-plan">
-        <section
-          class="next-mission rpg-frame"
-          class:next-empty={!next}
-          aria-labelledby="next-title"
-        >
-          <ApprovedIcon
-            name={next ? taskIcon(next) : 'missions'}
-            size={next ? 56 : 48}
-          />
-          <div class="next-copy">
-            <p class="gold-label">Próxima missão</p>
-            <h2 id="next-title">
-              {next?.title ??
-                (planned.length
-                  ? 'Seu plano está em dia'
-                  : 'Qual será seu primeiro passo?')}
-            </h2>
-            {#if next}<p class="mission-meta">
-                <ApprovedIcon name="horario" size={22} />{next.estimatedMinutes
-                  ? `${next.estimatedMinutes} min`
-                  : 'Tempo livre'} · {next.plannedTime ?? 'Horário flexível'}
-              </p>
-              <p class="next-why">{why}</p>
-              {#if nearer}<p class="next-nearer">
-                  {nearerText(nearer, today)}
-                </p>{/if}{:else}<p>
-                {planned.length
-                  ? 'Tudo o que estava no plano de hoje foi concluído.'
-                  : 'Pode ser algo curto, de poucos minutos.'}
-              </p>{/if}
-          </div>
-          <div class="next-start">
-            {#if next}<Button
-                size="l"
-                variant={showAway ? 'secondary' : 'primary'}
-                disabled={busy}
-                onclick={() =>
-                  execute(
-                    next!,
-                    dayList.some((row) => row.id === next!.id)
-                      ? 'dia'
-                      : undefined,
-                  )}
-                aria-describedby={startLabel === 'Iniciar dia'
-                  ? 'start-hint'
-                  : undefined}>{startLabel}</Button
-              >{#if startLabel === 'Iniciar dia'}<p
-                  class="start-hint"
-                  id="start-hint"
-                >
-                  Abre a primeira do plano e segue para a próxima quando você
-                  concluir.
-                </p>{/if}{:else}<Button size="l" onclick={() => (open = true)}
-                >Nova missão</Button
+        <img src={paintings.vedria} alt="" fetchpriority="high" />
+        <ApprovedIcon name={next ? taskIcon(next) : 'missions'} size={44} />
+        <div class="hero-copy">
+          <p class="hero-day">
+            <span class="hello">{helloLine}</span
+            >{dayLine}{#if dayList.length}<span class="daily-summary"
+                >{doneLine}</span
               >{/if}
-          </div>
+          </p>
+          <h1 id="next-title">
+            {next?.title ??
+              (planned.length
+                ? 'Seu plano está em dia'
+                : 'Qual será seu primeiro passo?')}
+          </h1>
+          <p class="next-why">
+            {#if next}{next.estimatedMinutes
+                ? `${minutesLabel(next.estimatedMinutes)} · `
+                : ''}{next.plannedTime
+                ? `às ${next.plannedTime} · `
+                : ''}{why}{#if nearer}<span class="next-nearer"
+                  >{nearerText(nearer, today)}</span
+                >{/if}{:else}{heroLine}{/if}
+          </p>
+        </div>
+        <div class="next-start">
+          {#if next}<Button
+              size="m"
+              variant={showAway ? 'secondary' : 'primary'}
+              disabled={busy}
+              title={startLabel === 'Iniciar dia'
+                ? 'Abre a primeira do plano e segue para a próxima quando você concluir.'
+                : undefined}
+              onclick={() =>
+                execute(
+                  next!,
+                  dayList.some((row) => row.id === next!.id)
+                    ? 'dia'
+                    : undefined,
+                )}>{startLabel}</Button
+            >{:else}<Button size="m" onclick={create}>Nova missão</Button>{/if}
           <ContextMenu
             label={next
               ? `Ações de hoje para ${next.title}`
@@ -996,256 +1010,342 @@
               ></label
             >
           </ContextMenu>
-        </section>
-        <section class="day-plan rpg-frame" aria-labelledby="plan-title">
-          <header>
-            <h2 id="plan-title">
-              Plano do dia <small
-                >({countLabel(dayList.length, 'missão', 'missões')})</small
-              >
-            </h2>
-            <a href="/missoes?view=agenda&mode=day"
-              ><ApprovedIcon name="agenda" size={24} />Ver agenda →</a
-            >
-          </header>
-          {#if planned.length || fit.available !== null}<DayCapacity
-              {load}
-              {fit}
-              label="Carga de hoje"
-              >{#snippet actions()}{#if load.pending}<Button
-                    size="s"
-                    variant={fit.over || fit.usedReserve
-                      ? 'secondary'
-                      : 'quiet'}
-                    onclick={() => (replanOpen = true)}
-                    >{fit.over || fit.usedReserve
-                      ? 'Ver o que pode sair'
-                      : 'Replanejar o dia'}</Button
-                  >{/if}<Button
+        </div>
+      </header>
+      <BackupReminder
+        hasContent={hasBackupContent({
+          tasks: data.tasks.length,
+          projects: data.projects.length,
+          events: data.events.length,
+          profile: data.profile,
+        })}
+      />
+      {#if showAway && away}<ComebackPanel
+          {away}
+          left={leftCount}
+          next={next?.title}
+          {busy}
+          onstart={() => next && execute(next)}
+          ontidy={() => (tidyOpen = true)}
+          onlater={hideAway}
+        />{/if}
+      {#snippet firstUse()}{#if showFirstUse && data?.profile}<FirstUsePanel
+            profile={data.profile}
+            areas={data.areas}
+            onnotice={(message) => (notice = message)}
+          />{/if}{/snippet}
+      {#snippet planRow(row: Occurrence, ordered = false)}
+        {@const info = rowInfos.get(row.id)}
+        {@const slot = ordered ? slots.get(row.id) : undefined}
+        {@const index = ordered ? visibleDay.indexOf(row) : -1}
+        {@const isDone = row.status === 'completed'}
+        {@const conflict = ordered ? conflictBefore.get(row.id) : undefined}
+        {@const more = ordered ? pendingMore.get(row.id) : undefined}
+        {@const up = ordered && index > 0}
+        {@const down = ordered && index >= 0 && index < visibleDay.length - 1}
+        {#if conflict}<li class="day-conflict" role="note">
+            {`${titleOf(conflict.id)} termina às ${conflict.end} e invade ${row.title} (${row.plannedTime}) em ${conflict.minutes} min.`}
+          </li>{/if}
+        <li
+          data-day-row={row.id}
+          ondragover={(event) => {
+            if (dragId && ordered) event.preventDefault();
+          }}
+          ondrop={(event) => {
+            event.preventDefault();
+            dropOn(row.id);
+          }}
+        >
+          <DayRow
+            bind:this={rowRefs[row.id]}
+            title={row.title}
+            time={slot ? slot.time : row.plannedTime}
+            timeKind={slot?.kind}
+            defaultDuration={slot?.defaultDuration}
+            support={info?.support}
+            area={info?.area}
+            duration={info?.duration}
+            project={info?.project}
+            icon={taskIcon(row)}
+            progress={row.value > 0 ? fraction(row) : 0}
+            progressLabel={row.value > 0
+              ? `${Math.round(fraction(row) * 100)}% feito`
+              : ''}
+            important={info?.important}
+            staleDays={info?.stale}
+            focus={info?.focus}
+            timer={timerOf(row.id, now)}
+            recurring={info?.recurring}
+            state={isDone ? 'done' : row.id === next?.id ? 'next' : 'normal'}
+            canComplete={info?.canComplete}
+            canUndo={isDone && !!completionOf(row)}
+            {busy}
+            reorder={ordered && reorder}
+            canMoveUp={up}
+            canMoveDown={down}
+            dragging={dragId === row.id}
+            oncomplete={() => quickComplete(row)}
+            onundo={() => undoRow(row)}
+            onopen={() => execute(row)}
+            onmove={ordered ? (delta) => move(row.id, delta) : undefined}
+            ontime={isDone
+              ? undefined
+              : (time, scope) => changeTime(row, time, scope)}
+            onreschedule={() => chooseAction(row, 'reschedule')}
+            ondragstart={ordered && !isDone
+              ? (event) => {
+                  dragId = row.id;
+                  event.dataTransfer?.setData('text/plain', row.title);
+                  if (event.dataTransfer)
+                    event.dataTransfer.effectAllowed = 'move';
+                }
+              : undefined}
+            ondragend={() => (dragId = null)}
+          >
+            {#snippet extra()}{#if more}<button
+                  type="button"
+                  class="times"
+                  aria-expanded={openPending.includes(more.taskId)}
+                  onclick={() =>
+                    (openPending = openPending.includes(more.taskId)
+                      ? openPending.filter((id) => id !== more.taskId)
+                      : [...openPending, more.taskId])}
+                  >{openPending.includes(more.taskId)
+                    ? `Juntar as ${more.count} vezes`
+                    : `${more.count} vezes: ${more.days}`}</button
+                >{/if}{/snippet}
+            {#snippet menu()}{#if !isDone}<ContextMenu
+                  label={`Mais ações para ${row.title}`}
+                  ><Button
+                    variant="quiet"
+                    disabled={busy}
+                    onclick={() => execute(row)}
+                    >{row.value > 0 ? 'Retomar' : 'Iniciar'}</Button
+                  ><a href={`/missao/${row.taskId}`}>Abrir a missão</a><Button
+                    variant="quiet"
+                    onclick={() => {
+                      editTask = taskOf(row);
+                      open = true;
+                    }}>Editar</Button
+                  >{#if up}<Button
+                      variant="quiet"
+                      disabled={busy}
+                      onclick={() => move(row.id, -1)}>Subir no plano</Button
+                    >{/if}{#if down}<Button
+                      variant="quiet"
+                      disabled={busy}
+                      onclick={() => move(row.id, 1)}>Descer no plano</Button
+                    >{/if}<Button
+                    variant="quiet"
+                    disabled={busy}
+                    onclick={() => rowRefs[row.id]?.editTime()}
+                    >{row.plannedTime ? 'Mudar a hora' : 'Fixar hora'}</Button
+                  ><Button
+                    variant="quiet"
+                    disabled={busy}
+                    onclick={() => chooseAction(row, 'remove')}
+                    >{removalLabel(removalOf(row))}</Button
+                  >{#if canDismiss(row)}<Button
+                      variant="quiet"
+                      disabled={busy}
+                      onclick={() => (dismissing = row)}
+                      >Dispensar esta data</Button
+                    >{/if}<Button
+                    variant="quiet"
+                    disabled={busy}
+                    onclick={() => chooseAction(row, 'reschedule')}
+                    >Remarcar</Button
+                  >{#if canSplit(row)}<Button
+                      variant="quiet"
+                      disabled={busy}
+                      onclick={() => {
+                        splitRow = row;
+                        splitting = taskOf(row);
+                      }}>Dividir em passo menor</Button
+                    >{/if}{#if ordered && hasRoutines}<Button
+                      variant="quiet"
+                      disabled={busy}
+                      onclick={() => openBlock(row.id)}
+                      >Inserir bloco depois desta</Button
+                    >{/if}<Button
+                    variant="quiet"
+                    disabled={busy}
+                    onclick={() => {
+                      removalTask = taskOf(row);
+                      removalOpen = true;
+                    }}>Arquivar…</Button
+                  ></ContextMenu
+                >{/if}{/snippet}
+          </DayRow>
+        </li>
+      {/snippet}
+      <div class="today-main" class:preparing={showFirstUse && !narrow}>
+        <div class="today-plan">
+          <section class="day-plan" aria-labelledby="plan-title">
+            {#snippet planTitle()}<h2 id="plan-title">
+                Plano do dia <small
+                  >({countLabel(dayList.length, 'missão', 'missões')})</small
+                >
+              </h2>{/snippet}
+            {#snippet planTools()}{#if load.pending && (fit.over || fit.usedReserve)}<Button
+                  size="s"
+                  variant="secondary"
+                  onclick={() => (replanOpen = true)}
+                  >Ver o que pode sair</Button
+                >{:else if fit.available === null}<Button
                   size="s"
                   variant="quiet"
                   onclick={() => (timeOpen = true)}
-                  >{fit.available === null
-                    ? 'Definir tempo disponível'
-                    : 'Mudar tempo de hoje'}</Button
-                >{/snippet}</DayCapacity
-            >{/if}
-          {#if dayList.length}<div class="day-tools">
+                  >Definir tempo disponível</Button
+                >{/if}{#if reorder}<Button
+                  size="s"
+                  variant="secondary"
+                  onclick={() => (reorder = false)}>Pronto</Button
+                >{/if}<ContextMenu label="Opções do plano"
+                >{#if load.pending && !fit.over && !fit.usedReserve}<Button
+                    variant="quiet"
+                    onclick={() => (replanOpen = true)}>Replanejar o dia</Button
+                  >{/if}{#if fit.available !== null}<Button
+                    variant="quiet"
+                    onclick={() => (timeOpen = true)}
+                    >Mudar tempo de hoje</Button
+                  >{/if}{#if visibleDay.length > 1}<Button
+                    variant="quiet"
+                    aria-pressed={reorder}
+                    onclick={() => (reorder = !reorder)}
+                    >{reorder ? 'Parar de reordenar' : 'Reordenar'}</Button
+                  >{/if}{#if doneCount}<Button
+                    variant="quiet"
+                    aria-pressed={hideDone}
+                    onclick={() => (hideDone = !hideDone)}
+                    >{hideDone
+                      ? `Mostrar concluídas (${doneCount})`
+                      : `Ocultar concluídas (${doneCount})`}</Button
+                  >{/if}<a href="/missoes?view=agenda&mode=day"
+                  >Ver o dia na agenda</a
+                ></ContextMenu
+              >{/snippet}
+            {#if planned.length || fit.available !== null}<DayCapacity
+                {load}
+                {fit}
+                label="Carga de hoje"
+                heading={planTitle}
+                actions={planTools}
+              />{:else}<header class="plan-bare">
+                {@render planTitle()}
+              </header>{/if}
+            {#if timeline.overrun}<p class="day-overrun" role="note">
+                {timeline.overrun.passed
+                  ? `Seu fim do dia (${timeline.overrun.dayEnd}) já passou. Pela estimativa, o que falta vai até ${timeline.overrun.end}.`
+                  : `Pela estimativa, o plano vai até ${timeline.overrun.end}, ${timeline.overrun.minutes} min depois do fim do dia (${timeline.overrun.dayEnd}).`}
+                {fixedLate.length
+                  ? `Com hora marcada depois disso: ${fixedLate.join('; ')}. O resto segue a ordem do dia e pode mudar.`
+                  : 'Nada disso tem hora marcada: pode mudar de ordem ou de dia.'}
+              </p>{/if}
+            <p class="sr-only" role="status" aria-live="polite">{moved}</p>
+            <SundayReviewLine state={data?.profile?.weeklyReview} {today} />
+            {#if dayList.length}<ul class="day-list">
+                {#each visibleDay as row (row.id)}
+                  {@const block = blockStarts.get(row.id)}
+                  {#if row.id === forwardId}<li class="forward">
+                      <h3>Daqui para a frente</h3>
+                    </li>{/if}
+                  {#if block}<li
+                      class="block-head"
+                      class:block-done={block.complete}
+                    >
+                      <span class="block-name"
+                        >{#if block.complete || block.past}<button
+                            type="button"
+                            class="block-fold"
+                            aria-expanded={openBlocks.includes(block.key)}
+                            onclick={() =>
+                              (openBlocks = openBlocks.includes(block.key)
+                                ? openBlocks.filter((key) => key !== block.key)
+                                : [...openBlocks, block.key])}
+                            ><span aria-hidden="true"
+                              >{openBlocks.includes(block.key)
+                                ? '▾'
+                                : '▸'}</span
+                            >
+                            <strong>{block.name}</strong></button
+                          >{:else}<strong>{block.name}</strong>{/if}
+                        <small
+                          >{block.range ? `${block.range} · ` : ''}{block.done} de
+                          {block.ids.length}{block.complete
+                            ? ' · bloco concluído'
+                            : block.past
+                              ? ' · já passou da hora'
+                              : ''}</small
+                        ></span
+                      >
+                      {#if !block.complete}<Button
+                          variant="secondary"
+                          size="s"
+                          disabled={busy}
+                          onclick={() => execute(block.first!, 'bloco')}
+                          >Iniciar bloco</Button
+                        >{/if}
+                    </li>{/if}
+                  {#if !foldedRows.has(row.id)}{@render planRow(row, true)}{/if}
+                {/each}
+              </ul>
               <p class="day-legend">
                 <span class="legend-anchor" aria-hidden="true"></span> hora fixa ·
-                ≈ hora calculada pela ordem e pela duração
-              </p>
-              {#if doneCount}<Button
+                ≈ hora calculada pela ordem e pela duração · * sem duração, conta
+                15 min
+              </p>{:else}<p class="empty-plan">
+                {stalled.length
+                  ? 'Nada marcado para hoje. O que ficou de antes continua guardado.'
+                  : 'Seu dia ainda está livre. Adicione uma missão para montar seu plano.'}
+              </p>{/if}
+            <div class="day-plan-footer">
+              {#if next}<Button variant="quiet" size="s" onclick={create}
+                  ><ApprovedIcon name="criar" size={22} />Nova missão</Button
+                >{/if}
+              {#if hasRoutines}<Button
                   variant="quiet"
                   size="s"
-                  aria-pressed={hideDone}
-                  onclick={() => (hideDone = !hideDone)}
-                  >{hideDone
-                    ? `Mostrar concluídas (${doneCount})`
-                    : `Ocultar concluídas (${doneCount})`}</Button
+                  onclick={() => openBlock()}
+                  ><ApprovedIcon name="rotina" size={22} />Inserir bloco de
+                  rotina</Button
                 >{/if}
-              {#if visibleDay.length > 1}<Button
-                  variant="quiet"
-                  size="s"
-                  aria-pressed={reorder}
-                  onclick={() => (reorder = !reorder)}
-                  >{reorder ? 'Pronto' : 'Reordenar'}</Button
-                >{/if}
-            </div>{/if}
-          {#if timeline.overrun}<p class="day-overrun" role="note">
-              {timeline.overrun.passed
-                ? `Seu fim do dia (${timeline.overrun.dayEnd}) já passou. Pela estimativa, o que falta vai até ${timeline.overrun.end}.`
-                : `Pela estimativa, o plano vai até ${timeline.overrun.end}, ${timeline.overrun.minutes} min depois do fim do dia (${timeline.overrun.dayEnd}).`}
-              {fixedLate.length
-                ? `Com hora marcada depois disso: ${fixedLate.join('; ')}. O resto segue a ordem do dia e pode mudar.`
-                : 'Nada disso tem hora marcada: pode mudar de ordem ou de dia.'}
-            </p>{/if}
-          <p class="sr-only" role="status" aria-live="polite">{moved}</p>
-          <SundayReviewLine state={data?.profile?.weeklyReview} {today} />
-          {#snippet planRow(row: Occurrence, ordered = false)}
-            {@const info = rowInfos.get(row.id)}
-            {@const slot = ordered ? slots.get(row.id) : undefined}
-            {@const index = ordered ? visibleDay.indexOf(row) : -1}
-            {@const isDone = row.status === 'completed'}
-            {@const conflict = ordered ? conflictBefore.get(row.id) : undefined}
-            {#if conflict}<li class="day-conflict" role="note">
-                {`${titleOf(conflict.id)} termina às ${conflict.end} e invade ${row.title} (${row.plannedTime}) em ${conflict.minutes} min.`}
-              </li>{/if}
-            <li
-              data-day-row={row.id}
-              ondragover={(event) => {
-                if (dragId && ordered) event.preventDefault();
-              }}
-              ondrop={(event) => {
-                event.preventDefault();
-                dropOn(row.id);
-              }}
+              <a href="/missoes">Ver todas as missões</a>
+            </div>
+          </section>
+          <!-- Celular: adicionar a primeira missão vem antes da preparação opcional. -->
+          {#if narrow}{@render firstUse()}{/if}
+        </div>
+        <aside class="today-aside" aria-label="Semana e projetos">
+          {#if !narrow}{@render firstUse()}{/if}
+          <TodayWeek {today} />
+          {#if settled && data.projects.length}<ProjectAttention
+              {data}
+              {today}
+              compact
+            />{/if}
+          {#if stalled.length}<section
+              class="stalled"
+              aria-labelledby="stalled-title"
             >
-              <DayRow
-                title={row.title}
-                time={slot ? slot.time : row.plannedTime}
-                timeKind={slot?.kind}
-                defaultDuration={slot?.defaultDuration}
-                support={info?.support}
-                icon={taskIcon(row)}
-                progress={row.value > 0 ? fraction(row) : 0}
-                progressLabel={row.value > 0
-                  ? `${Math.round(fraction(row) * 100)}% feito`
-                  : ''}
-                important={info?.important}
-                staleDays={info?.stale}
-                focus={info?.focus}
-                timer={timerOf(row.id, now)}
-                recurring={info?.recurring}
-                state={isDone
-                  ? 'done'
-                  : row.id === next?.id
-                    ? 'next'
-                    : 'normal'}
-                primary={false}
-                canComplete={info?.canComplete}
-                canUndo={isDone && !!completionOf(row)}
-                {busy}
-                reorder={ordered && reorder}
-                canMoveUp={ordered && index > 0}
-                canMoveDown={ordered &&
-                  index >= 0 &&
-                  index < visibleDay.length - 1}
-                dragging={dragId === row.id}
-                oncomplete={() => quickComplete(row)}
-                onundo={() => undoRow(row)}
-                onopen={() => execute(row)}
-                onmove={ordered ? (delta) => move(row.id, delta) : undefined}
-                ontime={isDone
-                  ? undefined
-                  : (time, scope) => changeTime(row, time, scope)}
-                onreschedule={() => chooseAction(row, 'reschedule')}
-                ondragstart={ordered && !isDone
-                  ? (event) => {
-                      dragId = row.id;
-                      event.dataTransfer?.setData('text/plain', row.title);
-                      if (event.dataTransfer)
-                        event.dataTransfer.effectAllowed = 'move';
-                    }
-                  : undefined}
-                ondragend={() => (dragId = null)}
-              >
-                {#snippet menu()}{#if !isDone}<ContextMenu
-                      label={`Mais ações para ${row.title}`}
-                      ><Button
-                        variant="quiet"
-                        disabled={busy}
-                        onclick={() => execute(row)}
-                        >{row.value > 0 ? 'Retomar' : 'Iniciar'}</Button
-                      ><Button
-                        variant="quiet"
-                        disabled={busy}
-                        onclick={() => chooseAction(row, 'remove')}
-                        >{removalLabel(removalOf(row))}</Button
-                      >{#if canDismiss(row)}<Button
-                          variant="quiet"
-                          disabled={busy}
-                          onclick={() => (dismissing = row)}
-                          >Dispensar esta data</Button
-                        >{/if}<Button
-                        variant="quiet"
-                        disabled={busy}
-                        onclick={() => chooseAction(row, 'reschedule')}
-                        >Remarcar</Button
-                      >{#if canSplit(row)}<Button
-                          variant="quiet"
-                          disabled={busy}
-                          onclick={() => {
-                            splitRow = row;
-                            splitting = data?.tasks.find(
-                              (item) => item.id === row.taskId,
-                            );
-                          }}>Dividir em passo menor</Button
-                        >{/if}{#if ordered && hasRoutines}<Button
-                          variant="quiet"
-                          disabled={busy}
-                          onclick={() => openBlock(row.id)}
-                          >Inserir bloco depois desta</Button
-                        >{/if}</ContextMenu
-                    >{/if}{/snippet}
-              </DayRow>
-            </li>
-          {/snippet}
-          {#if dayList.length || stalled.length}<ul class="day-list">
-              {#each visibleDay as row (row.id)}
-                {@const block = blockStarts.get(row.id)}
-                {#if block}<li
-                    class="block-head"
-                    class:block-done={block.complete}
-                  >
-                    <span class="block-name"
-                      ><strong>{block.name}</strong>
-                      <small
-                        >{block.range ? `${block.range} · ` : ''}{block.done} de
-                        {block.ids.length}</small
-                      ></span
-                    >
-                    {#if block.complete}<Button
-                        variant="quiet"
-                        size="s"
-                        aria-expanded={openBlocks.includes(block.key)}
-                        onclick={() =>
-                          (openBlocks = openBlocks.includes(block.key)
-                            ? openBlocks.filter((key) => key !== block.key)
-                            : [...openBlocks, block.key])}
-                        >Bloco concluído {openBlocks.includes(block.key)
-                          ? '▴'
-                          : '▾'}</Button
-                      >{:else}<Button
-                        variant="secondary"
-                        size="s"
-                        disabled={busy}
-                        onclick={() => execute(block.first!, 'bloco')}
-                        >Iniciar bloco</Button
-                      >{/if}
-                  </li>{/if}
-                {#if !foldedRows.has(row.id)}{@render planRow(row, true)}{/if}
-                {#if pendingMore.has(row.id)}{@const more = pendingMore.get(
-                    row.id,
-                  )!}
-                  <li class="pending-more">
-                    <Button
-                      variant="quiet"
-                      size="s"
-                      aria-expanded={openPending.includes(more.taskId)}
-                      onclick={() =>
-                        (openPending = openPending.includes(more.taskId)
-                          ? openPending.filter((id) => id !== more.taskId)
-                          : [...openPending, more.taskId])}
-                      >{openPending.includes(more.taskId)
-                        ? 'Mostrar só as três mais antigas'
-                        : `Mais ${more.count} de “${more.title}”`}</Button
-                    >
-                  </li>{/if}
-              {/each}
-            </ul>
-            {#if stalled.length}<div
-                class="stalled"
-                aria-labelledby="stalled-title"
-              >
-                <h3 id="stalled-title">
-                  Paradas há mais tempo <small>({stalled.length})</small>
-                </h3>
-                <p class="lmu-hint">
-                  Nada aqui vence. Se uma couber hoje, comece por ela.
-                </p>
+              <h2 id="stalled-title">
+                Paradas há mais tempo <small>({stalled.length})</small>
+              </h2>
+              <p class="lmu-hint">
+                Nada aqui vence. Se uma couber hoje, comece por ela.
+              </p>
+              <ul>
+                {#each visibleStalled as row (row.id)}{@render planRow(
+                    row,
+                  )}{/each}
+              </ul>
+              <div class="stalled-actions">
                 {#if leftCount > 1}<Button
                     variant="secondary"
                     size="s"
                     onclick={() => (tidyOpen = true)}
                     >Arrumar o que ficou ({leftCount})</Button
-                  >{/if}
-                <ul>
-                  {#each visibleStalled as row (row.id)}{@render planRow(
-                      row,
-                    )}{/each}
-                </ul>
-                {#if stalled.length > 3}<Button
+                  >{/if}{#if stalled.length > 3}<Button
                     variant="quiet"
                     size="s"
                     onclick={() => (showAllStalled = !showAllStalled)}
@@ -1253,144 +1353,124 @@
                       ? 'Mostrar menos'
                       : `Ver as ${stalled.length} paradas`}</Button
                   >{/if}
-              </div>{/if}
-          {:else}<p class="empty-plan">
-              {planned.length
-                ? 'Nenhuma missão pendente. Seu progresso está registrado.'
-                : 'Seu dia ainda está livre. Adicione uma missão para montar seu plano.'}
-            </p>{/if}
-          <CaptureField
-            fallback="today"
-            label="Adicionar ao dia"
-            placeholder="Ex.: Pagar a conta de luz 15min"
-          />
-          <div class="day-plan-footer">
-            {#if next}<Button
-                variant="quiet"
-                size="s"
-                onclick={() => (open = true)}
-                ><ApprovedIcon name="criar" size={22} />Nova missão</Button
-              >{/if}
-            {#if hasRoutines}<Button
-                variant="quiet"
-                size="s"
-                onclick={() => openBlock()}
-                ><ApprovedIcon name="rotina" size={22} />Inserir bloco de rotina</Button
-              >{/if}
-            <a href="/missoes">Ver todas as missões</a>
-          </div>
-        </section>
-        <!-- Celular: adicionar a primeira missão vem antes da preparação opcional. -->
-        {#if narrow}{@render firstUse()}{/if}
-      </div>
-      <aside class="today-aside">
-        {#if !narrow}{@render firstUse()}{/if}
-        <section class="daily-summary" aria-labelledby="summary-title">
-          <h2 id="summary-title">Hoje</h2>
-          <DayProgress {completed} total={dayList.length} noun="missões" />
+              </div>
+            </section>{/if}
           {#if $gameLayer === 'discreta' && received.xp}<p class="game-line">
               Jogo: {received.xp > 0 ? '+' : ''}{received.xp} XP hoje ·
               <a href="/progresso">Por que ganhei isso?</a>
             </p>{/if}
-        </section>
-        {#if $gameLayer === 'completa'}<section
-            class="rpg-frame journey-card"
-            aria-labelledby="journey-card-title"
-          >
-            <h2 id="journey-card-title">
-              <ApprovedIcon name="mundo" size={32} />Jornada · Nível {levelState.level}
-            </h2>
-            <p class="journey-card-who">
-              {data.profile?.name || 'Seu personagem'}{data.companion
-                ? ` e ${data.companion.name}`
-                : ''}
-            </p>
-            {#if levelState.xpForNext}<div class="journey-card-level">
-                <progress
-                  value={levelState.xpIntoLevel}
-                  max={levelState.xpForNext}
-                  aria-label="XP até o próximo nível"
-                ></progress>
-                <small
-                  >{levelState.xpIntoLevel} / {levelState.xpForNext} XP · próximo
-                  nível</small
-                >
-              </div>{/if}
-            <div class="daily-rewards" aria-label="Recebido hoje">
-              {#each [{ icon: 'xp', label: 'XP', amount: received.xp }, { icon: 'ouro', label: 'Ouro', amount: received.gold }, { icon: 'alimentacao', label: 'Comida', amount: received.food }] as resource (resource.label)}
-                <span>
-                  <ApprovedIcon name={resource.icon} size={28} />
-                  <strong
-                    >{resource.amount >= 0 ? '+' : ''}{resource.amount}</strong
+          {#if $gameLayer === 'completa'}<section
+              class="rpg-frame journey-card"
+              aria-labelledby="journey-card-title"
+            >
+              <h2 id="journey-card-title">
+                <ApprovedIcon name="mundo" size={32} />Jornada · Nível {levelState.level}
+              </h2>
+              <p class="journey-card-who">
+                {data.profile?.name || 'Seu personagem'}{data.companion
+                  ? ` e ${data.companion.name}`
+                  : ''}
+              </p>
+              {#if levelState.xpForNext}<div class="journey-card-level">
+                  <progress
+                    value={levelState.xpIntoLevel}
+                    max={levelState.xpForNext}
+                    aria-label="XP até o próximo nível"
+                  ></progress>
+                  <small
+                    >{levelState.xpIntoLevel} / {levelState.xpForNext} XP · próximo
+                    nível</small
                   >
-                  <small>{resource.label}</small>
-                </span>
-              {/each}
-            </div>
-            <p class="journey-card-links">
-              <a href="/progresso">Por que ganhei isso?</a>
-              <a href="/perfil">Abrir Jornada →</a>
-            </p>
-          </section>{/if}
-      </aside>
-    </div>
-    <section class="rpg-frame today-completions" aria-label="Concluídas hoje">
-      <header>
-        <h2>
-          Concluídas hoje <small
-            >({countLabel(
-              (view?.completedEvents.length ?? 0) + (view?.legacy.length ?? 0),
-              'conclusão',
-              'conclusões',
-            )})</small
-          >
-        </h2>
-        <p>Execuções realizadas hoje, incluindo atividades de outras datas.</p>
-      </header>
-      {#if view?.completedEvents.length || view?.legacy.length}<ul>
-          {#each view?.completedEvents ?? [] as event (event.id)}<li>
-              <ApprovedIcon name="concluida" size={26} />
-              <div>
-                <strong
-                  >{event.taskTitle ??
-                    data.tasks.find((task) => task.id === event.taskId)
-                      ?.title ??
-                    'Atividade concluída'}</strong
-                ><small
-                  >Realizada hoje<span data-game="xp">
-                    · +{event.reward.xp} XP</span
-                  ><span data-game="loot">
-                    · +{event.reward.gold} Ouro</span
-                  ></small
-                >
+                </div>{/if}
+              <div class="daily-rewards" aria-label="Recebido hoje">
+                {#each [{ icon: 'xp', label: 'XP', amount: received.xp }, { icon: 'ouro', label: 'Ouro', amount: received.gold }, { icon: 'alimentacao', label: 'Comida', amount: received.food }] as resource (resource.label)}
+                  <span>
+                    <ApprovedIcon name={resource.icon} size={28} />
+                    <strong
+                      >{resource.amount >= 0
+                        ? '+'
+                        : ''}{resource.amount}</strong
+                    >
+                    <small>{resource.label}</small>
+                  </span>
+                {/each}
               </div>
-            </li>{/each}{#each view?.legacy ?? [] as task (task.id)}<li>
-              <strong>{task.title}</strong><small
-                >Conclusão anterior preservada</small
-              >
-            </li>{/each}
-        </ul>{:else}<p class="lmu-hint">
-          Suas conclusões aparecerão aqui conforme você realizar as atividades.
-        </p>{/if}
+              <p class="journey-card-links">
+                <a href="/progresso">Por que ganhei isso?</a>
+                <a href="/perfil">Abrir Jornada →</a>
+              </p>
+            </section>{/if}
+        </aside>
+      </div>
+      <section class="today-completions" aria-label="Concluídas hoje">
+        <details>
+          <summary>
+            Concluídas hoje <small
+              >({countLabel(
+                (view?.completedEvents.length ?? 0) +
+                  (view?.legacy.length ?? 0),
+                'conclusão',
+                'conclusões',
+              )})</small
+            >
+          </summary>
+          <p>
+            Execuções realizadas hoje, incluindo atividades de outras datas.
+          </p>
+          {#if view?.completedEvents.length || view?.legacy.length}<ul>
+              {#each view?.completedEvents ?? [] as event (event.id)}<li>
+                  <ApprovedIcon name="concluida" size={26} />
+                  <div>
+                    <strong
+                      >{event.taskTitle ??
+                        data.tasks.find((task) => task.id === event.taskId)
+                          ?.title ??
+                        'Atividade concluída'}</strong
+                    ><small
+                      >Realizada hoje<span data-game="xp">
+                        · +{event.reward.xp} XP</span
+                      ><span data-game="loot">
+                        · +{event.reward.gold} Ouro</span
+                      ></small
+                    >
+                  </div>
+                </li>{/each}{#each view?.legacy ?? [] as task (task.id)}<li>
+                  <strong>{task.title}</strong><small
+                    >Conclusão anterior preservada</small
+                  >
+                </li>{/each}
+            </ul>{:else}<p class="lmu-hint">
+              Suas conclusões aparecerão aqui conforme você realizar as
+              atividades.
+            </p>{/if}
+        </details>
+      </section>
+      {#if view?.removed.length}<details class="today-secondary">
+          <summary>Fora de hoje ({view.removed.length})</summary>
+          <p class="lmu-hint">
+            Não são sugeridas novamente hoje. Cadastro e execução permanecem
+            preservados.
+          </p>
+          <ul>
+            {#each view.removed as row (row.id)}<li>
+                <strong>{row.title}</strong><Button
+                  variant="quiet"
+                  disabled={busy}
+                  onclick={() => applyAction(row, 'restore', false)}
+                  >Devolver a hoje</Button
+                >
+              </li>{/each}
+          </ul>
+        </details>{/if}
     </section>
-    {#if view?.removed.length}<details class="rpg-frame today-secondary">
-        <summary>Fora de hoje ({view.removed.length})</summary>
-        <p class="lmu-hint">
-          Não são sugeridas novamente hoje. Cadastro e execução permanecem
-          preservados.
-        </p>
-        <ul>
-          {#each view.removed as row (row.id)}<li>
-              <strong>{row.title}</strong><Button
-                variant="quiet"
-                disabled={busy}
-                onclick={() => applyAction(row, 'restore', false)}
-                >Devolver a hoje</Button
-              >
-            </li>{/each}
-        </ul>
-      </details>{/if}
-    <QuickCreate bind:open snapshot={data} />
+    <QuickCreate bind:open snapshot={data} {editTask} />
+    <TaskRemovalDialog
+      bind:open={removalOpen}
+      task={removalTask}
+      mode="archive"
+      onremoved={() =>
+        (notice = `“${removalTask?.title}” foi arquivada. Ela fica em Missões › Ferramentas › Arquivadas.`)}
+    />
     <ReplanDialog bind:open={replanOpen} date={today} snapshot={data} />
     <CatchUpDialog
       bind:open={tidyOpen}
@@ -1477,52 +1557,380 @@
 </Dialog>
 
 <style>
+  .today-view {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+    /* D05: gold only for the main action, rewards and progress. */
+    --lmu-border: #6f7f79;
+    --rpg-line: #6b7a7473;
+    --rpg-engraving: #a7b2a740;
+    --d05-heading: #ece4d0;
+    --d05-label: var(--lmu-muted);
+    --d05-link: #d6e2db;
+    --d05-border: var(--lmu-line);
+  }
+  .today-body {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  /* Faixa baixa: a pintura, o dia em uma linha e a próxima missão. */
+  .today-hero {
+    position: relative;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    min-height: 6rem;
+    padding: 12px 16px;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid #6d5a33;
+    border-radius: 10px;
+  }
+  .today-hero > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: right 38%;
+  }
+  .today-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      #071114fa 0 34%,
+      #071114a6 62%,
+      #07111433
+    );
+    pointer-events: none;
+  }
+  .today-hero > :global(.approved-icon),
+  .hero-copy,
+  .next-start {
+    position: relative;
+    z-index: 1;
+  }
+  .hero-copy {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .hero-copy p {
+    margin: 0;
+    color: #d8e0d4;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .hero-copy h1 {
+    margin: 2px 0;
+    font: 600 2rem/1.1 var(--lmu-display);
+    color: #fff1d6;
+    overflow-wrap: anywhere;
+  }
+  .next-nearer {
+    display: block;
+  }
+  .next-start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    padding: 7px;
+    border-radius: 9px;
+    background: #071114d9;
+  }
+  .today-main {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) 17.5rem;
+    gap: 26px;
+  }
+  .today-main.preparing {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+  .today-plan,
+  .today-aside {
+    display: grid;
+    gap: 14px;
+    align-content: start;
+    min-width: 0;
+  }
+  .day-plan h2 {
+    margin: 0;
+    font: 600 1.5rem/1.2 var(--lmu-display);
+    color: var(--d05-heading);
+  }
+  .day-plan h2 small,
+  .today-aside h2 small {
+    font: 400 0.8125rem var(--lmu-font);
+    color: var(--lmu-muted);
+  }
+  .day-plan ul,
+  .stalled ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .day-plan li,
+  .stalled li {
+    display: block;
+    border-bottom: 1px solid #2a3d38;
+  }
+  .day-plan .day-list {
+    border-top: 1px solid var(--lmu-line);
+  }
+  .day-overrun {
+    margin: 0 0 6px;
+    color: var(--lmu-muted);
+    font-size: 0.85rem;
+  }
+  .day-legend {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+  }
+  .legend-anchor {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin: 0 2px 1px;
+    background: #eee9db;
+    transform: rotate(45deg);
+  }
+  .day-plan li.day-conflict {
+    margin: 4px 0;
+    padding: 6px 12px;
+    border: 1px solid #e08a6f88;
+    border-radius: 8px;
+    background: #e08a6f14;
+    color: #f2c4b3;
+    font-size: 0.85rem;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .day-plan li.forward {
+    margin-top: 8px;
+    border-bottom-color: var(--lmu-line);
+  }
+  .forward h3 {
+    margin: 0;
+    padding: 5px 0;
+    font: 600 0.9375rem var(--lmu-font);
+    color: var(--lmu-text);
+  }
+  .day-plan li.block-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    min-height: 2.5rem;
+    padding: 2px 0;
+    border-bottom-color: var(--lmu-line);
+  }
+  .block-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    color: #eee9db;
+  }
+  .block-name small {
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .block-fold {
+    min-height: 2rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .block-done .block-name strong {
+    color: var(--lmu-muted);
+  }
+  .times {
+    min-height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--lmu-muted);
+    font: 400 0.8125rem var(--lmu-font);
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: var(--lmu-control-line);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .day-plan-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    margin-top: 4px;
+  }
+  .day-plan-footer a {
+    margin-left: auto;
+    padding: 6px 0;
+    color: var(--d05-link);
+    font-size: 0.875rem;
+  }
+  .empty-plan {
+    margin: 0;
+    padding: 14px 0;
+    border-top: 1px solid var(--lmu-line);
+    color: #c9d3cc;
+  }
+  .today-aside > :global(* + *:not(.nothing)) {
+    padding-top: 12px;
+    border-top: 1px solid var(--lmu-line);
+  }
+  .stalled {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .stalled h2 {
+    margin: 0;
+    font: 600 0.9375rem var(--lmu-font);
+    color: var(--lmu-text);
+  }
+  .stalled .lmu-hint {
+    margin: 0;
+    font-size: 0.8125rem;
+  }
+  .stalled-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .game-line {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+  }
+  .today-aside > .journey-card {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border-top: 1px solid var(--rpg-line);
+  }
+  .journey-card h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: 600 1.25rem/1.2 var(--lmu-display);
+    color: var(--d05-heading);
+  }
+  .journey-card-who {
+    margin: 0;
+    color: var(--lmu-muted);
+  }
+  .journey-card-level {
+    display: grid;
+    gap: 4px;
+  }
+  .journey-card-level progress {
+    width: 100%;
+  }
+  .journey-card-level small {
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
+  }
+  .journey-card-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font-size: 0.875rem;
+  }
+  .daily-rewards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+    border-top: 1px solid var(--d05-border);
+    padding-top: 10px;
+  }
+  .daily-rewards > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 0.85rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+  .daily-rewards small {
+    color: #bdc9b7;
+    font-size: 0.75rem;
+  }
   .today-completions,
   .today-secondary {
-    padding: 18px;
-    margin: 16px 0;
+    border-top: 1px solid var(--lmu-line);
   }
-  .today-completions h2 {
-    font-family: var(--lmu-display);
-    color: var(--d05-heading);
-    font-size: 1.6rem;
-    margin: 0;
+  .today-completions summary,
+  .today-secondary summary {
+    min-height: 2.25rem;
+    padding: 6px 0;
+    font-weight: 600;
+    cursor: pointer;
   }
-  .today-completions header p,
+  .today-completions summary small {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--lmu-muted);
+  }
+  .today-completions p,
   .today-secondary p {
-    color: #aebfae;
-    font-size: 0.8rem;
+    margin: 0;
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
   }
   .today-completions ul,
   .today-secondary ul {
     list-style: none;
+    margin: 6px 0 0;
     padding: 0;
-    margin: 12px 0 0;
-    display: grid;
-    gap: 8px;
   }
   .today-completions li,
   .today-secondary li {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    padding: 10px;
-    border: 1px solid var(--d05-border);
-    border-radius: 7px;
+    gap: 4px 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid #2a3d38;
   }
   .today-completions li div {
     flex: 1;
     min-width: 0;
   }
-  .today-completions small {
+  .today-completions li small {
     display: block;
-    color: #afbfaa;
-    font-size: 0.77rem;
-  }
-  .today-secondary summary {
-    cursor: pointer;
-    color: var(--d05-label);
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
   }
   .priority-option {
     display: grid;
@@ -1539,321 +1947,6 @@
     border: 1px solid var(--d05-border);
     border-radius: 6px;
     padding: 8px;
-  }
-  @media (max-width: 700px) {
-    .today-secondary li {
-      flex-wrap: wrap;
-    }
-  }
-
-  .today-view {
-    display: grid;
-    gap: 16px;
-    min-width: 0;
-    /* D05: gold only for the main action, rewards and progress. */
-    --lmu-border: #6f7f79;
-    --rpg-line: #6b7a7473;
-    --rpg-engraving: #a7b2a740;
-    --d05-heading: #ece4d0;
-    --d05-label: var(--lmu-muted);
-    --d05-link: #d6e2db;
-    --d05-border: var(--lmu-line);
-    --d05-surface-1: #061115f5;
-    --d05-surface-2: #0c1b1e;
-    --d05-surface-3: #15272b;
-  }
-  .today-hero {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'copy date' 'profile date';
-    align-content: center;
-    gap: 8px 16px;
-    min-height: 144px;
-    padding: 16px 20px;
-    margin: 0;
-    overflow: hidden;
-    border-radius: 10px;
-    border: 1px solid var(--d05-border);
-  }
-  .today-hero > img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 42%;
-  }
-  .today-hero::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(90deg, #061115f5 20%, #06111580 65%, #06111522),
-      linear-gradient(0deg, #02090b80, transparent 55%);
-    pointer-events: none;
-  }
-  .hero-copy {
-    position: relative;
-    grid-area: copy;
-    display: grid;
-    gap: 6px;
-    z-index: 1;
-    max-width: 700px;
-    min-width: 0;
-  }
-  .hero-copy h1 {
-    font: 500 clamp(1.8rem, 2.8vw, 2.65rem)/1.1 var(--lmu-display);
-    color: #fff1d6;
-    margin: 0;
-  }
-  .hero-copy > p:last-child {
-    font: 500 0.85rem/1.4 var(--lmu-font);
-    color: #fff3da;
-    margin: 0;
-  }
-  .today-date {
-    position: relative;
-    grid-area: date;
-    align-self: start;
-    justify-self: end;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background: #061115ee;
-    border: 1px solid var(--d05-border);
-    border-radius: 6px;
-    padding: 0.4rem 0.7rem;
-    font-size: 0.8rem;
-  }
-  .hero-profile {
-    position: relative;
-    grid-area: profile;
-    z-index: 1;
-    font-size: 0.75rem;
-    color: #d7dfcf;
-    text-decoration: none;
-  }
-  .today-main {
-    display: grid;
-    align-items: start;
-    grid-template-columns: minmax(0, 1.85fr) minmax(285px, 1fr);
-    gap: 16px;
-  }
-  .today-plan {
-    grid-template-rows: auto auto;
-  }
-  .day-overrun {
-    margin: 0 0 6px;
-    color: var(--lmu-muted);
-    font-size: 0.85rem;
-  }
-  .today-plan,
-  .today-aside {
-    display: grid;
-    gap: 14px;
-  }
-  .next-mission {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 20px;
-    background:
-      linear-gradient(90deg, #2f2418f0, #111916df),
-      url('/art/ui/projetos-cartao.webp') center/cover;
-  }
-  .next-mission.next-empty {
-    padding: 14px 18px;
-    gap: 12px;
-  }
-  .next-mission.next-empty > .next-copy h2 {
-    font-size: 1.55rem;
-    margin: 4px 0 6px;
-  }
-  .next-empty > .next-copy > p:last-child {
-    font-size: 0.85rem;
-    line-height: 1.4;
-    margin-bottom: 0;
-  }
-  .next-copy {
-    flex: 1;
-    min-width: 0;
-  }
-  .gold-label {
-    color: var(--d05-label);
-    font: 600 1.05rem var(--lmu-font);
-    margin: 0 0 3px;
-  }
-  .next-copy h2 {
-    font: 500 2rem/1.05 var(--lmu-display);
-    color: #fff2d9;
-    margin: 5px 0 10px;
-  }
-  .mission-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    font-size: 0.75rem;
-    color: #d5d8c9;
-  }
-  .next-start {
-    display: grid;
-    gap: 6px;
-    justify-items: start;
-    max-width: 15rem;
-  }
-  .start-hint {
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1.35;
-    color: #d5d8c9;
-  }
-  .next-why,
-  .next-nearer {
-    margin: 6px 0 0;
-    font-size: 0.875rem;
-    line-height: 1.4;
-    color: #f1ead6;
-    overflow-wrap: anywhere;
-  }
-  .next-nearer {
-    margin-top: 2px;
-    color: #d5d8c9;
-  }
-  .day-plan {
-    padding: 0 18px 8px;
-  }
-  .day-plan > header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 0;
-    border-bottom: 1px solid #61705b66;
-  }
-  .day-plan h2,
-  .today-aside h2 {
-    font: 500 1.55rem var(--lmu-display);
-    color: var(--d05-heading);
-  }
-  .today-completions h2 small,
-  .day-plan h2 small {
-    font-family: var(--lmu-font);
-    letter-spacing: 0;
-    font-size: 0.85rem;
-  }
-  .day-plan a {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--d05-link);
-    text-decoration: none;
-    font-size: 0.8rem;
-  }
-  .day-plan ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .day-plan li {
-    display: block;
-    border-bottom: 1px solid #55624e55;
-    padding: 2px 0;
-  }
-  .day-plan li :global(.lmu-button) {
-    min-height: 36px;
-    min-width: 36px;
-    padding: 4px;
-  }
-  .day-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    padding: 8px 0 4px;
-  }
-  .day-legend {
-    flex: 1 1 260px;
-    margin: 0;
-    font-size: 0.8rem;
-    color: #a6b9a6;
-  }
-  .legend-anchor {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin: 0 2px 1px;
-    background: #eee9db;
-    transform: rotate(45deg);
-  }
-  .day-plan li.day-conflict {
-    margin: 4px 0;
-    padding: 8px 12px;
-    border: 1px solid #e08a6f88;
-    border-radius: 8px;
-    background: #e08a6f14;
-    color: #f2c4b3;
-    font-size: 0.85rem;
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .day-plan li.pending-more {
-    display: flex;
-    min-height: 0;
-    padding: 0 0 4px 12px;
-  }
-  .day-plan li.block-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 10px;
-    padding: 8px 6px 6px 18px;
-    border-top: 1px solid #3b5047;
-  }
-  .day-plan li.block-head :global(.lmu-button) {
-    padding: 4px 12px;
-  }
-  .block-name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 8px;
-    color: #eee9db;
-  }
-  .block-name small {
-    color: #a6b9a6;
-    font-variant-numeric: tabular-nums;
-  }
-  .block-done .block-name strong {
-    color: #a6b9a6;
-  }
-  .stalled {
-    margin-top: 14px;
-    display: grid;
-    gap: 4px;
-  }
-  .stalled h3 {
-    margin: 0;
-    font: 600 1rem var(--lmu-font);
-    color: #eee9db;
-  }
-  .stalled h3 small {
-    color: #a6b9a6;
-    font-weight: 400;
-  }
-  .stalled .lmu-hint {
-    margin: 0 0 4px;
-    font-size: 0.8rem;
   }
   .undo-toast {
     position: fixed;
@@ -1926,196 +2019,93 @@
       max-width: 400px;
     }
   }
-  .day-plan-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .empty-plan {
-    padding: 18px 0;
-    color: #aebfab;
-    font-size: 0.85rem;
-  }
-  /* Lote 4b: resumo em superfície simples; jogo só no cartão Jornada. */
-  .daily-summary {
-    display: grid;
-    gap: 10px;
-    padding: 14px 18px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 10px;
-    background: var(--lmu-surface);
-  }
-  .daily-summary h2 {
-    margin: 0;
-  }
-  .game-line {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--lmu-muted);
-  }
-  .journey-card {
-    display: grid;
-    gap: 10px;
-    padding: 16px 18px;
-  }
-  .journey-card h2 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    line-height: 1.2;
-  }
-  .journey-card-who {
-    margin: 0;
-    color: var(--lmu-muted);
-  }
-  .journey-card-level {
-    display: grid;
-    gap: 4px;
-  }
-  .journey-card-level progress {
-    width: 100%;
-  }
-  .journey-card-level small {
-    color: var(--lmu-muted);
-    font-size: 0.8125rem;
-  }
-  .journey-card-links {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 0;
-    font-size: 0.875rem;
-  }
-  .daily-rewards {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-    gap: 8px;
-    border-top: 1px solid var(--d05-border);
-    padding-top: 12px;
-  }
-  .daily-rewards > span {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    font-size: 0.85rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    text-align: center;
-  }
-  .daily-rewards strong {
-    font-weight: 600;
-  }
-  .daily-rewards small {
-    color: #bdc9b7;
-    font-size: 0.75rem;
-  }
-  .today-aside {
-    align-content: start;
-  }
-  .day-plan,
-  .daily-summary {
-    --rpg-line: var(--d05-border);
-  }
-  @media (max-width: 1100px) {
+  @media (max-width: 1180px) {
     .today-main {
-      grid-template-columns: 1.6fr 1fr;
+      grid-template-columns: minmax(0, 1fr) 15rem;
+      gap: 18px;
     }
-    /* O texto ocupa a linha e o botão desce: ao lado dele sobravam de 22 a
-       113 px, e o título quebrava letra por letra. */
-    .next-mission {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: start;
+    .today-main.preparing {
+      grid-template-columns: minmax(0, 1fr) 19rem;
     }
-    .next-mission > .next-copy {
-      grid-column: 2/4;
+  }
+  /* Uma coluna: o plano primeiro, os painéis lado a lado embaixo. */
+  @media (max-width: 960px) {
+    .today-main,
+    .today-main.preparing {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .next-mission .next-start {
-      grid-column: 2;
+    .today-aside {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+      gap: 14px 22px;
     }
-    .next-mission :global(.context-trigger) {
-      grid-column: 3;
+    .today-aside > :global(*:first-child) {
+      padding-top: 12px;
+      border-top: 1px solid var(--lmu-line);
     }
   }
   @media (max-width: 760px) {
     .today-hero {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'copy' 'profile';
-      padding: 16px;
-      min-height: 156px;
-    }
-    .hero-copy {
-      max-width: 100%;
-      padding-top: 24px;
-    }
-    .hero-copy h1 {
-      font-size: 1.9rem;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 0;
+      padding: 10px 12px;
     }
     .today-hero > img {
-      object-position: 76% center;
+      object-position: 72% 40%;
     }
-    .today-date {
+    .today-hero > :global(.approved-icon) {
       position: absolute;
-      top: 10px;
-      right: 12px;
-      font-size: 0.75rem;
-      padding: 0.2rem 0.35rem;
+      top: 8px;
+      right: 10px;
+      scale: 0.75;
+      transform-origin: top right;
     }
-    .today-date :global(img) {
-      width: 20px;
-      height: 20px;
+    .hero-day {
+      padding-right: 44px;
     }
-    .today-main {
-      grid-template-columns: 1fr;
+    .hero-copy {
+      flex-basis: 100%;
     }
-    .today-aside {
-      grid-template-columns: 1fr;
+    .hello {
+      display: none;
     }
-    .daily-summary {
-      padding: 14px;
+    /* A contagem já está na faixa do topo; aqui, só para leitor de tela. */
+    .day-plan h2 small {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
-    .next-copy h2 {
-      font-size: 1.8rem;
+    .block-head :global(.lmu-button) {
+      flex: none;
+      white-space: nowrap;
     }
-    .next-mission {
-      gap: 10px;
-      padding: 16px;
+    .hero-copy h1 {
+      font-size: 1.625rem;
     }
-    .day-plan > header {
-      flex-wrap: wrap;
+    .day-plan li.block-head {
+      flex-wrap: nowrap;
     }
-    .day-plan li :global(.lmu-button) {
-      min-height: 44px;
-      min-width: 44px;
+    .block-name {
+      min-width: 0;
     }
-    .day-plan h2 {
-      font-size: 1.4rem;
+    .hero-copy p {
+      font-size: 0.875rem;
     }
-    .day-plan-footer {
-      flex-wrap: wrap;
+    .next-start {
+      flex: 1 1 100%;
+      padding: 0;
+      background: none;
     }
-    .today-aside h2 {
-      font-size: 1.4rem;
+    .next-start > :global(.lmu-button) {
+      flex: 1;
     }
-  }
-
-  @media (max-width: 760px) {
-    .next-mission {
-      grid-template-columns: 48px minmax(0, 1fr) auto;
+    .block-fold {
+      min-height: 2.5rem;
     }
-    .next-mission > .next-copy h2 {
-      font-size: 1.7rem;
-    }
-    .next-copy .gold-label {
-      font-size: 1rem;
-    }
-    .mission-meta {
-      font-size: 0.75rem;
+    .times {
+      min-height: 2rem;
     }
   }
 </style>

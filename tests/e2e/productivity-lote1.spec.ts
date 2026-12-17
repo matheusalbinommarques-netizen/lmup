@@ -62,9 +62,10 @@ async function seed(page: Page) {
     }
   }, day);
   await page.reload();
-  await expect(
-    page.getByRole('heading', { name: 'Boa tarde, Viajante de teste.' }),
-  ).toBeVisible();
+  await expect(page.locator('#next-title')).toHaveText(/./);
+  await expect(page.locator('.hello')).toHaveText(
+    'Boa tarde, Viajante de teste · ',
+  );
 }
 
 async function capture(page: Page, name: string) {
@@ -81,7 +82,9 @@ test('Hoje preserva identidade e composição vertical nas larguras suportadas',
   await existingUser({ page });
   await seed(page);
   // The hero describes the day instead of pushing (lote 1, Dia único).
-  await expect(page.locator('.hero-copy p')).toContainText(/\d+ de \d+ feitos/);
+  await expect(page.locator('.hero-day')).toContainText(
+    /\d+ de \d+ miss(ão feita|ões feitas)/,
+  );
   await expect(page.locator('.hero-copy')).not.toContainText('seu futuro');
   await expect(
     page.getByText('Seu plano de hoje, em um só lugar.', { exact: true }),
@@ -92,9 +95,10 @@ test('Hoje preserva identidade e composição vertical nas larguras suportadas',
   });
   await expect(start).toBeVisible();
   await expect(start.locator('img')).toHaveCount(0);
-  await expect(
-    page.locator('.next-mission > .approved-icon img'),
-  ).toBeVisible();
+  if (info.project.name === 'desktop')
+    await expect(
+      page.locator('.next-mission > .approved-icon img'),
+    ).toBeVisible();
   const sizes =
     info.project.name === 'desktop' ? [1366, 1440, 1920] : [320, 390];
   for (const width of sizes) {
@@ -102,49 +106,26 @@ test('Hoje preserva identidade e composição vertical nas larguras suportadas',
       width,
       height: info.project.name === 'desktop' ? 900 : 844,
     });
-    const geometry = await page.locator('.daily-summary').evaluate((card) => {
-      const ring = card.querySelector('.day-ring')!.getBoundingClientRect();
-      const caption = card
-        .querySelector('.day-progress > span:last-child')!
-        .getBoundingClientRect();
+    const geometry = await page.locator('.today-hero').evaluate((hero) => ({
       // Lote 4b: XP, ouro e comida do dia ficam no cartão Jornada.
-      const resources = [
+      resources: [
         ...document.querySelectorAll('.journey-card .daily-rewards > span'),
-      ].map((el) => el.getBoundingClientRect().toJSON());
-      const rect = card.getBoundingClientRect();
-      return {
-        ring: ring.toJSON(),
-        caption: caption.toJSON(),
-        resources,
-        rect: rect.toJSON(),
-        overflow: document.documentElement.scrollWidth > innerWidth,
-      };
-    });
-    expect(
-      Math.abs(
-        geometry.ring.x +
-          geometry.ring.width / 2 -
-          geometry.rect.x -
-          geometry.rect.width / 2,
-      ),
-    ).toBeLessThan(2);
-    expect(geometry.caption.y).toBeGreaterThanOrEqual(geometry.ring.bottom);
-    expect(
-      Math.abs(
-        geometry.caption.x +
-          geometry.caption.width / 2 -
-          geometry.rect.x -
-          geometry.rect.width / 2,
-      ),
-    ).toBeLessThan(2);
+      ].map((el) => el.getBoundingClientRect().y),
+      hero: hero.getBoundingClientRect().height,
+      plan: document.querySelector('.day-plan')!.getBoundingClientRect().y,
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    }));
+    // Faixa baixa (6D-2): a pintura fica, e o plano aparece sem rolar.
+    expect(geometry.hero).toBeLessThanOrEqual(width > 760 ? 160 : 230);
+    expect(geometry.plan).toBeLessThan(330);
+    await expect(page.locator('.today-hero > img')).toBeVisible();
     expect(geometry.resources).toHaveLength(3);
     expect(
-      Math.max(...geometry.resources.map((r) => r.y)) -
-        Math.min(...geometry.resources.map((r) => r.y)),
+      Math.max(...geometry.resources) - Math.min(...geometry.resources),
     ).toBeLessThan(2);
     expect(geometry.overflow).toBe(false);
-    await expect(page.locator('.daily-summary')).toContainText(
-      '0 de 1 missões',
+    await expect(page.locator('.daily-summary')).toHaveText(
+      '0 de 1 missão feita',
     );
     await capture(page, `hoje-${width}`);
   }

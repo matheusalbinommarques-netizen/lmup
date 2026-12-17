@@ -176,7 +176,7 @@
   }
 </script>
 
-<a class="objective-back" href="/evolucao">← Evolução</a>
+<a class="objective-back" href="/evolucao?view=objetivos">← Objetivos</a>
 {#if !$objectivesReady}<p class="objective-muted">
     Carregando o objetivo…
   </p>{:else if !objective || !view}<div class="objective-missing">
@@ -669,7 +669,8 @@
           variant="danger"
           size="s"
           onclick={async () => {
-            if (await deleteObjective(id)) void goto('/evolucao');
+            if (await deleteObjective(id))
+              void goto('/evolucao?view=objetivos');
             else error = $storeError;
           }}>Confirmar: excluir objetivo</Button
         ><Button

@@ -12,11 +12,14 @@
     fit,
     label = 'Carga do dia',
     actions,
+    heading,
   }: {
     load: DayLoad;
     fit: DayFit;
     label?: string;
     actions?: Snippet;
+    /** Título na mesma linha da carga (Hoje): faixa compacta. */
+    heading?: Snippet;
   } = $props();
   const started = $derived(load.done > 0 || load.recorded > 0);
   const against = $derived(
@@ -35,7 +38,8 @@
   );
 </script>
 
-<section class="capacity" aria-label={label}>
+<section class="capacity" class:compact={!!heading} aria-label={label}>
+  {#if heading}<div class="capacity-title">{@render heading()}</div>{/if}
   <p class="capacity-head">
     <span class="capacity-total"
       ><strong>{load.count ? minutesLabel(load.total) : 'Nada'}</strong>
@@ -96,6 +100,45 @@
     font-size: 1.35rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  /* Compacta: título, carga e ações numa linha; barra e detalhe embaixo. */
+  .compact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 0 0 6px;
+  }
+  .compact > :global(.meter) {
+    flex: 1 1 100%;
+    order: 2;
+  }
+  .compact > .capacity-line {
+    order: 3;
+  }
+  .compact .capacity-head {
+    justify-content: flex-start;
+    align-items: center;
+  }
+  .compact .capacity-total strong {
+    font-size: 1rem;
+  }
+  .compact .capacity-actions {
+    order: 1;
+    margin: 0 0 0 auto;
+  }
+  @media (max-width: 760px) {
+    .compact {
+      gap: 2px 8px;
+    }
+    /* Título e ações na mesma linha; a carga logo abaixo. */
+    .compact .capacity-head {
+      order: 1;
+      flex: 1 1 100%;
+    }
+    .compact .capacity-actions {
+      order: 0;
+    }
   }
   .muted {
     color: var(--lmu-muted, #a6b9a6);

@@ -83,12 +83,9 @@ test('Hoje separa atividades antigas, conclusões realizadas e retirada persiste
   await page.clock.setFixedTime(new Date(today + 'T15:00:00-03:00'));
   await create(page, 'Plano atual');
   await page.goto('/');
-  await expect(
-    page.getByRole('progressbar', {
-      name: 'Missões concluídas',
-      exact: true,
-    }),
-  ).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.locator('.daily-summary')).toHaveText(
+    '0 de 2 missões feitas',
+  );
   await expect(
     page.getByText('Atividades de outros dias (1)', { exact: true }),
   ).toHaveCount(0);
@@ -103,12 +100,9 @@ test('Hoje separa atividades antigas, conclusões realizadas e retirada persiste
   await expect(
     page.getByRole('region', { name: 'Concluídas hoje', exact: true }),
   ).toContainText('Atividade antiga');
-  await expect(
-    page.getByRole('progressbar', {
-      name: 'Missões concluídas',
-      exact: true,
-    }),
-  ).toHaveAttribute('aria-valuenow', '50');
+  await expect(page.locator('.daily-summary')).toHaveText(
+    '1 de 2 missões feitas',
+  );
   const other = await context.newPage();
   await other.clock.setFixedTime(new Date(today + 'T15:00:00-03:00'));
   await other.goto('/');
@@ -267,36 +261,62 @@ test('rotina abre a fila da seleção sem criar sessão; sessão antiga substitu
   await page.goto('/missoes?view=sessions');
   await expect(page.locator('.saved-session-card')).toHaveCount(0);
 });
-test('navegação tem os mesmos quatro destinos no desktop e no mobile; Projetos fica na Evolução e Aposentos na Jornada', async ({
+test('Projetos, Objetivos, Semana e Rotinas abrem direto; Aposentos fica na Jornada', async ({
   page,
 }) => {
-  // Os quatro destinos (com Jornada) são os da camada Completa; perfil novo nasce na Discreta.
   await existingUser({ page });
   await page.goto('/');
+  const wide = page.viewportSize()!.width > 1000;
   const nav = page.getByRole('navigation', {
-    name:
-      page.viewportSize()!.width > 1000
-        ? 'Navegação principal'
-        : 'Navegação móvel',
+    name: wide ? 'Navegação principal' : 'Navegação móvel',
     exact: true,
   });
-  await expect(nav.getByRole('link')).toHaveText([
-    'Hoje',
-    'Missões',
-    'Evolução',
-    'Jornada',
-  ]);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await nav.getByRole('link', { name: 'Evolução', exact: true }).click();
-  await page.getByRole('link', { name: 'Todos os projetos →' }).click();
-  await expect(page).toHaveURL(/\/projetos$/);
-  await expect(nav.getByRole('link', { name: 'Evolução' })).toHaveAttribute(
-    'aria-current',
-    'page',
+  await expect(nav.getByRole('link')).toHaveText(
+    wide
+      ? [
+          'Hoje',
+          'Semana',
+          'Missões',
+          'Rotinas',
+          'Projetos',
+          'Objetivos',
+          'Evolução',
+          'Jornada',
+        ]
+      : ['Hoje', 'Semana', 'Evolução'],
   );
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Semana: um clique nos dois.
+  await nav.getByRole('link', { name: 'Semana', exact: true }).click();
+  await expect(page).toHaveURL(/view=agenda/);
+  for (const [name, url, heading] of [
+    ['Rotinas', /view=routines/, 'Rotinas'],
+    ['Projetos', /\/projetos$/, 'Projetos'],
+    ['Objetivos', /view=objetivos/, 'Objetivos'],
+  ] as const) {
+    if (wide) await nav.getByRole('link', { name, exact: true }).click();
+    else {
+      await nav.getByRole('button', { name: 'Planejar' }).click();
+      await page
+        .getByRole('dialog', { name: 'Planejar' })
+        .getByRole('link', { name: new RegExp(`^${name}`) })
+        .click();
+    }
+    await expect(page).toHaveURL(url);
+    await expect(
+      page.getByRole('heading', { level: 1, name: heading, exact: true }),
+    ).toBeVisible();
+    // O destino aberto fica marcado: na lateral ou na faixa do topo.
+    await expect(
+      (wide
+        ? nav
+        : page.getByRole('navigation', { name: 'Planejar', exact: true })
+      ).getByRole('link', { name, exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
+  }
   await page.goto('/aposentos');
   // No mobile o Acampamento esconde a barra inferior; as abas ficam visíveis.
-  if (page.viewportSize()!.width > 1000)
+  if (wide)
     await expect(nav.getByRole('link', { name: 'Jornada' })).toHaveAttribute(
       'aria-current',
       'page',

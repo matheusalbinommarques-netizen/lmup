@@ -70,7 +70,7 @@ test('a volta oferece começos, arruma em lote e desfaz de uma vez', async ({
     '2 atividades de antes continuam guardadas',
   );
   // As paradas têm o próprio grupo e não contam como o que falta hoje.
-  await expect(page.locator('.hero-copy')).toContainText('0 de 1 feitos');
+  await expect(page.locator('.hero-copy')).toContainText('0 de 1 missão feita');
 
   await panel(page)
     .getByRole('button', { name: 'Arrumar o que ficou (2)' })

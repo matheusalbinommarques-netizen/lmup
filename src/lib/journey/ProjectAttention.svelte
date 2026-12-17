@@ -26,7 +26,16 @@
   import QuickCreate from './QuickCreate.svelte';
   import UndoNotice from './UndoNotice.svelte';
   import WaitingDialog from './WaitingDialog.svelte';
-  let { data, today }: { data: JourneySnapshot; today: string } = $props();
+  let {
+    data,
+    today,
+    compact = false,
+  }: {
+    data: JourneySnapshot;
+    today: string;
+    /** Painel estreito (Hoje e Planejar): título próprio, e some sem motivo. */
+    compact?: boolean;
+  } = $props();
   let plans = $state.raw<DayPlan[]>(),
     dismissed = $state.raw<Dismissals>(readDismissals()),
     notice = $state(''),
@@ -119,6 +128,8 @@
 
 <div
   class="attention"
+  class:compact
+  class:nothing={compact && !items.length && !notice && !error}
   role="group"
   aria-label="Projetos que merecem atenção"
   tabindex="-1"
@@ -126,15 +137,17 @@
 >
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   <UndoNotice bind:notice bind:undo onerror={(text) => (error = text)} />
-  {#if !board}<p class="quiet">Lendo seus projetos…</p>
+  {#if compact}{#if items.length}<h2>
+        Projetos que pedem atenção <a href="/projetos">Ver todos</a>
+      </h2>{/if}{:else if !board}<p class="quiet">Lendo seus projetos…</p>
   {:else if !items.length}<p class="quiet">
       Nada pede atenção agora. A comparação completa está em
       <a href="/projetos">Projetos</a>.
     </p>
   {:else}<h3>
       {items.length === 1 ? 'Merece atenção' : 'Merecem atenção'}
-    </h3>
-    <ul>
+    </h3>{/if}
+  {#if items.length}<ul>
       {#each items as item (item.row.id)}{@const name = item.row.project.name}
         <li data-attention={item.row.id}>
           <div class="what">
@@ -233,6 +246,44 @@
     display: grid;
     gap: 8px;
     outline: none;
+  }
+  .nothing {
+    display: none;
+  }
+  .compact {
+    gap: 2px;
+  }
+  .compact h2 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 12px;
+    margin: 0;
+    font: 600 0.9375rem var(--lmu-font);
+    color: var(--lmu-text);
+  }
+  .compact h2 a {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--lmu-text);
+  }
+  .compact li {
+    gap: 5px 8px;
+    padding: 8px 0;
+  }
+  .compact li:last-child {
+    border-bottom: 0;
+  }
+  .compact .what {
+    flex-basis: 100%;
+    gap: 0;
+  }
+  .compact .name {
+    font-size: 0.9375rem;
+  }
+  .compact .what p {
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
   }
   h3 {
     margin: 4px 0 0;

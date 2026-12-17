@@ -32,6 +32,32 @@ describe('parseCapture', () => {
     expect(fromToday.plannedDate).toBe(today);
   });
 
+  it('usa o destino escolhido antes de escrever, e a frase vale mais', () => {
+    const friday = '2026-11-20';
+    const chosen = parseCapture('Comprar presente', today, friday);
+    expect(chosen.destination).toEqual({ kind: 'day', date: friday });
+    expect(chosen.plannedDate).toBe(friday);
+    // Só a hora na frase: é a hora do dia escolhido.
+    expect(parseCapture('Dentista às 9h', today, friday)).toMatchObject({
+      plannedDate: friday,
+      plannedTime: '09:00',
+    });
+    expect(
+      parseCapture('Correr todo dia', today, friday).recurrence?.startDate,
+    ).toBe(friday);
+    const someday = parseCapture('Aprender violão', today, 'someday');
+    expect(someday.destination).toEqual({ kind: 'someday' });
+    expect(someday).toMatchObject({ someday: true, plannedDate: null });
+    for (const fallback of [friday, 'someday', 'today']) {
+      expect(
+        parseCapture('Pagar luz amanhã', today, fallback).plannedDate,
+      ).toBe('2026-11-15');
+      expect(
+        parseCapture('Pagar luz sem dia', today, fallback).destination,
+      ).toEqual({ kind: 'inbox' });
+    }
+  });
+
   it('reads hoje, amanhã and depois de amanhã', () => {
     expect(parseCapture('Pagar luz hoje', today).destination).toEqual({
       kind: 'today',

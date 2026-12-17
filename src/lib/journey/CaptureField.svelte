@@ -1,8 +1,15 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import Button from '$lib/ui/Button.svelte';
+  import { DEFAULT_MINUTES } from '$services/dayOrder';
+  import { discardDraftMissions } from '$services/taskRemoval';
+  import DayHint from './DayHint.svelte';
+  import DayPicker from './DayPicker.svelte';
+  import { guardUpdates } from './guardUpdates';
   import { saveTaskDefinition } from '$services/taskDefinitionService';
   import { dateKey } from '$services/rewardService';
   import {
+    dayLabel,
     destinationLabel,
     rolledToNextYear,
     keepCurrentYear,
@@ -13,16 +20,26 @@
   } from '$services/capture';
 
   // Captura em linguagem natural (design P2): o destino aparece antes de
-  // confirmar. Na aba Sem dia, sem data vai para a caixa; no Hoje, para o Dia.
+  // confirmar. Na aba Sem dia, sem data vai para a caixa. Com `bar`, é o campo
+  // de qualquer tela (lote 6D-2): o destino da frase sem dia é escolhido ao
+  // lado, a dica diz se o dia cabe e a última adição pode ser desfeita.
   let {
     fallback = 'inbox',
     label = 'Capturar uma missão',
     placeholder = 'Ex.: Ligar para o seguro 30min sex',
+    bar = false,
+    project = null,
+    ondetails,
     oncreated,
   }: {
     fallback?: CaptureFallback;
     label?: string;
     placeholder?: string;
+    bar?: boolean;
+    /** Projeto da tela: a missão entra nele, a menos que a pessoa tire. */
+    project?: { id: number; name: string; areaId?: number | null } | null;
+    /** Leva o que foi escrito para o formulário completo. */
+    ondetails?: (title: string) => void;
     oncreated?: (id: number, destination: string) => void;
   } = $props();
   const uid = $props.id();
@@ -32,7 +49,69 @@
     error = $state(''),
     notice = $state('');
   let today = $state(dateKey());
-  const capture = $derived(parseCapture(text, today, fallback, literal));
+  let chosen = $state<CaptureFallback>(),
+    input = $state<HTMLInputElement>(),
+    apart = $state<number | null>(null),
+    added = $state<{ id: number; title: string }>();
+  // Um dia escolhido ontem não pode valer hoje.
+  const target = $derived(
+    chosen && /^\d/.test(chosen) && chosen < today
+      ? fallback
+      : (chosen ?? fallback),
+  );
+  const within = $derived(project && project.id !== apart ? project : null);
+  const targetLabel = $derived(
+    target === 'today'
+      ? 'Hoje'
+      : target === 'inbox'
+        ? 'Sem dia'
+        : target === 'someday'
+          ? 'Algum dia'
+          : dayLabel(target, today),
+  );
+  guardUpdates(() => bar && (busy || !!text.trim()));
+  export function focus() {
+    input?.focus();
+  }
+  /** Ao trocar de tela, o aviso da última adição sai. */
+  export function settle() {
+    notice = '';
+    added = undefined;
+    error = '';
+    apart = null;
+  }
+  async function choose(value: CaptureFallback) {
+    chosen = value;
+    today = dateKey();
+    await tick();
+    input?.focus();
+  }
+  async function undo() {
+    if (!added || busy) return;
+    busy = true;
+    const { id, title } = added;
+    added = undefined;
+    try {
+      const kept = await discardDraftMissions([id]);
+      if (kept.length) {
+        notice = '';
+        error = `“${title}” já tem registro. Para tirar da lista, arquive a missão.`;
+      } else notice = `Desfeito: “${title}” não foi adicionada.`;
+    } catch (cause) {
+      error =
+        cause instanceof Error ? cause.message : 'Não foi possível desfazer.';
+    } finally {
+      busy = false;
+      await tick();
+      input?.focus();
+    }
+  }
+  const capture = $derived(parseCapture(text, today, target, literal));
+  const day = $derived(
+    capture.destination.kind === 'today' || capture.destination.kind === 'day'
+      ? capture.destination.date
+      : '',
+  );
   const destination = $derived(destinationLabel(capture, today));
   const repeats = $derived(capture.destination.kind === 'repeat');
   // Conta ou prazo: cada data espera até ser resolvida. Fora isso, a de sempre.
@@ -47,7 +126,8 @@
     if (busy) return;
     today = dateKey();
     // Capturado antes de gravar: o que se digita durante o salvamento fica.
-    const chosen = parseCapture(text, today, fallback, literal);
+    const chosen = parseCapture(text, today, target, literal);
+    const place = within;
     const typed = text;
     if (!chosen.title) {
       error = 'Escreva o que precisa ser feito.';
@@ -65,6 +145,9 @@
         someday: chosen.someday,
         plannedTime: chosen.plannedTime,
         estimatedMinutes: chosen.estimatedMinutes,
+        ...(place
+          ? { projectId: place.id, areaId: place.areaId ?? undefined }
+          : {}),
         ...(chosen.recurrence
           ? {
               recurrence: chosen.recurrence,
@@ -78,7 +161,8 @@
       literal = false;
       notice = chosen.recurrence
         ? `Repetição criada: ${chosen.title} · ${sentence(label)}`
-        : `Adicionada em ${label}: ${chosen.title}.`;
+        : `Adicionada em ${label}${place ? `, no projeto ${place.name}` : ''}: ${chosen.title}.`;
+      added = { id, title: chosen.title };
       oncreated?.(id, label);
     } catch (cause) {
       error =
@@ -89,11 +173,12 @@
   }
 </script>
 
-<form class="capture" onsubmit={submit} novalidate>
+<form class="capture" class:bar onsubmit={submit} novalidate>
   <label class="capture-label" for={`${uid}-text`}>{label}</label>
   <div class="capture-box">
     <input
       id={`${uid}-text`}
+      bind:this={input}
       bind:value={text}
       {placeholder}
       autocomplete="off"
@@ -105,7 +190,26 @@
         notice = '';
       }}
     />
-    <Button type="submit" size="m" disabled={busy}>Adicionar</Button>
+    {#if bar}<DayPicker
+        title="a nova missão"
+        text={`${targetLabel} ▾`}
+        label={`${targetLabel}: destino da missão. Trocar`}
+        onchoose={(value) => choose(value === today ? 'today' : value)}
+      >
+        {#snippet extra()}<Button
+            variant="quiet"
+            onclick={() => choose('inbox')}>Sem dia</Button
+          ><Button variant="quiet" onclick={() => choose('someday')}
+            >Algum dia</Button
+          >{/snippet}
+      </DayPicker>{/if}
+    <Button
+      type="submit"
+      size={bar ? 's' : 'm'}
+      variant={bar ? 'secondary' : 'primary'}
+      disabled={busy}
+      aria-label={bar ? 'Adicionar missão' : undefined}>Adicionar</Button
+    >
   </div>
   <p class="capture-preview" id={`${uid}-preview`} aria-live="polite">
     {#if text.trim()}<strong
@@ -118,10 +222,23 @@
             onclick={() => (text = keepCurrentYear(text, capture, today))}
             >Era este ano</button
           ></span
-        >{/if}{#if capture.title}<span>
+        >{/if}{#if capture.title && !bar}<span>
           · {capture.title}</span
         >{/if}{#if capture.estimatedMinutes}<span>
           · {minutesLabel(capture.estimatedMinutes)}</span
+        >{/if}{#if within}<span
+          >no projeto {within.name}
+          <button
+            type="button"
+            class="capture-literal"
+            aria-label={`Tirar do projeto ${within.name}`}
+            onclick={() => (apart = within!.id)}>Tirar</button
+          ></span
+        >{/if}{#if bar && day}<span class="capture-fit"
+          ><DayHint
+            date={day}
+            minutes={capture.estimatedMinutes ?? DEFAULT_MINUTES}
+          /></span
         >{/if}{#if capture.tokens.length}<span class="capture-tokens"
           >· Reconhecido: {#each capture.tokens as token (token.start)}<mark
               >{token.text}</mark
@@ -138,7 +255,12 @@
           type="button"
           class="capture-literal"
           onclick={() => (literal = false)}>Ler datas de novo</button
-        >{/if}{:else}<span
+        >{/if}{#if ondetails}<button
+          type="button"
+          class="capture-literal"
+          onclick={() => ondetails(capture.title || text.trim())}
+          >Mais detalhes</button
+        >{/if}{:else if !bar}<span
         >Escreva o dia e a duração na frase: “amanhã”, “sex”, “20/11”, “às 14h”,
         “30min”, “algum dia”, “todo dia 10”, “3x por semana”. Sem dia, vai para {fallback ===
         'today'
@@ -147,7 +269,16 @@
       >{/if}
   </p>
   {#if error}<p class="capture-error" role="alert">{error}</p>{/if}
-  <p class="capture-notice" role="status">{notice}</p>
+  <div class="capture-done" class:empty={!notice}>
+    <p class="capture-notice" role="status">{notice}</p>
+    {#if bar && added && notice}<button
+        type="button"
+        class="capture-literal"
+        disabled={busy}
+        aria-label={`Desfazer: ${added.title}`}
+        onclick={undo}>Desfazer</button
+      >{/if}
+  </div>
 </form>
 
 <style>
@@ -251,7 +382,66 @@
     font-size: 0.85rem;
     color: var(--lmu-positive, #7bc4b1);
   }
-  .capture-notice:empty {
+  .capture-done {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+  }
+  .capture-done.empty {
     display: none;
+  }
+  /* O campo de qualquer tela: uma linha; a dica só aparece com texto. */
+  .bar {
+    max-width: none;
+    gap: 2px;
+  }
+  .bar .capture-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .bar .capture-box {
+    min-height: 2.625rem;
+    padding: 2px 4px 2px 12px;
+  }
+  .bar .capture-box input {
+    min-height: 2.25rem;
+    font-size: 0.9375rem;
+  }
+  .bar .capture-box :global(.context-trigger) {
+    min-height: 2.125rem;
+    padding: 4px 8px;
+    border-color: transparent;
+    background: none;
+    color: var(--lmu-positive, #7bc4b1);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .bar .capture-preview {
+    min-height: 0;
+  }
+  .bar .capture-preview:empty {
+    display: none;
+  }
+  .bar .capture-fit {
+    color: var(--lmu-text, #eee9db);
+  }
+  @media (max-width: 480px) {
+    .bar .capture-box {
+      flex-wrap: wrap;
+      padding: 4px 6px 6px 12px;
+    }
+    .bar .capture-box input {
+      flex: 1 1 100%;
+      min-height: 44px;
+      font-size: 1rem;
+    }
+    .bar .capture-box :global(.lmu-button[type='submit']) {
+      margin-left: auto;
+    }
   }
 </style>

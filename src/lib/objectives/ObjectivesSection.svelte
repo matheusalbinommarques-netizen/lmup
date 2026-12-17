@@ -17,11 +17,14 @@
     today,
     focusKeys,
     plannedTodayTaskIds,
+    own = false,
   }: {
     snapshot: JourneySnapshot;
     today: string;
     focusKeys: string[];
     plannedTodayTaskIds: Set<number>;
+    /** Na página própria, o título da tela já diz "Objetivos". */
+    own?: boolean;
   } = $props();
   let creating = $state(false),
     showClosed = $state(false);
@@ -94,7 +97,7 @@
 
 <section class="objectives" aria-labelledby="objectives-title">
   <div class="objectives-head">
-    <h2 id="objectives-title">Objetivos</h2>
+    <h2 id="objectives-title">{own ? 'Em andamento' : 'Objetivos'}</h2>
     <span class="objectives-muted">{open.length}</span>
     {#if !creating && open.length}<button
         type="button"
