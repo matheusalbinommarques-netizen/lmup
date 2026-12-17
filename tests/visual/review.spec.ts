@@ -158,7 +158,7 @@ if (core) {
     page,
   }, info) => {
     await seedAuditText(page);
-    await page.goto('/progresso');
+    await page.goto('/indicadores');
     const report = page.locator('.productivity-progress');
     await report
       .getByText('Tendências semanais, mensais e horários', { exact: true })

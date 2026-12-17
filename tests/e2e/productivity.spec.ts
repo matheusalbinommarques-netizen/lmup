@@ -169,9 +169,9 @@ test('criação avançada, parcelas, correção, compensação e persistência e
   await expect(
     page.getByText('100% · Concluída', { exact: true }),
   ).toBeVisible();
-  await page.goto('/progresso');
+  await page.goto('/indicadores');
   await expect(
-    page.getByRole('heading', { name: 'Sua evolução nas atividades' }),
+    page.getByRole('heading', { name: 'Planejado e realizado' }),
   ).toBeVisible();
   expect(errors).toEqual([]);
   await other.close();

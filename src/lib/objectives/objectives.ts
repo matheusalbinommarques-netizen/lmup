@@ -156,8 +156,9 @@ export function objectiveView(
   objective: Objective,
   input: ObjectiveInput,
   today: string,
+  windowDays = WINDOW_DAYS,
 ) {
-  const from = addCalendarDays(today, 1 - WINDOW_DAYS);
+  const from = addCalendarDays(today, 1 - windowDays);
   const projectIds = new Set(objective.projectIds);
   const routineIds = new Set(objective.routineIds);
   const taskById = new Map(input.tasks.map((task) => [task.id, task]));

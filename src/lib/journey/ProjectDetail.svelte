@@ -357,6 +357,14 @@
       busy = false;
     }
   }
+  /**
+   * As concluídas de uma etapa ficam recolhidas quando já são muitas, para a
+   * página mostrar primeiro o que falta (PRD-036).
+   */
+  const foldable = (rows: Task[]) => {
+    const done = finiteActivities(rows).filter(isActivityDone);
+    return done.length > 3 ? done : [];
+  };
 </script>
 
 <svelte:head
@@ -525,6 +533,51 @@
         notas são preservadas.
       </p>{/if}</Card
   >
+  {#snippet mission(task: Task)}{@const repeats =
+      isContinuousContribution(task)}{@const doneTask = isActivityDone(task)}
+    <li class="journey-task compact" class:done={doneTask && !repeats}>
+      <div class="project-task-text">
+        <a href={`/missao/${task.id}`}>{task.title}</a>
+        <p class="journey-task-meta">
+          {#if task.reviewEnabled}{task.completed
+              ? 'Primeira conclusão registrada'
+              : 'Próximo passo disponível'} · revisão recorrente{:else if repeats}Rotina,
+            contribui sem bloquear a conclusão{:else if doneTask}Primeira
+            conclusão registrada{:else}{hasDuration(task)
+              ? minutesLabel(task.estimatedMinutes!)
+              : 'sem duração, conta 15 min'} · {whenText(task)}{task.id ===
+            nextFinite?.id
+              ? ' · próximo passo'
+              : ''}{/if}
+        </p>
+        {#if isWaiting(task)}<p class="journey-task-meta waits">
+            {waitingText(task.waiting!, today)}<button
+              type="button"
+              disabled={busy}
+              onclick={() => arrived(task)}>Já chegou</button
+            >
+          </p>{/if}
+      </div>
+      {#if openProject && !repeats && !doneTask && !task.reviewEnabled}<div
+          class="project-task-plan"
+        >
+          {#if task.id !== nextFinite?.id}<PlaceTask
+              taskId={task.id!}
+              title={task.title}
+              tasks={data?.tasks ?? []}
+              today={dateKey()}
+              when={onToday(task) ? 'today' : null}
+              onplaced={placed}
+              onfail={placeFailed}
+            />{/if}<ContextMenu label={`Mais ações para ${task.title}`}
+            ><a href={`/missao/${task.id}`}>Abrir missão</a><Button
+              variant="quiet"
+              onclick={() => (waitingTask = task)}
+              >{isWaiting(task) ? 'Mudar a espera…' : 'Esperando por…'}</Button
+            ></ContextMenu
+          >
+        </div>{/if}
+    </li>{/snippet}
   <div class="journey-section-heading">
     <h2>Etapas e missões</h2>
     {#if project.status !== 'arquivado'}<Button
@@ -537,9 +590,8 @@
   </div>
   {#each groups as group (group.id)}{@const rows = tasks.filter(
       (task) => (task.projectStageId ?? '') === group.id,
-    )}{@const stageFinite =
-      finiteActivities(rows)}{#if group.id || rows.length}<Card
-        class="project-stage"
+    )}{@const stageFinite = finiteActivities(rows)}{@const folded =
+      foldable(rows)}{#if group.id || rows.length}<Card class="project-stage"
         ><div class="journey-section-heading">
           <h3>{group.title}</h3>
           <span class="lmu-hint"
@@ -554,56 +606,16 @@
             {milestoneText(mark, today)}{mark.done ? ' · pronto' : ''}
           </p>{/each}
         <ul class="lmu-list">
-          {#each rows as task (task.id)}{@const repeats =
-              isContinuousContribution(task)}{@const doneTask =
-              isActivityDone(task)}
-            <li class="journey-task compact" class:done={doneTask && !repeats}>
-              <div class="project-task-text">
-                <a href={`/missao/${task.id}`}>{task.title}</a>
-                <p class="journey-task-meta">
-                  {#if task.reviewEnabled}{task.completed
-                      ? 'Primeira conclusão registrada'
-                      : 'Próximo passo disponível'} · revisão recorrente{:else if repeats}Rotina,
-                    contribui sem bloquear a conclusão{:else if doneTask}Primeira
-                    conclusão registrada{:else}{hasDuration(task)
-                      ? minutesLabel(task.estimatedMinutes!)
-                      : 'sem duração, conta 15 min'} · {whenText(
-                      task,
-                    )}{task.id === nextFinite?.id
-                      ? ' · próximo passo'
-                      : ''}{/if}
-                </p>
-                {#if isWaiting(task)}<p class="journey-task-meta waits">
-                    {waitingText(task.waiting!, today)}<button
-                      type="button"
-                      disabled={busy}
-                      onclick={() => arrived(task)}>Já chegou</button
-                    >
-                  </p>{/if}
-              </div>
-              {#if openProject && !repeats && !doneTask && !task.reviewEnabled}<div
-                  class="project-task-plan"
-                >
-                  {#if task.id !== nextFinite?.id}<PlaceTask
-                      taskId={task.id!}
-                      title={task.title}
-                      tasks={data.tasks}
-                      today={dateKey()}
-                      when={onToday(task) ? 'today' : null}
-                      onplaced={placed}
-                      onfail={placeFailed}
-                    />{/if}<ContextMenu label={`Mais ações para ${task.title}`}
-                    ><a href={`/missao/${task.id}`}>Abrir missão</a><Button
-                      variant="quiet"
-                      onclick={() => (waitingTask = task)}
-                      >{isWaiting(task)
-                        ? 'Mudar a espera…'
-                        : 'Esperando por…'}</Button
-                    ></ContextMenu
-                  >
-                </div>{/if}
-            </li>{/each}
+          {#each rows.filter((task) => !folded.includes(task)) as task (task.id)}{@render mission(
+              task,
+            )}{/each}
         </ul>
+        {#if folded.length}<details class="stage-done">
+            <summary>{folded.length} concluídas</summary>
+            <ul class="lmu-list">
+              {#each folded as task (task.id)}{@render mission(task)}{/each}
+            </ul>
+          </details>{/if}
         {#if project.status !== 'arquivado'}<Button
             variant="quiet"
             onclick={() => {
@@ -788,6 +800,13 @@
     display: flex;
     align-items: center;
     gap: 4px;
+  }
+  .stage-done summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: #e1be7c;
+    cursor: pointer;
   }
   .stage-mark {
     margin: 0 0 4px;

@@ -233,7 +233,8 @@ export function productivityReport(
     weekly: Array.from(
       {
         length:
-          Math.ceil((Date.parse(to) - Date.parse(from)) / 86400000 / 7) + 1,
+          // Só as semanas que já começaram: nenhuma linha no futuro.
+          Math.floor((Date.parse(to) - Date.parse(from)) / 86400000 / 7) + 1,
       },
       (_, index) => {
         const start = addCalendarDays(from, index * 7),

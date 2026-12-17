@@ -8,7 +8,6 @@
   import { getLevelStateFromTotalXp, MAX_LEVEL } from '$services/progression';
   import Card from '$lib/ui/Card.svelte';
   import Button from '$lib/ui/Button.svelte';
-  import ProductivityProgress from './ProductivityProgress.svelte';
   import RewardBreakdown from './rewards/RewardBreakdown.svelte';
   let data = $state.raw<JourneySnapshot>();
   let error = $state(''),
@@ -103,7 +102,10 @@
         antes de aumentar seus saldos.
       </p>
     </div>{/if}
-  <ProductivityProgress />
+  <p class="lmu-hint">
+    Aqui ficam os movimentos do jogo. Planejado e realizado, tempo, rotinas e
+    áreas estão em <a href="/indicadores">Indicadores</a>.
+  </p>
   <div class="journey-filters" aria-label="Período do progresso">
     {#each [['7', '7 dias'], ['30', '30 dias'], ['all', 'Todo o histórico']] as [value, label] (value)}<Button
         variant="secondary"

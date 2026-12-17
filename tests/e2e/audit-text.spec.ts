@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { seedAuditText } from './audit-text-fixture';
 
-test('A04: progresso apresenta meses, singular e datas acessíveis em português', async ({
+test('A04: indicadores apresentam meses, singular e datas acessíveis em português', async ({
   page,
 }) => {
   await seedAuditText(page);
-  await page.goto('/progresso');
+  await page.goto('/indicadores');
   const report = page.locator('.productivity-progress');
   await report
     .getByText('Tendências semanais, mensais e horários', { exact: true })

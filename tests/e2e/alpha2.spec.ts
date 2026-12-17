@@ -414,7 +414,7 @@ test('histórico e configurações funcionam em 320x568 com fonte em 200%', asyn
   await mission(page);
   await complete(page);
   await page.setViewportSize({ width: 320, height: 568 });
-  for (const route of ['/progresso', '/config']) {
+  for (const route of ['/progresso', '/indicadores', '/config']) {
     await page.goto(route);
     await page.addStyleTag({ content: 'html{font-size:32px!important}' });
     expect(

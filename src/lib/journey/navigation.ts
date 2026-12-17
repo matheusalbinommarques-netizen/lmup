@@ -75,6 +75,7 @@ export function activeDestination(path: string): string | null {
       '/roda',
       '/projetos',
       '/progresso',
+      '/indicadores',
       '/revisao-semanal',
     ])
   )

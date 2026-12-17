@@ -387,6 +387,7 @@ test('abre URLs não visitadas, cria e salva notas com a rede desligada', async 
   ).toBeVisible();
   for (const [route, title] of [
     ['/progresso', 'Meu progresso'],
+    ['/indicadores', 'Indicadores'],
     ['/evolucao', 'Evolução'],
     ['/roda', 'Roda da Vida'],
     ['/config', 'Configurações'],

@@ -4,6 +4,7 @@ import type { DayPlan } from './dayLoads';
 import type { ProjectBoard } from './projectBoard';
 import { addCalendarDays, calendarDate } from './calendar';
 import { minutesLabel } from './capture';
+import { countedCompletions } from './evolution';
 import {
   wheelView,
   type DomainView,
@@ -33,20 +34,6 @@ type Done = {
   executionRecords: ExecutionRecord[];
 };
 
-/** Conclusões que valem: não estornadas, completas e não corrigidas a zero. */
-function completions({ events, occurrences }: Done) {
-  const undone = new Set(
-    occurrences.filter((row) => row.value === 0).map((row) => row.id),
-  );
-  return events.filter(
-    (event) =>
-      ['task', 'review'].includes(event.kind) &&
-      !event.reversedAt &&
-      event.executionComplete !== false &&
-      !(event.occurrenceId && undone.has(event.occurrenceId)),
-  );
-}
-
 // --- Projetos --------------------------------------------------------------
 
 export type ProjectWeek = {
@@ -68,7 +55,9 @@ export function projectsWeek(
 ): ProjectWeek[] {
   const end = addCalendarDays(week, 6);
   const within = (date: string) => date >= week && date <= end;
-  const events = completions(input).filter((event) => within(event.date));
+  const events = countedCompletions(input).filter((event) =>
+    within(event.date),
+  );
   const taskOf = new Map(input.occurrences.map((row) => [row.id, row.taskId]));
   return board.active.map((row) => {
     const tasks = input.tasks.filter((task) => task.projectId === row.id);
