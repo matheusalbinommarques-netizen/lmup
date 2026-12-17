@@ -197,7 +197,8 @@ test('"Agora não" volta ao reabrir; "Não sugerir mais" não volta', async ({
   await timeCard(page).getByRole('button', { name: 'Agora não' }).click();
   await expect(timeCard(page)).toHaveCount(0);
   await expect(durationCard(page)).toBeVisible();
-  await stepThree(page);
+  // Reabrir volta ao mesmo passo (lote 5B).
+  await page.reload();
   await expect(timeCard(page)).toBeVisible();
   await timeCard(page)
     .getByRole('button', { name: 'Não sugerir mais' })
@@ -206,7 +207,8 @@ test('"Agora não" volta ao reabrir; "Não sugerir mais" não volta', async ({
   await expect(page.getByText('Não sugerir mais horário.')).toBeVisible();
   // A duração continua sendo sugerida.
   await expect(durationCard(page)).toBeVisible();
-  await stepThree(page);
+  // Reabrir volta ao mesmo passo (lote 5B).
+  await page.reload();
   await expect(timeCard(page)).toHaveCount(0);
   await expect(durationCard(page)).toBeVisible();
 });

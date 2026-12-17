@@ -7,6 +7,7 @@
   import ObjectiveDetail from '$lib/objectives/ObjectiveDetail.svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { evolutionView } from '$services/evolution';
+  import { silenceText, silentFocus } from '$services/reviewDirection';
   import { dateKey } from '$services/rewardService';
   import { addCalendarDays } from '$services/calendar';
   import { todayView } from './todayView';
@@ -59,6 +60,12 @@
           today,
         )
       : null,
+  );
+  // O único sinal de área: só em foco e com algo aberto (lote 5B).
+  const silent = $derived(
+    new Map(
+      data ? silentFocus(data, today).map((row) => [row.key, row.days]) : [],
+    ),
   );
   // Objetivos (Fase 2b): seção da Evolução e página ?objetivo=<id>.
   const objectiveId = $derived(page.url.searchParams.get('objetivo'));
@@ -173,6 +180,9 @@
                   >hoje</span
                 ></span
               >
+              {#if silent.has(focus.key)}<p class="evolution-intent">
+                  Tem algo aberto, {silenceText(silent.get(focus.key)!)}.
+                </p>{/if}
               {#if focus.intention}<p class="evolution-intent">
                   <span class="evolution-muted">Intenção:</span>
                   {focus.intention}
@@ -188,8 +198,8 @@
             <strong>Sem focos por enquanto</strong>
             <p>
               {view.hasCheckins
-                ? 'Se quiser, escolha até 3 áreas em foco na Roda. Dá para fazer depois.'
-                : 'Se quiser, avalie as 10 áreas da Roda em cerca de 2 min e escolha até 3 focos. Dá para fazer depois.'}
+                ? 'Se quiser, escolha na Roda as áreas que quer acompanhar de perto. Dá para fazer depois.'
+                : 'Se quiser, avalie as 10 áreas da Roda em cerca de 2 min e escolha as que quer acompanhar de perto. Dá para fazer depois.'}
             </p>
             <span class="evolution-actions"
               ><a class="evolution-button" href="/roda"

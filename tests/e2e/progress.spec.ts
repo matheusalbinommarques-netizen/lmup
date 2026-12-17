@@ -47,14 +47,20 @@ test('primeiro acesso cria perfil; duas abas não duplicam conclusão; estorno p
       exact: true,
     }),
   ).toBeVisible();
-  await Promise.all(
+  // Os dois botões antes do clique: a primeira aba a gravar tira o botão da outra.
+  const buttons = await Promise.all(
     [page, other].map((tab) =>
       tab
         .getByRole('button', {
           name: 'Concluir Missão concorrente',
           exact: true,
         })
-        .evaluate((button: HTMLButtonElement) => button.click()),
+        .elementHandle(),
+    ),
+  );
+  await Promise.all(
+    buttons.map((button) =>
+      button!.evaluate((node) => (node as HTMLButtonElement).click()),
     ),
   );
   await page.getByRole('tab', { name: 'Concluídas', exact: true }).click();
