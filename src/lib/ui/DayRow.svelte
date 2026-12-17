@@ -16,6 +16,9 @@
     timeKind = time ? 'anchor' : 'none',
     defaultDuration = false,
     support = '',
+    area = '',
+    duration = '',
+    project = '',
     icon = null,
     progress = 0,
     progressLabel = '',
@@ -32,7 +35,6 @@
     canMoveUp = false,
     canMoveDown = false,
     dragging = false,
-    primary = true,
     oncomplete,
     onundo,
     onopen,
@@ -41,6 +43,7 @@
     onreschedule,
     ondragstart,
     ondragend,
+    extra,
     menu,
   }: {
     title: string;
@@ -48,6 +51,10 @@
     timeKind?: TimeKind;
     defaultDuration?: boolean;
     support?: string;
+    area?: string;
+    /** Duração já por extenso ("1h 30min"). */
+    duration?: string;
+    project?: string;
     icon?: string | null;
     progress?: number;
     progressLabel?: string;
@@ -65,8 +72,6 @@
     canMoveUp?: boolean;
     canMoveDown?: boolean;
     dragging?: boolean;
-    /** Gold "Iniciar" on the next row; off when the page already has one. */
-    primary?: boolean;
     oncomplete?: () => void;
     onundo?: () => void;
     onopen?: () => void;
@@ -75,15 +80,16 @@
     onreschedule?: () => void;
     ondragstart?: (event: DragEvent) => void;
     ondragend?: () => void;
+    /** Detalhe próprio da tela, junto do texto da linha. */
+    extra?: Snippet;
     menu?: Snippet;
   } = $props();
   const done = $derived(rowState === 'done');
   const missed = $derived(!done && timeKind === 'missed');
   const partial = $derived(!done && progress > 0);
   const pct = $derived(Math.max(0, Math.min(100, Math.round(progress * 100))));
-  const action = $derived(
-    partial ? 'Retomar' : rowState === 'next' ? 'Iniciar' : '',
-  );
+  // "Iniciar" da próxima fica na faixa do topo; a linha só retoma.
+  const action = $derived(partial ? 'Retomar' : '');
   const movable = $derived(!!onmove && (canMoveUp || canMoveDown));
 
   let editing = $state(false),
@@ -99,6 +105,8 @@
     await tick();
     input?.focus();
   }
+  /** Para o menu da linha ("Fixar hora"). */
+  export const editTime = () => void startEdit();
   async function stopEdit() {
     editing = false;
     await tick();
@@ -231,12 +239,9 @@
           aria-hidden="true">—</span
         >{/if}
     {/snippet}
-    <!-- No area icon: leave the slot empty; a generic circle reads as a second checkbox. -->
-    <span class="icon"
-      >{#if icon}<LineIcon name={icon} />{/if}</span
-    >
     <div class="body">
       <span class="title-line">
+        {#if icon}<span class="icon"><LineIcon name={icon} /></span>{/if}
         <button type="button" class="title" onclick={onopen} disabled={busy}
           >{title}</button
         >{#if recurring}<span class="recurring" title="Rotina ou recorrência"
@@ -244,6 +249,7 @@
           >{/if}
       </span>
       <span class="meta">
+        {#if project}<span>{project}</span>{/if}
         {#if partial && progressLabel}<span>{progressLabel}</span>{/if}
         {#if defaultDuration && !done}<span
             class="default-duration"
@@ -263,11 +269,17 @@
           {#if focus}<span class="badge badge-focus">Em foco</span>{/if}
           {#if timer}<TimerBadge {timer} {title} {onopen} />{/if}
         {/if}
+        {@render extra?.()}
       </span>
       {#if partial}<span class="bar" aria-hidden="true"
           ><span style:width={`${pct}%`}></span></span
         >{/if}
     </div>
+    <span class="end"
+      >{#if area}<span class="area">{area}</span>{/if}{#if duration}<span
+          >{duration}</span
+        >{/if}</span
+    >
     <span class="slot-action"
       >{#if missed && onreschedule}<button
           type="button"
@@ -277,7 +289,6 @@
         >{:else if action}<button
           type="button"
           class="row-action"
-          class:primary={primary && rowState === 'next'}
           disabled={busy}
           onclick={onopen}>{action}</button
         >{/if}</span
@@ -343,23 +354,22 @@
     --row-positive: #7bc4b1;
     position: relative;
     display: grid;
-    grid-template-columns: 18px 44px 92px 24px minmax(0, 1fr) auto auto auto;
+    grid-template-columns:
+      14px 34px 6.5rem minmax(0, 1fr)
+      auto auto auto auto;
     align-items: center;
-    gap: 8px;
-    min-height: 56px;
-    padding: 6px 6px 6px 0;
-    border: 1px solid transparent;
-    border-radius: 8px;
+    gap: 0 6px;
+    min-height: 40px;
+    padding: 1px 2px 1px 0;
     color: var(--row-text);
     font-family: var(--lmu-font);
   }
   .day-row.next {
-    background: #15272a;
-    border-color: #73694a;
+    background: linear-gradient(90deg, #33290f, #1b1a12);
+    box-shadow: inset 3px 0 #b08b46;
   }
   .day-row.dragging {
     background: #1d302d;
-    border-color: #a6b9a6;
     box-shadow: 0 14px 30px #000a;
   }
   .day-row.missed > :not(.row-action):not(.menu):not(.move) {
@@ -367,7 +377,7 @@
   }
   .handle,
   .handle-gap {
-    width: 18px;
+    width: 14px;
     text-align: center;
   }
   .handle {
@@ -382,8 +392,8 @@
     opacity: 1;
   }
   .check {
-    width: 44px;
-    height: 44px;
+    width: 34px;
+    height: 36px;
     display: grid;
     place-items: center;
     padding: 0;
@@ -427,6 +437,7 @@
     font-size: 14px;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
+    white-space: nowrap;
   }
   .time-button,
   .time > span {
@@ -480,9 +491,24 @@
     place-items: center;
   }
   .body {
-    display: grid;
-    gap: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
     min-width: 0;
+  }
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 5px;
+    max-width: 15rem;
+    font-size: 0.8125rem;
+    color: var(--row-muted);
+    text-align: right;
+  }
+  .end > span + span::before {
+    content: '· ';
   }
   .title-line {
     display: flex;
@@ -496,7 +522,7 @@
     background: none;
     color: inherit;
     min-height: 24px;
-    font: 600 16px/1.3 var(--lmu-font);
+    font: 600 0.9375rem/1.3 var(--lmu-font);
     text-align: left;
     cursor: pointer;
     overflow-wrap: anywhere;
@@ -520,9 +546,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
-    font-size: 13px;
+    gap: 2px 6px;
+    font-size: 0.8125rem;
     color: var(--row-muted);
+  }
+  .meta:empty {
+    display: none;
   }
   .meta > span:not(.badge) + span:not(.badge)::before {
     content: '· ';
@@ -554,6 +583,7 @@
   }
   .bar {
     display: block;
+    flex: 1 1 100%;
     height: 3px;
     max-width: 240px;
     border-radius: 2px;
@@ -567,19 +597,14 @@
     background: var(--row-positive);
   }
   .row-action {
-    min-height: 36px;
-    padding: 6px 14px;
+    min-height: 32px;
+    padding: 4px 12px;
     border-radius: 6px;
     border: 1px solid #70868b;
     background: #101f23;
     color: var(--row-text);
     font: 600 14px var(--lmu-font);
     cursor: pointer;
-  }
-  .row-action.primary {
-    border: 0;
-    background: var(--row-action);
-    color: #172024;
   }
   .row-action.quiet {
     border: 0;
@@ -672,61 +697,81 @@
       transition: opacity 0.12s;
     }
   }
-  @container (max-width: 600px) {
+  @container (max-width: 700px) {
+    .area {
+      display: none;
+    }
+    .end > .area + span::before {
+      content: none;
+    }
+  }
+  /* Estreita (celular, painel lateral): título em cima, hora e duração embaixo. */
+  @container (max-width: 520px) {
     .day-row {
-      grid-template-columns: 44px minmax(0, 1fr) auto;
+      grid-template-columns: 40px auto minmax(0, 1fr) auto auto auto;
       grid-template-areas:
-        'check time side'
-        'check body side'
-        'check action action'
-        'editor editor editor';
-      align-items: start;
-      row-gap: 2px;
-      min-height: 64px;
-      padding-left: 0;
+        'check body body action move menu'
+        'check time end action move menu'
+        'editor editor editor editor editor editor';
+      gap: 0 4px;
+      min-height: 52px;
+      padding: 3px 0;
     }
     .handle,
     .handle-gap,
     .icon,
-    .slot-action:empty,
-    .slot-move:empty,
-    .slot-menu:empty {
+    /* Remarcar continua no menu da linha. */
+    .row-action.quiet {
       display: none;
     }
     .check {
       grid-area: check;
-    }
-    .time {
-      grid-area: time;
-      padding-top: 4px;
-      font-size: 13px;
+      width: 40px;
+      height: 46px;
     }
     .body {
       grid-area: body;
     }
-    .slot-menu,
-    .slot-move {
-      grid-area: side;
+    .time {
+      grid-area: time;
+      font-size: 0.8125rem;
     }
-    .move {
-      gap: 0;
+    .time-button,
+    .time > span {
+      min-height: 26px;
     }
-    .move button {
-      width: 44px;
-      height: 44px;
-      font-size: 12px;
+    .end {
+      grid-area: end;
+      justify-content: flex-start;
+      max-width: none;
+      text-align: left;
+    }
+    .area {
+      display: inline;
+    }
+    .end > .area + span::before {
+      content: '· ';
     }
     .slot-action {
       grid-area: action;
     }
+    .slot-move {
+      grid-area: move;
+    }
+    .slot-menu {
+      grid-area: menu;
+    }
     .row-action {
-      justify-self: start;
-      min-height: 44px;
-      margin: 4px 0;
+      min-height: 40px;
+      padding: 4px 8px;
+    }
+    .move button {
+      width: 40px;
+      height: 44px;
     }
     .editor {
       grid-area: editor;
-      padding-left: 44px;
+      padding-left: 40px;
     }
     .editor button {
       min-height: 44px;

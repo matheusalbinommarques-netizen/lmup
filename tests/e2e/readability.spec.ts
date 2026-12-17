@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { closeCapture, openCapture } from './capture';
 
 // Fase 6, lote 6B (§8.8): ler e operar sem esforço.
 async function mission(page: Page, title: string) {
   await page.goto('/');
-  const field = page.getByLabel('Adicionar ao dia');
+  const { field } = await openCapture(page);
   await field.fill(title);
   await field.press('Enter');
+  await closeCapture(page);
   await expect(
     page.getByRole('button', { name: title, exact: true }),
   ).toBeVisible();
@@ -70,11 +72,16 @@ test('o aviso de conclusão não tampa a captura', async ({ page }) => {
     .click();
   const toast = page.locator('.undo-toast');
   await expect(toast).toBeVisible();
-  const field = page.getByLabel('Adicionar ao dia');
-  await field.focus();
-  const overlap = await page.evaluate(() => {
+  // O campo do topo ou, no celular, o "+" que abre a folha.
+  const add =
+    page.viewportSize()!.width <= 760
+      ? page
+          .getByRole('navigation', { name: 'Navegação móvel' })
+          .getByRole('button', { name: 'Adicionar missão' })
+      : (await openCapture(page)).field;
+  const overlap = await add.evaluate((element) => {
     const a = document.querySelector('.undo-toast')!.getBoundingClientRect();
-    const b = document.activeElement!.getBoundingClientRect();
+    const b = element.getBoundingClientRect();
     return (
       a.left < b.right &&
       b.left < a.right &&

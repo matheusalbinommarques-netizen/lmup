@@ -140,7 +140,7 @@ test('sidebar permanece acessível ao rolar Hoje e Missões, com rolagem própri
   await expect(page).toHaveURL(/\/config$/);
 });
 
-test('banner aceita texto ampliado e mobile conserva Hoje, Missões, Evolução e Jornada', async ({
+test('banner aceita texto ampliado e mobile conserva os destinos, adicionar e a Jornada', async ({
   page,
   isMobile,
 }) => {
@@ -172,10 +172,17 @@ test('banner aceita texto ampliado e mobile conserva Hoje, Missões, Evolução 
       name: 'Navegação móvel',
       exact: true,
     });
-    for (const name of ['Hoje', 'Missões', 'Evolução', 'Jornada'])
+    for (const name of ['Hoje', 'Semana', 'Evolução'])
       await expect(
         nav.getByRole('link', { name, exact: true }),
       ).toBeInViewport();
+    for (const name of ['Adicionar missão', 'Planejar'])
+      await expect(nav.getByRole('button', { name })).toBeInViewport();
+    await expect(
+      page
+        .locator('.journey-mobile-header')
+        .getByRole('link', { name: 'Jornada', exact: true }),
+    ).toBeInViewport();
     await page
       .getByRole('link', { name: 'Configurações', exact: true })
       .click();

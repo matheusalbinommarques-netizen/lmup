@@ -1,7 +1,8 @@
 /**
- * Navegação do plano Dia único (lote 4): quatro destinos iguais no desktop
- * e no mobile. Rotas antigas continuam existindo; aqui só se decide qual
- * destino fica marcado e qual aba da Jornada está ativa.
+ * Navegação (lote 6D-2): tudo o que se usa no dia fica a um clique. "Fazer",
+ * "Planejar" e "Acompanhar" são só rótulos de grupo, nunca um passo. Os
+ * endereços são os de sempre; Semana, Rotinas e Objetivos são vistas de telas
+ * que já existiam.
  */
 import type { GameLayer } from '$services/gameLayer';
 
@@ -10,24 +11,55 @@ export type Destination = {
   label: string;
   icon: string;
 };
+export type DestinationGroup = { label: string; links: Destination[] };
 
-export const primaryDestinations: Destination[] = [
-  { href: '/', label: 'Hoje', icon: 'today' },
+const TODAY: Destination = { href: '/', label: 'Hoje', icon: 'today' };
+const WEEK: Destination = {
+  href: '/missoes?view=agenda',
+  label: 'Semana',
+  icon: 'semana',
+};
+const EVOLUTION: Destination = {
+  href: '/evolucao',
+  label: 'Evolução',
+  icon: 'evolucao',
+};
+export const JOURNEY: Destination = {
+  href: '/perfil',
+  label: 'Jornada',
+  icon: 'mundo',
+};
+export const SETTINGS: Destination = {
+  href: '/config',
+  label: 'Configurações',
+  icon: 'opcoes',
+};
+/** As quatro listas de "Planejar": lateral, folha e faixa do celular. */
+export const planDestinations: Destination[] = [
   { href: '/missoes', label: 'Missões', icon: 'missions' },
-  { href: '/evolucao', label: 'Evolução', icon: 'evolucao' },
-  { href: '/perfil', label: 'Jornada', icon: 'mundo' },
+  { href: '/missoes?view=routines', label: 'Rotinas', icon: 'rotina' },
+  { href: '/projetos', label: 'Projetos', icon: 'projetos_navegacao' },
+  { href: '/evolucao?view=objetivos', label: 'Objetivos', icon: 'meta' },
 ];
 
 /**
- * Destinos da barra por camada de jogo (design "LMUP Hoje" D1–D3): a
- * Jornada só fica na barra na camada Completa. Na Discreta ela vai para o
- * rodapé da lateral e para "Mais" no mobile; na Desligada some do menu.
+ * Grupos da lateral por camada de jogo: a Jornada fica com os destinos só na
+ * Completa. Na Discreta ela vai para o rodapé da lateral e para o topo do
+ * celular; na Desligada some do menu.
  */
-export function destinationsFor(layer: GameLayer): Destination[] {
-  return layer === 'completa'
-    ? primaryDestinations
-    : primaryDestinations.filter((item) => item.href !== '/perfil');
+export function destinationGroups(layer: GameLayer): DestinationGroup[] {
+  return [
+    { label: 'Fazer', links: [TODAY, WEEK] },
+    { label: 'Planejar', links: planDestinations },
+    {
+      label: 'Acompanhar',
+      links: layer === 'completa' ? [EVOLUTION, JOURNEY] : [EVOLUTION],
+    },
+  ];
 }
+
+/** Barra do celular: "+" e "Planejar" entram entre estes destinos. */
+export const barDestinations = { before: [TODAY, WEEK], after: [EVOLUTION] };
 
 export const journeyTabs: { href: string; label: string }[] = [
   { href: '/perfil', label: 'Herói' },
@@ -53,9 +85,18 @@ export function journeyTab(path: string): string | null {
   return null;
 }
 
-/** Destino principal marcado como atual para a rota, ou null. */
-export function activeDestination(path: string): string | null {
-  if (path === '/') return '/';
+/** Destino marcado como atual para o endereço, ou null. */
+export function activeDestination(
+  url: Pick<URL, 'pathname'> & {
+    searchParams: Pick<URLSearchParams, 'get' | 'has'>;
+  },
+): string | null {
+  const path = url.pathname;
+  const view = url.searchParams.get('view');
+  if (path === '/') return TODAY.href;
+  if (path === '/missoes' && view === 'agenda') return WEEK.href;
+  if (path === '/missoes' && view === 'routines')
+    return '/missoes?view=routines';
   if (
     under(path, [
       '/missoes',
@@ -69,18 +110,30 @@ export function activeDestination(path: string): string | null {
     ])
   )
     return '/missoes';
+  if (under(path, ['/projetos'])) return '/projetos';
+  if (
+    path === '/evolucao' &&
+    (view === 'objetivos' || url.searchParams.has('objetivo'))
+  )
+    return '/evolucao?view=objetivos';
   if (
     under(path, [
       '/evolucao',
       '/roda',
-      '/projetos',
       '/progresso',
       '/indicadores',
       '/revisao-semanal',
       '/revisao-estrategica',
     ])
   )
-    return '/evolucao';
-  if (journeyTab(path)) return '/perfil';
-  return null;
+    return EVOLUTION.href;
+  if (journeyTab(path)) return JOURNEY.href;
+  return path === SETTINGS.href ? SETTINGS.href : null;
 }
+
+/**
+ * Onde o campo de adicionar aparece: em qualquer tela, menos na execução
+ * (tela de foco) e nas cenas de tela cheia do jogo.
+ */
+export const captureHidden = (path: string) =>
+  under(path, ['/executar', '/acampamento', '/aposentos', '/mundo/campanha']);

@@ -1,45 +1,56 @@
 import { describe, expect, it } from 'vitest';
 import {
-  destinationsFor,
   activeDestination,
+  captureHidden,
+  destinationGroups,
   journeyTab,
-  primaryDestinations,
 } from './navigation';
 
-describe('navegação de quatro destinos', () => {
-  it('tem Hoje, Missões, Evolução e Jornada, nessa ordem', () => {
-    expect(primaryDestinations.map((item) => item.label)).toEqual([
-      'Hoje',
-      'Missões',
-      'Evolução',
-      'Jornada',
+const url = (path: string) => new URL(path, 'http://127.0.0.1');
+
+describe('navegação em Fazer, Planejar e Acompanhar', () => {
+  it('deixa cada destino a um clique, em três grupos', () => {
+    expect(
+      destinationGroups('completa').map((group) => [
+        group.label,
+        group.links.map((link) => link.label),
+      ]),
+    ).toEqual([
+      ['Fazer', ['Hoje', 'Semana']],
+      ['Planejar', ['Missões', 'Rotinas', 'Projetos', 'Objetivos']],
+      ['Acompanhar', ['Evolução', 'Jornada']],
     ]);
   });
 
+  it('todo destino marca a si mesmo como atual', () => {
+    for (const { links } of destinationGroups('completa'))
+      for (const { href } of links)
+        expect(activeDestination(url(href))).toBe(href);
+  });
+
   it.each([
-    ['/', '/'],
-    ['/missoes', '/missoes'],
+    ['/missoes?view=agenda&mode=day&date=2026-12-18', '/missoes?view=agenda'],
+    ['/missoes?view=semdia', '/missoes'],
+    ['/missoes?view=areas', '/missoes'],
     ['/missao/4', '/missoes'],
     ['/executar/abc', '/missoes'],
     ['/revisoes', '/missoes'],
-    ['/evolucao', '/evolucao'],
+    ['/projetos/3', '/projetos'],
+    ['/evolucao?objetivo=a', '/evolucao?view=objetivos'],
     ['/roda', '/evolucao'],
-    ['/projetos', '/evolucao'],
-    ['/projetos/3', '/evolucao'],
     ['/progresso', '/evolucao'],
     ['/indicadores', '/evolucao'],
     ['/revisao-semanal', '/evolucao'],
     ['/revisao-estrategica', '/evolucao'],
-    ['/perfil', '/perfil'],
     ['/inventario', '/perfil'],
     ['/aposentos', '/perfil'],
     ['/mundo/campanha', '/perfil'],
     ['/loja', '/perfil'],
-    ['/config', null],
+    ['/config', '/config'],
     ['/cla', null],
     ['/missoesx', null],
   ])('%s marca %s', (path, expected) => {
-    expect(activeDestination(path)).toBe(expected);
+    expect(activeDestination(url(path))).toBe(expected);
   });
 
   it.each([
@@ -53,16 +64,24 @@ describe('navegação de quatro destinos', () => {
     expect(journeyTab(path)).toBe(expected);
   });
 
-  it('a Jornada só fica na barra na camada Completa', () => {
-    const labels = (layer: Parameters<typeof destinationsFor>[0]) =>
-      destinationsFor(layer).map((item) => item.label);
-    expect(labels('completa')).toEqual([
-      'Hoje',
-      'Missões',
-      'Evolução',
-      'Jornada',
-    ]);
-    expect(labels('discreta')).toEqual(['Hoje', 'Missões', 'Evolução']);
-    expect(labels('desligada')).toEqual(['Hoje', 'Missões', 'Evolução']);
+  it('a Jornada só fica entre os destinos na camada Completa', () => {
+    const labels = (layer: Parameters<typeof destinationGroups>[0]) =>
+      destinationGroups(layer).flatMap((group) =>
+        group.links.map((link) => link.label),
+      );
+    expect(labels('completa')).toContain('Jornada');
+    expect(labels('discreta')).not.toContain('Jornada');
+    expect(labels('desligada')).not.toContain('Jornada');
+  });
+
+  it.each([
+    ['/', false],
+    ['/projetos/3', false],
+    ['/perfil', false],
+    ['/executar/abc', true],
+    ['/acampamento', true],
+    ['/mundo/campanha', true],
+  ])('campo de adicionar em %s: escondido = %s', (path, hidden) => {
+    expect(captureHidden(path)).toBe(hidden);
   });
 });

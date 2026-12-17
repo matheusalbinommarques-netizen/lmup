@@ -34,8 +34,18 @@ export type Capture = {
   tokens: CaptureToken[];
 };
 
-/** Sem dia na frase: 'inbox' (aba Sem dia) ou 'today' (captura do Hoje). */
-export type CaptureFallback = 'inbox' | 'today';
+/**
+ * Para onde vai a frase sem dia: 'inbox' (Sem dia), 'today', 'someday'
+ * (Algum dia) ou uma data escolhida antes de escrever. O que a frase diz vale
+ * mais que isto.
+ */
+export type CaptureFallback = 'inbox' | 'today' | 'someday' | (string & {});
+const fallbackDay = (fallback: CaptureFallback, today: string) =>
+  fallback === 'today'
+    ? today
+    : /^\d{4}-\d{2}-\d{2}$/.test(fallback)
+      ? fallback
+      : null;
 
 const L = '(?<![\\p{L}\\p{N}])';
 const R = '(?![\\p{L}\\p{N}])';
@@ -373,12 +383,14 @@ export function parseCapture(
     .replace(/(?:^|\s)(?:às|as|na|no|em|para|pra|de|,|-)\s*$/iu, '')
     .replace(/^[\s,;:-]+|[\s,;:-]+$/g, '')
     .trim();
-  // Hora sem dia: vale para hoje. Com "sem dia", a hora espera o dia.
-  if (!plannedDate && plannedTime && !someday && !undated) plannedDate = today;
+  const chosenDay = fallbackDay(fallback, today);
+  // Hora sem dia: vale para o dia escolhido, ou hoje. Com "sem dia", espera.
+  if (!plannedDate && plannedTime && !someday && !undated)
+    plannedDate = chosenDay ?? today;
   const recurrence = repeat
     ? ({
         ...(repeat as RepeatRule),
-        startDate: plannedDate ?? today,
+        startDate: plannedDate ?? chosenDay ?? today,
       } as TaskRecurrence)
     : null;
   if (recurrence)
@@ -396,21 +408,21 @@ export function parseCapture(
       recurrence,
       tokens,
     };
+  if (!plannedDate && !someday && !undated) {
+    if (fallback === 'someday') someday = true;
+    else plannedDate = chosenDay;
+  }
   const destination: CaptureDestination = someday
     ? { kind: 'someday' }
     : plannedDate
       ? plannedDate === today
         ? { kind: 'today', date: today }
         : { kind: 'day', date: plannedDate }
-      : fallback === 'today' && !undated
-        ? { kind: 'today', date: today }
-        : { kind: 'inbox' };
+      : { kind: 'inbox' };
   return {
     title,
     destination,
-    plannedDate: someday
-      ? null
-      : (plannedDate ?? (fallback === 'today' && !undated ? today : null)),
+    plannedDate: someday ? null : plannedDate,
     someday,
     plannedTime: someday ? null : plannedTime,
     estimatedMinutes,

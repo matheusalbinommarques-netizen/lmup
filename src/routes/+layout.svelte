@@ -116,7 +116,7 @@
 <div inert={$updateLocked || $dbConnection === 'outdated'}>
   {#if page.url.pathname.startsWith('/laboratorio')}<div class="lmu-design">
       {@render children()}
-    </div>{:else}<AppShell
+    </div>{:else}<AppShell {ready}
       ><PwaNotice />{#if $dbConnection === 'blocked'}<p
           class="journey-banner"
           role="alert"

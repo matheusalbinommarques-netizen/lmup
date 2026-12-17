@@ -86,7 +86,10 @@
       if (!expanded) toggle();
     }
   }}
-  >{#if icon}<ApprovedIcon name={icon} size={24} />{/if}{text}</button
+  >{#if icon}<ApprovedIcon name={icon} size={24} />{/if}{text.replace(
+    /\s*▾$/,
+    '',
+  )}{#if text.endsWith('▾')}<span aria-hidden="true">&nbsp;▾</span>{/if}</button
 >
 <div
   bind:this={panel}

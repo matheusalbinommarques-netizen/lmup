@@ -19,6 +19,8 @@
   --lmu-positive: #7bc4b1;
   --lmu-discovery: #c0afd9;
   --lmu-danger: #ffb4a9;
+  --lmu-over: #f08e80;
+  --lmu-over-bar: #c0574b;
   --lmu-focus: #b8e5dc;
   --lmu-border: #73694a;
   --lmu-control: 2.5rem;
@@ -27,13 +29,13 @@
   --rpg-bevel: inset 0 1px #ffe7af13;
   --rpg-line: #b08c47b3;
   --rpg-button-fill: linear-gradient(180deg, #c19950, #896024 50%, #44351d);
-  grid-template-columns: 13.5rem minmax(0, 1fr);
+  grid-template-columns: 12.75rem minmax(0, 1fr);
   background: #061114;
   min-height: 100dvh;
 }
 .visual-shell .journey-sidebar {
-  padding: 24px 12px 16px;
-  gap: 24px;
+  padding: 12px 10px 10px;
+  gap: 4px;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -78,45 +80,60 @@
 /* Logo com o nome do app, centralizado na barra lateral. */
 .visual-shell .journey-brand-logo {
   justify-content: center;
-  /* Metade do espaço padrão entre o logo e o menu. */
-  margin-bottom: -12px;
 }
 .visual-shell .journey-brand-logo img {
   display: block;
   width: 100%;
-  max-width: 150px;
+  max-width: 104px;
   height: auto;
 }
+/* Grupos são rótulos, não passos: cada destino está a um clique. */
 .visual-shell .journey-sidebar nav {
-  gap: 5px;
+  gap: 10px;
 }
-.visual-shell .journey-sidebar nav a {
-  min-height: 47px;
-  padding: 6px 8px;
+.visual-shell .journey-nav-group {
+  display: grid;
+  gap: 1px;
+}
+.visual-shell .journey-nav-title {
+  margin: 0 10px 2px;
+  font: 600 1rem/1.3 var(--lmu-display);
+  color: #d8c49a;
+}
+.visual-shell .journey-sidebar nav a,
+.visual-shell .journey-sidebar-bottom a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.375rem;
+  padding: 3px 10px;
   border: 1px solid transparent;
-  font: 600 0.9625rem var(--lmu-font);
-  gap: 8px;
-  border-radius: 6px;
+  border-radius: 7px;
+  font: 600 0.9375rem/1.2 var(--lmu-font);
   color: #e1dfcf;
+  text-decoration: none;
 }
 .visual-shell .journey-sidebar .journey-nav-label {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.visual-shell .journey-sidebar nav a[aria-current='page'] {
+.visual-shell .journey-sidebar a[aria-current='page'] {
   border-color: #ba8e42;
   background: var(--rpg-selected);
   color: #ffe0a0;
 }
-.visual-shell .journey-sidebar nav a:hover {
+.visual-shell .journey-sidebar a:not([aria-current]):hover {
   background-color: #62502c33;
 }
 .visual-shell #journey-main {
-  max-width: 1640px;
-  padding: 16px 20px;
+  max-width: 1400px;
+  padding: 12px 26px 40px;
   margin: 0 auto;
 }
 .visual-shell .journey-sidebar-bottom {
-  padding-top: 12px;
+  display: grid;
+  gap: 1px;
+  padding-top: 8px;
   border-top: 1px solid #776a4355;
 }
 .visual-shell .lmu-button {
@@ -175,61 +192,168 @@
 .visual-shell textarea {
   color-scheme: dark;
 }
-@media (max-width: 1100px) {
+/* Adicionar, em qualquer tela: fixo no topo, com a dica embaixo do campo. */
+.visual-shell .journey-capture {
+  position: sticky;
+  top: 0;
+  z-index: 11;
+  padding: 8px 26px;
+  border-bottom: 1px solid var(--lmu-line);
+  background: #061114f7;
+}
+.visual-shell .journey-capture > * {
+  max-width: 1348px;
+  margin: 0 auto;
+}
+html:has(.journey-capture) {
+  scroll-padding-top: 5rem;
+}
+/* Janela média: a lateral vira trilho, e nenhum destino some. */
+@media (max-width: 1180px) {
   .visual-shell {
-    grid-template-columns: 11.625rem minmax(0, 1fr);
+    grid-template-columns: 5.75rem minmax(0, 1fr);
   }
-  .visual-shell .journey-brand {
-    font-size: 1.2rem;
+  .visual-shell .journey-sidebar {
+    padding: 8px 2px;
+    scrollbar-gutter: auto;
+    scrollbar-width: thin;
   }
-  .visual-shell .journey-sidebar nav a {
-    font-size: 1rem;
-    padding: 6px;
-    gap: 8px;
+  .visual-shell .journey-brand-logo img {
+    max-width: 52px;
+  }
+  .visual-shell .journey-sidebar nav {
+    gap: 6px;
+  }
+  .visual-shell .journey-nav-title {
+    margin: 0;
+    font: 600 0.75rem/1.3 var(--lmu-font);
+    text-align: center;
+  }
+  .visual-shell .journey-sidebar nav a,
+  .visual-shell .journey-sidebar-bottom a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    min-height: 3rem;
+    padding: 4px 1px;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .visual-shell .journey-sidebar .journey-nav-label {
+    max-width: 100%;
   }
   .visual-shell #journey-main {
-    padding: 14px;
+    padding: 10px 18px 40px;
+  }
+  .visual-shell .journey-capture {
+    padding: 8px 18px;
   }
 }
-@media (max-width: 900px) {
+@media (min-width: 761px) and (max-width: 1180px) and (max-height: 760px) {
+  .visual-shell .journey-brand-logo,
+  .visual-shell .journey-nav-title {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
   .visual-shell {
     display: block;
   }
-  .visual-shell .journey-sidebar {
+  .visual-shell .journey-sidebar,
+  .visual-shell .journey-capture {
     display: none;
   }
   .visual-shell .journey-mobile-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
+    gap: 8px;
+    padding: 2px 6px 2px 12px;
     border-bottom: 1px solid #8d774255;
     background: #071619;
   }
-  .visual-shell .journey-bottom-nav {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    background: #071619f5;
-    border-top: 1px solid #9d7b45;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 12;
-    min-height: 62px;
-    backdrop-filter: blur(10px);
+  .visual-shell .journey-mobile-header .journey-brand {
+    font-size: 1.2rem;
   }
-  .visual-shell .journey-bottom-nav > a {
+  .visual-shell .journey-mobile-tools {
+    display: flex;
+    flex: none;
+  }
+  .visual-shell .journey-bottom-nav {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 12;
+    padding: 3px 4px calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid #9d7b45;
+    background: #071619fa;
+  }
+  .visual-shell .journey-bottom-nav > a,
+  .visual-shell .journey-plan {
+    flex: 1 1 0;
+    min-width: 0;
     display: grid;
     justify-items: center;
-    gap: 0;
-    font-size: 0.75rem;
-    padding: 5px;
+    align-content: center;
+    gap: 1px;
+    min-height: 3.25rem;
+    padding: 2px 1px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #c3cfc2;
+    font: 400 0.75rem/1.2 var(--lmu-font);
+    text-align: center;
     text-decoration: none;
-    min-height: 60px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .visual-shell .journey-bottom-nav > [aria-current] {
+    color: var(--lmu-action);
+    background: #2d393399;
+    font-weight: 600;
+  }
+  .visual-shell .journey-add {
+    flex: 0 0 54px;
+    align-self: center;
+    height: 54px;
+    margin: -10px 4px 0;
+    padding: 0;
+    border: 1px solid #d7b067;
+    border-radius: 50%;
+    background: linear-gradient(#a87f3f, #7d5720 50%, #44351d);
+    color: #fff;
+    font: 400 26px/1 var(--lmu-font);
+    cursor: pointer;
+  }
+  .visual-shell .journey-plan-strip {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: -8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .visual-shell .journey-plan-strip a {
+    flex: none;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 8px;
+    border-bottom: 2px solid transparent;
+    color: #c3cfc2;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .visual-shell .journey-plan-strip a[aria-current] {
+    border-bottom-color: var(--lmu-action);
+    color: var(--lmu-text);
   }
   .visual-shell #journey-main {
-    padding: 12px 12px 80px;
+    padding: 8px 12px 96px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -263,7 +387,7 @@
 .visual-shell.journey-camp .journey-bottom-nav {
   display: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .visual-shell.journey-camp #journey-main {
     padding: 0;
   }
@@ -287,23 +411,7 @@
   margin: 0;
 }
 
-/* Lote 4: Configurações no rodapé da lateral e no cabeçalho mobile. */
-.visual-shell .journey-settings-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  color: var(--lmu-muted);
-  font-size: 0.875rem;
-  text-decoration: none;
-}
-.visual-shell .journey-settings-link:hover,
-.visual-shell .journey-settings-link[aria-current='page'] {
-  color: var(--lmu-text);
-  background-color: #62502c33;
-}
+/* Jornada e Configurações no cabeçalho do celular. */
 .visual-shell .journey-mobile-settings {
   width: 44px;
   height: 44px;
@@ -358,35 +466,6 @@
 :root[data-game-layer='discreta'] [data-game='card'],
 :root[data-game-layer='desligada'] [data-game='card'] {
   display: none !important;
-}
-.visual-shell .journey-more {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  min-height: 56px;
-  padding: 5px;
-  border: 0;
-  background: none;
-  color: var(--lmu-muted);
-  font: inherit;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.visual-shell .journey-more[aria-current='page'] {
-  color: var(--lmu-action);
-}
-.journey-more-links {
-  display: grid;
-  gap: 4px;
-}
-.journey-more-links a {
-  display: flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--lmu-line, #3b5047);
-  color: var(--lmu-text, #eee9db);
-  text-decoration: none;
 }
 /* Fora da camada Completa, produtividade usa superfície simples ("LMUP
    Sistema" § 6); as telas da Jornada mantêm a moldura ornamentada. */

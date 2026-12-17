@@ -189,9 +189,10 @@ test('dia vazio tem saudação neutra sem renomear o perfil e uma única criaç�
   await expect(page.getByRole('heading', { level: 1 })).not.toContainText(
     'Herói sem nome',
   );
-  await expect(
-    page.getByText('Sem missões planejadas', { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator('#next-title')).toHaveText(
+    'Qual será seu primeiro passo?',
+  );
+  await expect(page.locator('.hello')).not.toContainText('Herói sem nome');
   await expect(page.getByText('0 de 0 missões', { exact: true })).toHaveCount(
     0,
   );
@@ -219,8 +220,8 @@ test('dia vazio tem saudação neutra sem renomear o perfil e uma única criaç�
       }),
   );
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    /^(Bom dia|Boa tarde|Boa noite)\.$/,
+  await expect(page.locator('.hello')).toHaveText(
+    /^(Bom dia|Boa tarde|Boa noite) · $/,
   );
   const card = page.locator('.journey-card');
   const box = await card.boundingBox();

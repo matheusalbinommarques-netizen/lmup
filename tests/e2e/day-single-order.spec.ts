@@ -77,7 +77,7 @@ async function seed(page: Page) {
 
 const rows = (page: Page) =>
   page
-    .locator('.day-list > li:not(.day-conflict)')
+    .locator('.day-list > li[data-day-row]')
     .evaluateAll((items) =>
       items.map(
         (item) =>
@@ -101,6 +101,7 @@ test('ordem única: horas ≈, mover com ▲▼ e teclado, guardar ao recarregar
   ]);
   await expect(page.locator('#next-title')).toHaveText('Organizar documentos');
 
+  await page.getByRole('button', { name: 'Opções do plano' }).click();
   await page.getByRole('button', { name: 'Reordenar' }).click();
   await page
     .getByRole('button', { name: 'Mover Pagar conta de luz para cima' })
@@ -238,14 +239,18 @@ test('concluída fica no lugar e desfazer pelo círculo devolve a linha', async 
     '≈ 10:40 Pagar conta de luz',
     '16:00 Dentista',
   ]);
+  await page.getByRole('button', { name: 'Opções do plano' }).click();
   await page.getByRole('button', { name: 'Ocultar concluídas (1)' }).click();
   await expect(undo).toHaveCount(0);
+  await page.getByRole('button', { name: 'Opções do plano' }).click();
   await page.getByRole('button', { name: 'Mostrar concluídas (1)' }).click();
   await undo.click();
   await expect(
     page.getByRole('button', { name: 'Concluir Organizar documentos' }),
   ).toBeVisible();
-  await expect(page.locator('.hero-copy')).toContainText('0 de 4 feitos');
+  await expect(page.locator('.hero-copy')).toContainText(
+    '0 de 4 missões feitas',
+  );
 });
 
 test('arrastar pela alça muda a ordem no desktop', async ({ page }, info) => {

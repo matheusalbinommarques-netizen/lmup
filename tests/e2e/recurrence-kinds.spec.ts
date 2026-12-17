@@ -127,8 +127,11 @@ test('repetições de uma versão mais nova aparecem, concluem e resistem à edi
   const list = page.locator('.day-list');
   // As duas contas em aberto; o filtro de hoje; a meta não ocupa o dia.
   const rent = list.locator('> li', { hasText: 'Pagar aluguel' });
+  await expect(rent).toHaveCount(1);
+  await rent.getByRole('button', { name: '2 vezes: 10 out., 10 nov.' }).click();
   await expect(rent).toHaveCount(2);
-  await expect(rent.filter({ hasText: '10 out' })).toHaveCount(1);
+  await expect(rent.first()).toContainText('10 out');
+  await expect(rent.last()).toContainText('10 nov');
   await expect(
     list.locator('> li', { hasText: 'Trocar o filtro' }),
   ).toHaveCount(1);
@@ -137,7 +140,7 @@ test('repetições de uma versão mais nova aparecem, concluem e resistem à edi
 
   // Concluir a de outubro não conclui a de novembro.
   await rent
-    .filter({ hasText: '10 out' })
+    .first()
     .getByRole('button', { name: 'Pagar aluguel', exact: true })
     .click();
   // O Hoje também tem botões "Concluir": espera a tela de execução.

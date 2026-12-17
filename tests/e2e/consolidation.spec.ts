@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openCapture } from './capture';
 import { seed } from './project-board';
 
 // Fase 6D, lote 6D-1: defeitos de foco, largura e navegação confirmados na
@@ -20,16 +21,16 @@ test('a próxima missão tem espaço para o texto em janela média', async ({
   page,
 }) => {
   await page.goto('/');
-  const capture = page.getByLabel('Adicionar ao dia');
-  await capture.fill('Pagar a conta de luz 15min');
-  await capture.press('Enter');
+  const { field } = await openCapture(page);
+  await field.fill('Pagar a conta de luz 15min');
+  await field.press('Enter');
   const title = page.locator('#next-title');
   await expect(title).toHaveText('Pagar a conta de luz');
   for (const width of [761, 900, 1024, 1100, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     // Eram de 22 a 113 px, uma letra por linha.
     await expect
-      .poll(async () => (await page.locator('.next-copy').boundingBox())!.width)
+      .poll(async () => (await page.locator('.hero-copy').boundingBox())!.width)
       .toBeGreaterThan(170);
     expect((await title.boundingBox())!.height).toBeLessThan(110);
     expect(await overflow(page)).toBeLessThanOrEqual(0);

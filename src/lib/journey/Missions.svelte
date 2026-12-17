@@ -32,6 +32,7 @@
   import { executionHref, selectionHref } from './dayQueue';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { hasPendingWork as isPending } from './pendingMission';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { planTask, pinTask, taskSteps } from '$services/journeyService';
   import {
@@ -369,22 +370,8 @@
   const archivedTasks = $derived(
     data?.tasks.filter((task) => task.archived && matchesFilters(task)) ?? [],
   );
-  const hasPendingWork = (task: Task) => {
-    const rows =
-      data?.plannedToday.filter((row) => row.taskId === task.id) ?? [];
-    if (rows.length)
-      return rows.some(
-        (row) =>
-          row.status !== 'completed' &&
-          // Leaving today's plan must not hide the mission's planning controls.
-          operationalRow(
-            { ...row, removedFromDays: [] },
-            { ...task, skippedDate: null },
-            today,
-          ),
-      );
-    return !task.recurrence && !task.reviewEnabled && !task.completed;
-  };
+  const hasPendingWork = (task: Task) =>
+    isPending(task, data?.plannedToday ?? [], today);
   const openSessions = $derived(data?.sessions.filter(isOpenSession) ?? []);
   const undatedCount = $derived.by(() => {
     if (!data) return 0;
@@ -656,9 +643,6 @@
     style:--heading-art={`url("${paintings.vedria}")`}
   >
     <div>
-      <p class="lmu-eyebrow">
-        Missões › {workspaceView === 'list' ? 'Lista' : workspaceTitle}
-      </p>
       <h1>{workspaceTitle}</h1>
       <p>{workspaceSubtitle}</p>
     </div>
@@ -1394,26 +1378,21 @@
     background-position:
       center,
       center 42%;
-    min-height: 124px;
-    padding: 16px;
+    min-height: 72px;
+    padding: 8px 16px;
     margin: 0 0 10px;
     border-radius: 6px;
     align-items: center;
   }
   .missions-heading h1 {
-    font: 500 2.65rem/1.05 var(--lmu-display);
+    font: 500 2rem/1.05 var(--lmu-display);
     color: var(--d05-heading);
-    margin: 6px 0;
+    margin: 0;
   }
   .missions-heading p {
     font-size: 0.85rem;
     color: #c5cfb9;
-    margin: 4px 0;
-  }
-  .missions-heading .lmu-eyebrow {
-    font-size: 0.75rem;
-    color: var(--d05-label);
-    letter-spacing: 0.04em;
+    margin: 2px 0 0;
   }
   .organizer-toolbar {
     display: grid;
@@ -1782,8 +1761,8 @@
     padding: 2px 6px;
     margin: 4px 0;
   }
-  /* Cinco abas com ícone ao lado só cabem a partir daqui. */
-  @media (max-width: 760px) {
+  /* Cinco abas com ícone ao lado só cabem a partir daqui (com o trilho). */
+  @media (max-width: 1000px) {
     .workspace-navigation {
       flex-wrap: wrap;
       gap: 8px;

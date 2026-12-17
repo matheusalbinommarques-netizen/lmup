@@ -50,9 +50,10 @@ test('Home mantém saudação, planejamento completo, destinos e ações sem rol
   );
   await page.clock.setFixedTime(new Date('2026-10-30T19:00:00-03:00'));
   await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'Boa noite.', exact: true }),
-  ).toBeVisible();
+  // A saudação acompanha a data; o título da tela é a próxima missão (6D-2).
+  await expect(page.locator('.hero-day')).toContainText(
+    desktop ? /^\s*Boa noite · sex\., 30 de out\./ : /sex\., 30 de out\./,
+  );
   await populateTasks(page);
   // Lote 2: the day lists every planned row, the next and the concluded too.
   await expect(page.locator('.day-plan li')).toHaveCount(32);

@@ -95,12 +95,15 @@ test('linha de missão mostra selos, agrupa paradas e conclui com um clique', as
   const family = plan.locator('.day-row', { hasText: 'Ligar para a família' });
   await expect(family).toContainText('Em foco');
   await expect(family).not.toContainText('Parada há');
-  const stalled = plan.locator('.stalled');
+  // As paradas ficam no painel ao lado do plano (6D-2).
+  const stalled = page.locator('.today-aside .stalled');
   await expect(stalled).toContainText('Paradas há mais tempo');
   const cnh = stalled.locator('.day-row', { hasText: 'Renovar CNH' });
   await expect(cnh).toContainText('Parada há 30 dias');
   await expect(cnh).toContainText('Importância alta');
-  await expect(page.locator('.hero-copy')).toContainText('0 de 2 feitos');
+  await expect(page.locator('.hero-copy')).toContainText(
+    '0 de 2 missões feitas',
+  );
   await expect(page.locator('.hero-copy')).not.toContainText('seu futuro');
 
   await family
@@ -114,7 +117,9 @@ test('linha de missão mostra selos, agrupa paradas e conclui com um clique', as
       name: 'Desfazer conclusão de Ligar para a família',
     }),
   ).toBeVisible();
-  await expect(page.locator('.hero-copy')).toContainText('1 de 2 feitos');
+  await expect(page.locator('.hero-copy')).toContainText(
+    '1 de 2 missões feitas',
+  );
 
   await toast.getByRole('button', { name: 'Desfazer' }).click();
   await expect(
@@ -123,7 +128,9 @@ test('linha de missão mostra selos, agrupa paradas e conclui com um clique', as
   await expect(
     plan.getByRole('button', { name: 'Concluir Ligar para a família' }),
   ).toBeVisible();
-  await expect(page.locator('.hero-copy')).toContainText('0 de 2 feitos');
+  await expect(page.locator('.hero-copy')).toContainText(
+    '0 de 2 missões feitas',
+  );
 });
 
 test('criar outra missão em seguida não perde o que foi digitado', async ({

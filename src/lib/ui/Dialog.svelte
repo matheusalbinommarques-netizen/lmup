@@ -12,6 +12,7 @@
     portal = false,
     scenePanel = false,
     side = false,
+    sheet = false,
     onrequestclose,
   }: {
     open?: boolean;
@@ -24,6 +25,8 @@
     scenePanel?: boolean;
     /** Panel docked to the right edge (full width on narrow screens). */
     side?: boolean;
+    /** No celular, folha que sobe da borda de baixo. */
+    sheet?: boolean;
     /** Esc and ✕ ask the owner instead of closing (e.g. to protect a draft). */
     onrequestclose?: () => void;
   } = $props();
@@ -87,6 +90,7 @@
   class:wide
   class:scene-panel={scenePanel}
   class:side
+  class:sheet
   aria-labelledby={`${uid}-title`}
   aria-describedby={description ? `${uid}-description` : undefined}
   oncancel={(event) => {
@@ -129,6 +133,16 @@
     max-height: 100dvh;
     border-radius: 0;
     overflow-y: auto;
+  }
+  @media (max-width: 760px) {
+    .lmu-dialog.sheet {
+      width: 100%;
+      max-width: 100%;
+      margin: auto 0 0;
+      padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: 16px 16px 0 0;
+    }
   }
   .scene-panel.wide {
     width: min(1000px, 94vw);

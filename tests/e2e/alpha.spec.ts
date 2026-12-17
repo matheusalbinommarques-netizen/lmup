@@ -405,11 +405,11 @@ test('plano e fixação são explícitos; navegação secundária preserva acess
   await expect(
     page.getByRole('button', { name: 'Desafixar', exact: true }),
   ).toBeVisible();
-  const nav = page.getByRole('navigation', {
-    name: isMobile ? 'Navegação móvel' : 'Navegação principal',
-    exact: true,
-  });
-  await nav.getByRole('link', { name: 'Jornada', exact: true }).click();
+  // No celular, a Jornada fica no cabeçalho (6D-2).
+  await page
+    .locator(isMobile ? '.journey-mobile-header' : '.journey-sidebar')
+    .getByRole('link', { name: 'Jornada', exact: true })
+    .click();
   await expect(
     page.getByRole('heading', { name: 'Herói', exact: true }),
   ).toBeVisible();

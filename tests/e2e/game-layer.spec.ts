@@ -53,6 +53,20 @@ const nav = (page: Page) =>
     exact: true,
   });
 
+/** Os destinos de produtividade; a Jornada depende da camada (6D-2). */
+const destinations = (page: Page) =>
+  desktop(page)
+    ? [
+        'Hoje',
+        'Semana',
+        'Missões',
+        'Rotinas',
+        'Projetos',
+        'Objetivos',
+        'Evolução',
+      ]
+    : ['Hoje', 'Semana', 'Evolução'];
+
 async function chooseLayer(page: Page, title: string) {
   await page.goto('/config');
   await page.getByRole('radio', { name: title, exact: true }).check();
@@ -69,10 +83,8 @@ test('perfil anterior ao lote 7 segue na Completa: Jornada na barra e um cartão
   await seed(page);
   await page.goto('/');
   await expect(nav(page).getByRole('link')).toHaveText([
-    'Hoje',
-    'Missões',
-    'Evolução',
-    'Jornada',
+    ...destinations(page),
+    ...(desktop(page) ? ['Jornada'] : []),
   ]);
   const card = page.locator('.journey-card');
   await expect(card).toBeVisible();
@@ -99,11 +111,7 @@ test('camada Discreta: Jornada sai da barra, Hoje mostra só a linha de XP', asy
   await seed(page);
   await chooseLayer(page, 'Discreta');
   await page.goto('/');
-  await expect(nav(page).getByRole('link')).toHaveText([
-    'Hoje',
-    'Missões',
-    'Evolução',
-  ]);
+  await expect(nav(page).getByRole('link')).toHaveText(destinations(page));
   await expect(page.locator('.journey-card')).toHaveCount(0);
   // Sem XP hoje, a linha do jogo não aparece; com XP, é uma só.
   await expect(page.locator('.game-line')).toHaveCount(0);
@@ -127,15 +135,15 @@ test('camada Discreta: Jornada sai da barra, Hoje mostra só a linha de XP', asy
       .getByRole('link', { name: 'Jornada', exact: true })
       .click();
   } else {
-    await nav(page).getByRole('button', { name: 'Mais', exact: true }).click();
+    // No celular, a Jornada fica no cabeçalho.
     await page
-      .getByRole('dialog', { name: 'Jornada' })
-      .getByRole('link', { name: 'Herói', exact: true })
+      .locator('.journey-mobile-header')
+      .getByRole('link', { name: 'Jornada', exact: true })
       .click();
   }
   await expect(page).toHaveURL(/\/perfil$/);
   await page.reload();
-  await expect(nav(page).getByRole('link')).toHaveCount(3);
+  await expect(nav(page).getByRole('link')).toHaveText(destinations(page));
 });
 
 test('camada Desligada: nada de XP ou ouro na produtividade, e os registros continuam', async ({
@@ -144,7 +152,7 @@ test('camada Desligada: nada de XP ou ouro na produtividade, e os registros cont
   await seed(page);
   await chooseLayer(page, 'Desligada');
   await page.goto('/');
-  await expect(nav(page).getByRole('link')).toHaveCount(3);
+  await expect(nav(page).getByRole('link')).toHaveText(destinations(page));
   await expect(page.locator('.journey-card, .game-line')).toHaveCount(0);
   await page
     .locator('.day-plan')

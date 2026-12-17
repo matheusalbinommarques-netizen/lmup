@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
    * Barra de um dia: o que está planejado contra o tempo disponível. É só o
-   * desenho; o texto ao lado sempre diz o mesmo. O que passa do disponível
-   * fica hachurado depois da marca do limite, para não depender da cor.
+   * desenho; o texto ao lado sempre diz o mesmo ("passa 3h42", "+3h42"). O que
+   * passa do disponível segue em vermelho liso depois da marca do limite, no
+   * tamanho real; a marca e o texto dizem o mesmo sem depender da cor.
    */
   let {
     planned,
@@ -59,11 +60,11 @@
   .meter {
     position: relative;
     display: block;
-    height: 14px;
+    height: 8px;
     margin: 3px 2px 3px 0;
   }
   .meter.thin {
-    height: 8px;
+    height: 6px;
   }
   .meter > span {
     position: absolute;
@@ -101,21 +102,16 @@
   .add {
     box-shadow: inset 2px 0 0 var(--lmu-bg, #071114);
   }
-  .over {
-    border: 1px solid var(--lmu-danger, #ffb4a9);
-    background: repeating-linear-gradient(
-      135deg,
-      var(--lmu-danger, #ffb4a9) 0 2px,
-      #3a1f1c 2px 6px
-    );
-  }
   .meter > .limit {
-    top: -3px;
-    bottom: -3px;
+    top: -2px;
+    bottom: -2px;
     width: 2px;
     margin-left: -1px;
     border-radius: 0;
     background: var(--lmu-text, #eee9db);
+  }
+  .over {
+    background: var(--lmu-over-bar, #c0574b);
   }
   @media (forced-colors: active) {
     .meter > span {

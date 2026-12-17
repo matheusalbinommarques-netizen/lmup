@@ -273,11 +273,8 @@ test('Home em 320px, tablet, texto 200%, teclado e arte ausente mantém ações'
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Nova missão' })).toBeVisible();
-  await expect(
-    page.getByRole('img', {
-      name: 'Viajante contemplando Vèdria ao pôr do sol',
-    }),
-  ).toBeVisible();
+  // Pintura da faixa: decorativa, sem texto alternativo (6D-2).
+  await expect(page.locator('.today-hero > img')).toHaveAttribute('alt', '');
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });

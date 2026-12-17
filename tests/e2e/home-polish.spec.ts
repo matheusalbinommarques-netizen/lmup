@@ -17,7 +17,8 @@ const today = '2026-11-02';
 
 async function seed(page: Page, state: HomeState) {
   await page.goto('/');
-  await expect(page.locator('.daily-summary')).toBeVisible();
+  const ready = page.getByRole('region', { name: 'Hoje', exact: true });
+  await expect(ready).toBeVisible();
   if (state === 'novo') return;
   await page.evaluate(
     async ({ state, today }) => {
@@ -138,7 +139,7 @@ async function seed(page: Page, state: HomeState) {
     }
   }
   await page.goto('/');
-  await expect(page.locator('.daily-summary')).toBeVisible();
+  await expect(ready).toBeVisible();
 }
 
 for (const state of states)
@@ -231,9 +232,9 @@ for (const state of states)
           'Escolhida por você',
         );
       if (state === 'planejadas')
-        await expect(page.locator('.day-plan li')).toHaveCount(5);
+        await expect(page.locator('.day-plan [data-day-row]')).toHaveCount(5);
       if (state === 'rotina') {
-        await expect(page.locator('.mission-meta')).toContainText('11:00');
+        await expect(page.locator('.next-why')).toContainText('11:00');
         await expect(page.locator('.day-plan .day-row .time')).toContainText([
           '11:00',
           '13:00',

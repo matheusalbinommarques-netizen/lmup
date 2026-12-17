@@ -135,7 +135,7 @@ test('Home final mantém navegação inteira e estados claros nas cinco resoluç
       'Seu plano está em dia',
     );
     await expect(page.locator('.daily-summary')).toContainText(
-      '2 de 2 missões',
+      '2 de 2 missões feitas',
     );
     // Lote 2: concluded rows stay in their place.
     await expect(page.locator('.day-plan li')).toHaveCount(2);
@@ -218,11 +218,11 @@ test('Home mantém identidade de todas as companhias e navegação acessível se
         { key, stage, name },
       );
       await page.reload();
-      await expect(page.locator('.hero-profile')).toContainText(name);
-      await expect(page.locator('.hero-profile')).toHaveAttribute(
-        'href',
-        '/perfil',
-      );
+      // O nome da companhia mora no cartão Jornada, não mais na faixa.
+      await expect(page.locator('.journey-card-who')).toContainText(name);
+      await expect(
+        page.getByRole('link', { name: 'Abrir Jornada →' }),
+      ).toHaveAttribute('href', '/perfil');
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth > innerWidth,
