@@ -64,7 +64,7 @@
       (key) => key === current || profile.firstUse?.steps[key],
     );
   const doneMessage =
-    'Pronto. Áreas, horários do dia e camada de jogo ficam em Configurações.';
+    'Pronto. Áreas ficam em Missões; horários do dia e camada de jogo, em Configurações.';
   const after = (current: FirstUseStep, message: string) =>
     last(current) ? `${message} ${doneMessage}` : message;
 

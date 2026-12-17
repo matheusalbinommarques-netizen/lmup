@@ -399,7 +399,7 @@ test('pontual pode recomeçar com compensação e sem apagar sua execução parc
     .getByRole('link', { name: 'Objetivo parcial', exact: true })
     .click();
   await page
-    .getByRole('button', { name: 'Registrar parte', exact: true })
+    .getByRole('button', { name: 'Registrar o que já fiz', exact: true })
     .click();
   await expect(page).toHaveURL(/\/executar\//);
   await page

@@ -452,7 +452,7 @@
     <span class="muted small">Passo {position} de 3 · cerca de 5 min</span>
   </header>
 
-  <main class="body" bind:this={body}>
+  <div class="body" bind:this={body}>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <UndoNotice
       class="notice"
@@ -493,6 +493,7 @@
           <span class="muted small">Esforço é dificuldade, não tempo.</span>
         </div>{/if}
       <WeekGoals
+        level={2}
         snapshot={data}
         {today}
         {week}
@@ -622,6 +623,7 @@
       </p>
       {#if ahead}<WeekAhead {ahead} {today} />{/if}
       <WeekGoals
+        level={2}
         snapshot={data}
         {today}
         week={addCalendarDays(week, 7)}
@@ -941,7 +943,7 @@
         >
       </div>
     {/if}
-  </main>
+  </div>
 </div>
 
 <StepsDialog

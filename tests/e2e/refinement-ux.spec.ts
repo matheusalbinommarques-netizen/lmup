@@ -185,7 +185,7 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
     .getByRole('button', { name: 'Arquivar missão', exact: true })
     .click();
   await page
-    .getByRole('dialog', { name: 'Remover missão', exact: true })
+    .getByRole('dialog', { name: 'Arquivar missão', exact: true })
     .getByRole('button', { name: 'Arquivar missão', exact: true })
     .click();
   await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();

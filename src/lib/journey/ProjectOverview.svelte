@@ -107,8 +107,8 @@
         <a href="/config#capacidade">Informar meu tempo por dia</a>
       </p>{/if}
   </div>
-  <dl class="measures">
-    <div class="group">
+  <div class="measures">
+    <dl class="group">
       <div>
         <dt>Falta fazer, ao todo</dt>
         <dd>
@@ -128,8 +128,8 @@
             >{/if}
         </dd>
       </div>
-    </div>
-    <div class="group">
+    </dl>
+    <dl class="group">
       <div>
         <dt>Planejado em 7 dias</dt>
         <dd>
@@ -149,8 +149,8 @@
             >{:else}<span class="unset">Não informado</span>{/if}
         </dd>
       </div>
-    </div>
-  </dl>
+    </dl>
+  </div>
 </section>
 
 <style>
@@ -191,9 +191,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-    margin: 0;
   }
   .group {
+    margin: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;

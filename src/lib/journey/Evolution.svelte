@@ -532,6 +532,10 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* Link dentro da frase: a cor sozinha não basta (WCAG 1.4.1). */
+  .evolution-strategic a {
+    text-decoration: underline;
+  }
   .evolution-progress h2 {
     font-size: 1.5rem;
   }
@@ -571,6 +575,10 @@
     }
     .evolution-head h1 {
       font-size: 2rem;
+    }
+    .evolution-progress-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
     }
     .evolution-section-head h2 {
       font: 600 1.0625rem var(--lmu-font);

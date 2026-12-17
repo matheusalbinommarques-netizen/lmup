@@ -194,6 +194,7 @@
 <style>
   .capacity-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
   ul {
@@ -203,6 +204,7 @@
   }
   .week {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .week li {
@@ -290,14 +292,25 @@
     border-top: 1px solid var(--lmu-line);
   }
   @media (max-width: 640px) {
+    /* Em linha que quebra: com texto ampliado, o campo não encolhe até sumir. */
     .week li {
-      grid-template-columns: 5rem minmax(0, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
       padding-bottom: 6px;
       border-bottom: 1px solid var(--lmu-line);
     }
+    .week label {
+      flex: 0 0 5rem;
+    }
+    .week input {
+      flex: 1 1 3.5rem;
+    }
+    .week select {
+      max-width: 100%;
+    }
     .read {
-      grid-column: 2 / -1;
-      grid-row: 2;
+      flex: 1 0 100%;
+      order: 1;
     }
     input:not([type='radio']),
     select {

@@ -51,7 +51,10 @@ async function request(
     .getByRole('button', { name: `Ações para ${title}`, exact: true })
     .click();
   await row.getByRole('button', { name: mode, exact: true }).click();
-  return page.getByRole('dialog', { name: 'Remover missão', exact: true });
+  return page.getByRole('dialog', {
+    name: mode === 'Arquivar missão' ? mode : 'Excluir missão',
+    exact: true,
+  });
 }
 async function capture(page: Page, name: string) {
   if (!process.env.LMU_REMOVAL_CAPTURES) return;

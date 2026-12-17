@@ -262,9 +262,25 @@
       );
     });
   }
+  // O foco acompanha o formulário da rotina: entra no nome e volta ao botão
+  // que o abriu; antes ficava na lista, e o teclado seguia no lugar errado.
+  let routineNameInput = $state<HTMLInputElement>(),
+    newRoutineButton = $state<HTMLElement>();
+  let routineOpener: Element | null = null;
+  async function closeRoutineForm() {
+    editing = false;
+    await tick();
+    const target = routineOpener?.isConnected
+      ? routineOpener
+      : newRoutineButton?.querySelector('button');
+    routineOpener = null;
+    (target as HTMLElement | null | undefined)?.focus();
+  }
   async function editRoutine(listed?: Routine) {
     // Reopening while a save is still running would be closed by that save.
     if (busy) return;
+    const active = document.activeElement;
+    routineOpener = active instanceof HTMLButtonElement ? active : null;
     // The list may lag a revision saved a moment ago; open what is stored.
     const row = listed
       ? ((await db.routines.get(listed.id)) ?? listed)
@@ -289,6 +305,8 @@
     draftMissions = [];
     routineBefore = routineDraft();
     editing = true;
+    await tick();
+    routineNameInput?.focus();
   }
   // A selection opens the execution screen with its own queue (lote 5c);
   // saved sessions only come from before and can become routines.
@@ -364,7 +382,7 @@
         draftMissions.filter((id) => !entries.some((e) => e.taskId === id)),
       );
       draftMissions = [];
-      editing = false;
+      await closeRoutineForm();
       fromSession = '';
       leftOut = [];
     }, 'Rotina salva. Ocorrências iniciadas e histórico foram preservados.');
@@ -374,13 +392,13 @@
     fromSession = '';
     leftOut = [];
     if (!draftMissions.length) {
-      editing = false;
+      await closeRoutineForm();
       return;
     }
     await run(async () => {
       const kept = await discardDraftMissions(draftMissions);
       draftMissions = [];
-      editing = false;
+      await closeRoutineForm();
       if (kept.length)
         notice =
           'Rotina cancelada. Missões que já tinham progresso foram mantidas.';
@@ -571,8 +589,10 @@
   {:else if view === 'routines'}
     <div class="workspace-controls">
       <h2>Suas rotinas</h2>
-      <Button onclick={() => editRoutine()}
-        ><ApprovedIcon name="criar" size={24} />Nova rotina</Button
+      <span bind:this={newRoutineButton}
+        ><Button onclick={() => editRoutine()}
+          ><ApprovedIcon name="criar" size={24} />Nova rotina</Button
+        ></span
       >
     </div>
     <div class="routine-workspace" class:editing>
@@ -743,6 +763,7 @@
           <div class="routine-fields">
             <label
               >Nome da rotina<input
+                bind:this={routineNameInput}
                 maxlength="160"
                 bind:value={routineName}
                 required

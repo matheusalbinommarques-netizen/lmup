@@ -1,5 +1,6 @@
 <script lang="ts">
   // Prévia de objetivos: seção de Evolução entre "Focos atuais" e "Projetos".
+  import { tick } from 'svelte';
   import { goto } from '$app/navigation';
   import type { JourneySnapshot } from '$services/journeyQuery';
   import ObjectiveForm from './ObjectiveForm.svelte';
@@ -53,6 +54,12 @@
   const closed = $derived(
     rows.filter((row) => !['ativo', 'pausado'].includes(row.objective.status)),
   );
+  let newButton = $state<HTMLButtonElement>();
+  async function cancel() {
+    creating = false;
+    await tick();
+    newButton?.focus();
+  }
   let saving = $state(false);
   async function create(value: Parameters<typeof createObjective>[0]) {
     if (saving) return;
@@ -92,6 +99,7 @@
     {#if !creating && open.length}<button
         type="button"
         class="objectives-button"
+        bind:this={newButton}
         onclick={() => (creating = true)}>Novo objetivo</button
       >{/if}
   </div>
@@ -105,11 +113,16 @@
           obrigatório; projetos e rotinas podem servir a ele depois, e o que não
           tem objetivo continua igual.
         </p>{/if}
-      <ObjectiveForm compact areas={snapshot.areas} onsubmit={create} />
+      <ObjectiveForm
+        compact
+        focusName={creating}
+        areas={snapshot.areas}
+        onsubmit={create}
+      />
       {#if creating}<button
           type="button"
           class="objectives-quiet"
-          onclick={() => (creating = false)}>Cancelar</button
+          onclick={cancel}>Cancelar</button
         >{/if}
     </div>{/if}
 
@@ -330,9 +343,14 @@
       justify-content: space-between;
       gap: 12px;
     }
+    .objectives-numbers dt {
+      flex: none;
+    }
     .objectives-numbers dd {
+      min-width: 0;
       margin: 0;
       text-align: right;
+      overflow-wrap: anywhere;
     }
     .objectives-button {
       min-height: 44px;

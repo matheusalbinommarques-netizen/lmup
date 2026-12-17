@@ -157,20 +157,16 @@ test('Geral persiste seu ícone e campos de área permanecem compactos', async (
 }, info) => {
   await seed(page);
   await page.goto('/missoes?view=areas');
-  await page
-    .getByRole('button', { name: 'Editar ícone de Geral', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Editar Geral', exact: true }).click();
   const general = page
     .locator('.area-workspace .area-list > li')
     .filter({ hasText: 'Área padrão' });
   await general.locator('summary').filter({ hasText: 'Ícone da área' }).click();
   await general.getByRole('button', { name: 'Estudo', exact: true }).click();
   await general
-    .getByRole('button', { name: 'Salvar ícone', exact: true })
+    .getByRole('button', { name: 'Salvar área', exact: true })
     .click();
-  await expect(page.getByRole('status')).toContainText(
-    'Ícone de Geral atualizado.',
-  );
+  await expect(page.getByRole('status')).toContainText('Geral atualizada.');
   await expect(general.locator('strong img')).toHaveAttribute(
     'src',
     '/art/approved/icons/estudo/64.png',

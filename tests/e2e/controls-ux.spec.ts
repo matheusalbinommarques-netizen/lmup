@@ -244,7 +244,7 @@ test('gestão fica após a execução e exclusão continua exigindo confirmaçã
     .getByRole('button', { name: 'Excluir definitivamente', exact: true })
     .click();
   const confirmation = page.getByRole('dialog', {
-    name: 'Remover missão',
+    name: 'Excluir missão',
     exact: true,
   });
   await expect(confirmation).toContainText('Não dá para desfazer.');

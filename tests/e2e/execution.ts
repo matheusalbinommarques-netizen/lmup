@@ -61,7 +61,8 @@ async function secondary(page: Page, name: string) {
     .click();
 }
 
-export const registerPart = (page: Page) => secondary(page, 'Registrar parte');
+export const registerPart = (page: Page) =>
+  secondary(page, 'Registrar o que já fiz');
 export const skipForLater = (page: Page) =>
   secondary(page, 'Pular para depois');
 

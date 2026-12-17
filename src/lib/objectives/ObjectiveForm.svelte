@@ -2,7 +2,7 @@
   // Prévia de objetivos: só o nome é obrigatório; o resto fica em "Mais
   // detalhes" e pode ser preenchido depois (profundidade opcional).
   import { warnUnsaved } from '$lib/journey/guardUpdates';
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Area } from '$services/db';
   import type { Objective } from './objectives';
   import Button from '$lib/ui/Button.svelte';
@@ -11,6 +11,7 @@
     areas,
     objective,
     compact = false,
+    focusName = false,
     submitLabel = 'Criar objetivo',
     onsubmit,
     oncancel,
@@ -19,6 +20,8 @@
     objective?: Objective;
     /** Criação rápida: detalhes recolhidos até a pessoa pedir. */
     compact?: boolean;
+    /** Aberto por um botão: o foco começa no nome. */
+    focusName?: boolean;
     submitLabel?: string;
     onsubmit: (value: Partial<Objective> & { name: string }) => void;
     oncancel?: () => void;
@@ -55,6 +58,10 @@
     JSON.stringify([name, reason, expected, criterion, deadline, unit, target]);
   const typedBefore = typed();
   warnUnsaved(() => typed() !== typedBefore);
+  let nameInput = $state<HTMLInputElement>();
+  onMount(() => {
+    if (focusName) nameInput?.focus();
+  });
   const number = (value: string) => {
     const parsed = Number(value.replace(',', '.'));
     return value.trim() && Number.isFinite(parsed) ? parsed : null;
@@ -104,6 +111,7 @@
       <label for={`${uid}-name`}>Nome do objetivo</label>
       <input
         id={`${uid}-name`}
+        bind:this={nameInput}
         bind:value={name}
         maxlength="160"
         placeholder="Ex.: Passar na certificação em nuvem"

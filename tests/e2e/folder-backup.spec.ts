@@ -1,20 +1,59 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { confirmBackupImport } from './backup-ui';
 
 // A15. A "pasta" é um diretório do armazenamento privado do navegador (OPFS):
 // mesmo tipo de handle e gravação do seletor real, sem tocar o disco do usuário.
+// Cada fase da cópia anota a hora: se a espera estourar, a falha diz onde o
+// tempo foi (antes de o app começar, na montagem do backup ou na gravação).
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    const phases: string[] = [];
+    const mark = (name: string) =>
+      phases.push(`${name} ${Math.round(performance.now())} ms`);
+    Object.assign(window, { __folderPhases: phases });
+    addEventListener(
+      'click',
+      (event) => {
+        const button = (event.target as Element | null)?.closest?.('button');
+        if (button) mark(`clique em "${button.textContent?.trim()}"`);
+      },
+      true,
+    );
     Object.defineProperty(window, 'showDirectoryPicker', {
       configurable: true,
-      value: async () =>
-        (await navigator.storage.getDirectory()).getDirectoryHandle(
-          'pasta-de-backup',
-          { create: true },
-        ),
+      value: async () => {
+        mark('seletor aberto');
+        const folder = await (
+          await navigator.storage.getDirectory()
+        ).getDirectoryHandle('pasta-de-backup', { create: true });
+        mark('pasta entregue');
+        return folder;
+      },
     });
+    const createWritable = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = async function (...args) {
+      mark('backup montado, gravação iniciada');
+      return createWritable.apply(this, args);
+    };
+    addEventListener('lmup:folder-backup-changed', () => mark('cópia gravada'));
   });
 });
+
+/** Espera o aviso no prazo normal; se faltar, mostra o tempo de cada fase. */
+async function expectCopied(page: Page, section: Locator, text: string) {
+  try {
+    await expect(section).toContainText(text);
+  } catch (error) {
+    const phases = await page.evaluate(() => [
+      ...(window as unknown as { __folderPhases: string[] }).__folderPhases,
+      `agora ${Math.round(performance.now())} ms`,
+    ]);
+    throw new Error(
+      `${(error as Error).message}\nFases: ${phases.join(' | ')}`,
+      { cause: error },
+    );
+  }
+}
 
 const readCopy = (page: Page) =>
   page.evaluate(async () => {
@@ -73,11 +112,16 @@ test('copia para a pasta, substitui o arquivo e a cópia restaura a jornada', as
   const section = page.getByRole('region', {
     name: 'Cópia automática em pasta',
   });
+  // Abrir o armazenamento privado pela primeira vez demora e só existe no
+  // teste (na vida real a pasta é do sistema): fica fora do prazo da cópia.
+  await page.evaluate(async () => {
+    await navigator.storage.getDirectory();
+  });
   await section.getByRole('button', { name: 'Escolher pasta' }).click();
-  // Gravar o arquivo depende do disco: com a suíte cheia já passou de 5 s.
-  await expect(section).toContainText(
+  await expectCopied(
+    page,
+    section,
     'Pasta escolhida e primeira cópia gravada.',
-    { timeout: 20_000 },
   );
   await expect(section).toContainText('Pasta: pasta-de-backup');
   const first = await readCopy(page);
@@ -86,9 +130,7 @@ test('copia para a pasta, substitui o arquivo e a cópia restaura a jornada', as
 
   // Uma segunda cópia substitui a primeira: continua um arquivo só.
   await section.getByRole('button', { name: 'Copiar agora' }).click();
-  await expect(section).toContainText('Cópia gravada na pasta.', {
-    timeout: 20_000,
-  });
+  await expectCopied(page, section, 'Cópia gravada na pasta.');
   expect((await readCopy(page)).names).toEqual(['lmup-backup.json']);
 
   // Restaurar a partir da cópia da pasta num perfil sintético.
