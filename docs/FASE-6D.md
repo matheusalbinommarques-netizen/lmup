@@ -1,0 +1,127 @@
+# Fase 6D: consolidação da produtividade (17/12/2026)
+
+Última etapa antes do RPG (Fase 7, que continua adiada). Reúne a reconciliação da auditoria, as medições que faltavam e a reorganização da interface.
+
+**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi autorizado e está na branch `fix/6d-1-correcoes`. A reorganização (6D-2 em diante) espera a aprovação de uma prévia refinada da B.
+
+Base: commit f556912, versão publicada 85d8c407a48024bb, dados sintéticos (perfil S2, camada Desligada, salvo indicação).
+
+## 1. Reconciliação da auditoria
+
+A situação item a item está na [matriz](ADMINISTRACAO-PESSOAL-MATRIZ.md). O que continua aberto:
+
+| ID                  | O que falta                                                                  | Destino                           |
+| ------------------- | ---------------------------------------------------------------------------- | --------------------------------- |
+| PRD-021             | Escolher a parte da Roda na própria área; corrigir o texto do primeiro uso   | **6D-1, corrigido**               |
+| PRD-038             | Três regras sérias de acessibilidade (V1)                                    | **6D-1, corrigido**               |
+| PRD-042             | Quatro expressões que sobraram                                               | **6D-1, corrigido**               |
+| PRD-056             | "Voltar" devolver à tela de origem                                           | **6D-1, corrigido**               |
+| PRD-050, PRD-068    | Próxima missão repetida; quadrado na Lista e círculo no Hoje                 | B refinada                        |
+| PRD-036             | Página do projeto longa                                                      | B refinada                        |
+| PRD-066             | Cores e `!important` dispersos: cai nos componentes refeitos, sem virar meta | Com as telas                      |
+| OP-16, OP-18, OP-20 | Fechamento diário, busca global, método no primeiro uso: adiados por decisão | Roteiro de uso                    |
+| D-13                | Uso real do autor                                                            | [Roteiro](ROTEIRO-USO-14-DIAS.md) |
+
+## 2. Validação complementar
+
+| #   | Critério             | Resultado em 17/12                                                                                                                                                                                                             | Situação            |
+| --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| V1  | Acessibilidade (axe) | 15 telas em 4 perfis e 10 diálogos. Três regras sérias: link sem distinção no texto (Evolução e Roda), lista de definição malformada (Projetos). A revisão semanal tem dois `<main>` e um nível de título pulado (boa prática) | **Não cumprido**    |
+| V2  | Teclado              | 10 diálogos: 8 recebem o foco e o devolvem com Esc. **Novo objetivo** e **Nova rotina** deixam o foco fora do formulário                                                                                                       | **Parcial**         |
+| V3  | 320 px, texto a 200% | Sem transbordo em 13 de 15 telas. Missões passa 11 px e Roda 12 a 19 px                                                                                                                                                        | **Parcial**         |
+| V4  | Janela média         | De 761 a 1.100 px de largura, o cartão "Próxima missão" do Hoje tem de 22 a 113 px para o texto e quebra palavra por letra. Aparece em meia tela ou em notebook de 1.024 px. Nenhum teste cobria                               | **Defeito novo**    |
+| V5  | Celular, Evolução    | Os rótulos "Progresso" quebram no meio da palavra em 390 px                                                                                                                                                                    | **Defeito novo**    |
+| V6  | Histórico longo      | Com 5 anos: Hoje 1,45 s, Missões 1,67 s, concluir 1,69 s. Em 06/12: 1,45 s, 1,70 s e 1,37 s. Com 1 ano, tudo abaixo de 0,5 s. A conclusão ficou 0,3 s mais lenta numa medição só; repetir antes de concluir que regrediu       | Aceitável, observar |
+| V7  | Carga                | Telas de produtividade prontas em 190 a 290 ms (processador 4 vezes mais lento: 0,7 a 1,1 s), com até 1,5 MB                                                                                                                   | Cumprido            |
+| V8  | Estabilidade         | E2E completo com 6 processos: 641 aprovados, 5 pulados, nenhuma falha; Vitest 1.101 aprovados                                                                                                                                  | Cumprido            |
+| V9  | Usabilidade          | Só medida por agente (cliques, rolagem, itens visíveis). A resposta válida é a do autor                                                                                                                                        | **Falta o uso**     |
+
+Depois do 6D-1, V1 a V5 estão cumpridos (seção 2.3). V6 e V9 continuam como estavam.
+
+### 2.1 Backup em pasta: a intermitência
+
+- **O sintoma:** `folder-backup.spec.ts` esperava mais de 5 s pela primeira cópia com a suíte cheia. O lote 6C subiu a espera para 20 s supondo lentidão de disco.
+- **O que foi medido:** 1.032 cópias durante a suíte E2E completa (6 processos), mais 336 sob processador e disco saturados. Nenhuma falhou nem passou de 5 s.
+- **Onde o tempo vai:** montar o backup e gravar levou no máximo 0,57 s sob a suíte. O pior caso (3,3 s) gastou 3,2 s **antes** de o app começar a copiar, com a página ainda ocupada logo após abrir.
+- **Conclusão:** a hipótese do disco não se sustenta, e não há sinal de defeito no app. A falha original **não foi reproduzida**, então a causa exata segue não provada. Há duas explicações compatíveis: a página ocupada na abertura ou a primeira abertura da pasta simulada, que só existe no teste (0,9 s no primeiro uso do navegador).
+- **Correção (6D-1), só no teste:** a pasta simulada é preparada antes do clique, a espera da cópia voltou de 20 s para os 5 s normais e a falha passa a mostrar o tempo de cada fase. Se voltar a acontecer, o relatório já diz em que fase.
+
+### 2.2 Aviso de edição não guardada
+
+Uma falha isolada em `trust.spec.ts:13` levantou a dúvida se o app perdia texto. Em 120 tentativas, com processador normal, 6 e 15 vezes mais lento, o app **nunca** saiu sem perguntar. O teste lê a lista de avisos logo após o clique, às vezes antes de o aviso chegar. Correção (6D-1): esperar o aviso com `expect.poll` e conferir que o endereço não mudou. O que o teste exige do app ficou mais forte, não mais fraco.
+
+### 2.3 O que o 6D-1 corrigiu
+
+Sem redesenho, sem mexer em schema, backup, regras de produtividade, economia ou RPG.
+
+| Defeito                                 | Antes                                  | Depois                                                            |
+| --------------------------------------- | -------------------------------------- | ----------------------------------------------------------------- |
+| Cartão "Próxima missão", 761 a 1.100 px | 22 a 113 px para o texto               | 330 a 421 px                                                      |
+| Telas com falha séria no axe            | Evolução, Roda e Projetos              | nenhuma, em 3 perfis                                              |
+| Foco em "Novo objetivo" e "Nova rotina" | ficava fora do formulário              | entra no nome e volta ao botão ao cancelar                        |
+| 320 px com texto a 200%                 | Missões, Roda e Configurações passavam | nenhuma das 15 telas passa                                        |
+| Abas de Missões em 640 px               | quebravam letra a letra                | uma linha por aba                                                 |
+| "Progresso" na Evolução, 390 px         | quebrava no meio da palavra            | inteiro                                                           |
+| "Voltar" da missão                      | sempre para Missões                    | para a tela de origem (PRD-056)                                   |
+| Parte da Roda                           | só pela Roda                           | também na própria área, inclusive em Geral                        |
+| Textos (PRD-042)                        | "Registrar parte", "Remover missão"…   | "Registrar o que já fiz", "Excluir" ou "Arquivar" conforme o caso |
+
+O transbordo de Configurações e as abas de Missões em 640 px apareceram na conferência, não na auditoria.
+
+Verificação: Vitest 1.104 aprovados; E2E completo 653 aprovados, 5 pulados, nenhuma falha; PWA 50 de 50. Teste novo: `consolidation.spec.ts`, 6 casos em desktop e celular.
+
+## 3. O que está errado na interface de hoje
+
+1. **Planejar está escondido dentro de "Evolução".** Projetos e objetivos dividem a página com Roda, indicadores e revisões. A lateral tem três destinos e muito espaço vazio.
+2. **O trabalho começa longe do topo.** No Hoje, a primeira tarefa está a 684 px e o campo de adicionar a 2.261 px. Na Semana, os dias só mostram itens a 988 px. No celular, nenhuma tarefa do plano cabe inteira na primeira tela do Hoje.
+3. **Tudo tem o mesmo peso.** Ações raras (Mesclar, Encerrar, Vincular) ficam sempre abertas; a mesma informação aparece duas ou três vezes.
+4. **Listas sem organização.** Missões mostra 56 itens em ordem de criação, com "Flexível · Sem repetição" em quase todos.
+5. **Cada fase tem seu desenho.** Cartão, linha e tabela para o mesmo tipo de item; "5h 28min" e "5h28"; 26/12/2026 e 26 dez.; quadrado e círculo para concluir.
+
+## 4. As duas propostas de 17/12
+
+As duas usam as mesmas peças: linha única de missão com círculo, cabeçalho baixo, bronze só na ação principal, ações raras no ⋯, formatos iguais de hora e data. Nada muda em regra, economia, schema ou backup. Onde a pintura fica: faixa do Hoje, lateral, vazios e celebrações; as telas de trabalho ficam com o título em Cormorant e o fio dourado.
+
+- **A, contida.** Mantém Hoje, Missões e Evolução. A Evolução ganha abas. Risco baixo, mas o problema 1 só melhora.
+- **B, reorganizada (escolhida, com ajustes).** A lateral passa a ter Fazer (Hoje, Semana), Planejar (Missões, Rotinas, Projetos, Objetivos) e Acompanhar (Evolução). A barra do topo adiciona missão ou busca de qualquer tela. O Hoje usa a coluna vazia para a semana e os projetos que pedem atenção. No celular: Hoje, Semana, +, Planos e Evolução.
+
+| Medida (desktop 1440 × 900)              | Atual | A   | B   |
+| ---------------------------------------- | ----- | --- | --- |
+| Hoje: tarefas inteiras na primeira tela  | 3     | 12  | 13  |
+| Hoje: altura até adicionar               | 2.261 | 173 | 11  |
+| Semana: altura até o primeiro item       | 988   | 263 | 272 |
+| Missões: itens na primeira tela          | 7     | 16  | 16  |
+| Rotinas: de 5, inteiras na primeira tela | 1     | 5   | 5   |
+| Projetos: de 8, inteiros                 | 4     | 8   | 8   |
+| Cliques até um projeto qualquer          | 3     | 3   | 2   |
+| Cliques até a Semana                     | 2     | 2   | 1   |
+| Cliques até a frequência das rotinas     | 3     | 2   | 1   |
+| Cliques até um objetivo                  | 2     | 2   | 2   |
+
+No celular, a B mostra 5 tarefas inteiras no Hoje (hoje, nenhuma). **O que ela piora:** abrir um objetivo passa de 2 para 3 toques, por causa do "Planos".
+
+Parte do ganho de altura vem de recolher o bloco que já passou da hora e de juntar repetições iguais numa linha ("Pagar o condomínio, 3 vezes"). As alturas de Roda, Indicadores e Configurações não entram na tabela porque o protótipo não traz todo o conteúdo delas.
+
+**Prévia:** protótipo em `.claude/previa-6d/proto/` (local, fora do Git), com a versão atual, a A e a B lado a lado na mesma origem. No protótipo, concluir, adicionar, desfazer, buscar, agrupar e navegar funcionam; os demais botões só dizem o que fariam.
+
+## 5. Ordem dos lotes
+
+| Lote     | Conteúdo                                                   | Situação                      |
+| -------- | ---------------------------------------------------------- | ----------------------------- |
+| **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Pronto, à espera de revisão   |
+| **6D-2** | Peças comuns, navegação, captura e Hoje                    | Espera a prévia refinada da B |
+| **6D-3** | Semana, Missões e Rotinas                                  | Depois do 6D-2                |
+| **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-2                |
+
+Correção e reorganização ficam em PRs independentes. Cada lote fecha com prévia em desktop e 390 px. Todos os endereços atuais continuam abrindo.
+
+## 6. Decisões do autor (17/12)
+
+1. **Direção:** B, com os ajustes abaixo.
+2. Fazer, Planejar e Acompanhar são só agrupadores, sem clique intermediário. Projetos, Objetivos, Semana e Rotinas ficam a um clique no desktop.
+3. No celular, refinar a navegação, em especial o acesso aos objetivos, sem encher a barra inferior.
+4. Captura rápida de qualquer tela.
+5. **Busca global avaliada à parte**; a implementação não está decidida (OP-18).
+6. Mais densidade útil, sem perder legibilidade, hierarquia, acessibilidade nem a identidade medieval.
+7. Antes da reorganização definitiva: prévia refinada da B, em desktop e celular, com os fluxos principais e comparação medida com a versão atual.
+8. Sem mudança em schema, formato de backup, regras de produtividade, economia ou RPG.

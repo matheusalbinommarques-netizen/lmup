@@ -977,7 +977,7 @@ A reexecução por agente é indicador auxiliar, não validação humana (D-13).
      - a jornada inteira da fatia feita só com teclado e com a Desligada.
    - **Encerramento explícito do projeto e conclusão automática sem rotinas:** a especificação direcionada está na §8.4, com as decisões E1–E3 para o autor. Só depois da aprovação, código.
 3. **Fase 3** em três lotes (decisões e estado na §8.5): A, capacidade e replanejamento (#137, publicado em 16/12); B, compatibilidade das repetições (#138, publicado em 16/12); C, tipos de repetição e metas de frequência (#139, publicado em 16/12).
-4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143), 5B (#144), 5C (#145) e 5D (#146), publicados em 16/12; a fase está encerrada. A Fase 6 fecha o que ficou, em três lotes (§8.8): 6A (#147), 6B (#148) e 6C (#149). O RPG fica fora (Fase 7).
+4. **Fases 4 e 5** em lotes, cada um com prévia. A Fase 4 está na §8.6, com as decisões do autor: 4A (#140), 4B (#141) e 4C (#142), publicados em 16/12; a fase está encerrada. A Fase 5 está na §8.7, em quatro lotes: 5A (#143), 5B (#144), 5C (#145) e 5D (#146), publicados em 16/12; a fase está encerrada. A Fase 6 fecha o que ficou, em três lotes (§8.8): 6A (#147), 6B (#148) e 6C (#149), publicados em 17/12. O autor aprovou o encerramento funcional das Fases 1 a 6 em 17/12. A consolidação de interface e as validações que faltavam estão na [Fase 6D](FASE-6D.md): direção B escolhida com ajustes, correções no lote 6D-1. O RPG fica fora (Fase 7).
 
 ## 12. Fundamentação bibliográfica
 
