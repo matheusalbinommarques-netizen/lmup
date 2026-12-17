@@ -388,6 +388,7 @@ test('abre URLs não visitadas, cria e salva notas com a rede desligada', async 
   for (const [route, title] of [
     ['/progresso', 'Meu progresso'],
     ['/indicadores', 'Indicadores'],
+    ['/revisao-estrategica', 'Revisão estratégica'],
     ['/evolucao', 'Evolução'],
     ['/roda', 'Roda da Vida'],
     ['/config', 'Configurações'],

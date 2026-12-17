@@ -14,6 +14,7 @@
   import ProjectAttention from './ProjectAttention.svelte';
   import ProjectForm from './ProjectForm.svelte';
   import WeeklyReviewCard from './WeeklyReviewCard.svelte';
+  import { reviewDue } from '$services/strategicReview';
 
   // Evolução (lote 4): o hub do método. Superfície simples, sem cartões de
   // jogo; a revisão semanal (lote 6a) fica ao lado de "Meu progresso".
@@ -258,6 +259,16 @@
           </div>
         </div>{/if}
     </section>
+
+    <p class="evolution-strategic">
+      {#if reviewDue(data?.profile?.strategicReview, today)}Você pediu para
+        lembrar:
+        <a href="/revisao-estrategica">fazer a revisão estratégica →</a
+        >{:else}<a href="/revisao-estrategica">Revisão estratégica →</a>
+        <span class="evolution-muted"
+          >um olhar de mês ou trimestre, quando você quiser</span
+        >{/if}
+    </p>
 
     <div class="evolution-pair">
       <WeeklyReviewCard state={data?.profile?.weeklyReview} {today} />
