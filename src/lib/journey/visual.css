@@ -192,21 +192,31 @@
 .visual-shell textarea {
   color-scheme: dark;
 }
-/* Adicionar, em qualquer tela: fixo no topo, com a dica embaixo do campo. */
-.visual-shell .journey-capture {
-  position: sticky;
-  top: 0;
-  z-index: 11;
-  padding: 8px 26px;
-  border-bottom: 1px solid var(--lmu-line);
-  background: #061114f7;
+/* Adicionar, em qualquer tela: botão no alto da lateral (ou N) abre a janela. */
+.visual-shell .journey-sidebar-add {
+  display: flex;
+  margin-bottom: 8px;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.5rem;
+  padding: 4px 10px;
+  border: 1px solid #a07a3c;
+  border-radius: 7px;
+  background: linear-gradient(#6d4f22, #4a3517);
+  color: #fff3d6;
+  font: 600 0.9375rem/1.2 var(--lmu-font);
+  text-align: left;
+  cursor: pointer;
 }
-.visual-shell .journey-capture > * {
-  max-width: 1348px;
-  margin: 0 auto;
+.visual-shell .journey-sidebar-add:hover {
+  background: linear-gradient(#80602b, #57401c);
 }
-html:has(.journey-capture) {
-  scroll-padding-top: 5rem;
+.visual-shell .journey-add-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  font: 400 1.4rem/1 var(--lmu-font);
 }
 /* Janela média: a lateral vira trilho, e nenhum destino some. */
 @media (max-width: 1180px) {
@@ -245,8 +255,14 @@ html:has(.journey-capture) {
   .visual-shell #journey-main {
     padding: 10px 18px 40px;
   }
-  .visual-shell .journey-capture {
-    padding: 8px 18px;
+  .visual-shell .journey-sidebar-add {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 3rem;
+    padding: 4px 1px;
+    font-size: 0.75rem;
+    text-align: center;
   }
 }
 @media (min-width: 761px) and (max-width: 1180px) and (max-height: 760px) {
@@ -259,8 +275,7 @@ html:has(.journey-capture) {
   .visual-shell {
     display: block;
   }
-  .visual-shell .journey-sidebar,
-  .visual-shell .journey-capture {
+  .visual-shell .journey-sidebar {
     display: none;
   }
   .visual-shell .journey-mobile-header {

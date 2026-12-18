@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Adicionar missão de qualquer tela (lote 6D-2): campo fixo no topo ou, no
-  // celular, a folha do "+". Quem está na tela de um projeto adiciona nele.
+  // Adicionar missão de qualquer tela (lote 6D-2): o botão da lateral, o "+"
+  // do celular ou a tecla N abrem esta janela. Quem está na tela de um
+  // projeto adiciona nele.
   import { page } from '$app/state';
   import { afterNavigate } from '$app/navigation';
   import { liveQuery } from 'dexie';
@@ -12,9 +13,7 @@
   import CaptureField from './CaptureField.svelte';
   import QuickCreate from './QuickCreate.svelte';
   let { sheet = $bindable(false) }: { sheet?: boolean } = $props();
-  const PLACEHOLDER = 'Adicionar missão: “Pagar a luz amanhã 15min”';
-  let bar = $state<CaptureField>(),
-    form = $state<CaptureField>();
+  let form = $state<CaptureField>();
   let project = $state.raw<HeroProject | null>(null);
   const projectId = $derived(
     Number(/^\/projetos\/(\d+)\/?$/.exec(page.url.pathname)?.[1] ?? 0),
@@ -37,7 +36,6 @@
       : null,
   );
   afterNavigate(() => {
-    bar?.settle();
     form?.settle();
     sheet = false;
   });
@@ -91,23 +89,11 @@
     )
       return;
     event.preventDefault();
-    if (window.matchMedia('(max-width: 760px)').matches) sheet = true;
-    else bar?.focus();
+    sheet = true;
   }
 </script>
 
 <svelte:window onkeydown={shortcut} />
-<section class="journey-capture" aria-label="Adicionar missão">
-  <CaptureField
-    bind:this={bar}
-    bar
-    fallback="today"
-    label="Adicionar missão"
-    placeholder={PLACEHOLDER}
-    project={within}
-    ondetails={openDetails}
-  />
-</section>
 <Dialog bind:open={sheet} title="Adicionar missão" sheet>
   {#if sheet}<CaptureField
       bind:this={form}
@@ -116,6 +102,7 @@
       label="O que precisa ser feito"
       placeholder="Pagar a luz amanhã 15min"
       project={within}
+      ondetails={openDetails}
     />
     <button class="more" type="button" onclick={() => openDetails('')}
       >Abrir com mais detalhes</button

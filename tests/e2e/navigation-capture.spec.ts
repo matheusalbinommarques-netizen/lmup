@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeCapture, openCapture } from './capture';
+import { addButton, closeCapture, openCapture } from './capture';
 import { expectFits } from './layout-guards';
 
 // Fase 6D, lote 6D-2: destinos sem passo intermediário, adicionar de qualquer
@@ -168,14 +168,17 @@ test('a tecla N abre o campo, não atrapalha a escrita e pode ser desligada', as
 }) => {
   test.skip(narrow(page), 'Atalho de teclado: desktop.');
   await open(page, '/evolucao');
-  const { area, field } = await openCapture(page);
   await page.keyboard.press('n');
+  const area = page.getByRole('dialog', { name: 'Adicionar missão' });
+  const field = area.getByRole('textbox');
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('');
   await page.keyboard.type('Nova nota');
   await expect(field).toHaveValue('Nova nota');
   // O que foi escrito segue para o formulário completo.
-  await area.getByRole('button', { name: 'Mais detalhes' }).click();
+  await area
+    .getByRole('button', { name: 'Mais detalhes', exact: true })
+    .click();
   const form = page.getByRole('dialog', { name: 'Uma nova missão' });
   await expect(form.getByLabel('O que você quer fazer?')).toHaveValue(
     'Nova nota',
@@ -184,9 +187,10 @@ test('a tecla N abre o campo, não atrapalha a escrita e pode ser desligada', as
   await page.goto('/config');
   await page.getByRole('checkbox', { name: /Desligar o atalho N/ }).check();
   await page.goto('/evolucao');
-  const other = await openCapture(page);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await page.keyboard.press('n');
-  await expect(other.field).not.toBeFocused();
+  await expect(area).toHaveCount(0);
+  await expect(addButton(page)).toBeVisible();
 });
 
 test('Planejar no celular: contagens, objetivo direto e foco de volta', async ({
