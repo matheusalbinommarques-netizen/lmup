@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeCapture, openCapture } from './capture';
+import { addButton, closeCapture, openCapture } from './capture';
 
 // Fase 6, lote 6B (§8.8): ler e operar sem esforço.
 async function mission(page: Page, title: string) {
@@ -72,13 +72,8 @@ test('o aviso de conclusão não tampa a captura', async ({ page }) => {
     .click();
   const toast = page.locator('.undo-toast');
   await expect(toast).toBeVisible();
-  // O campo do topo ou, no celular, o "+" que abre a folha.
-  const add =
-    page.viewportSize()!.width <= 760
-      ? page
-          .getByRole('navigation', { name: 'Navegação móvel' })
-          .getByRole('button', { name: 'Adicionar missão' })
-      : (await openCapture(page)).field;
+  // O botão da lateral ou, no celular, o "+" que abre a folha.
+  const add = addButton(page);
   const overlap = await add.evaluate((element) => {
     const a = document.querySelector('.undo-toast')!.getBoundingClientRect();
     const b = element.getBoundingClientRect();

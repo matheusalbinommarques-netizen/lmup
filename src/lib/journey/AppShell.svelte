@@ -99,6 +99,15 @@
         alt={identity.name}
       /></a
     >
+    {#if capture}<button
+        type="button"
+        class="journey-sidebar-add"
+        aria-haspopup="dialog"
+        onclick={() => (adding = true)}
+        ><span class="journey-add-mark" aria-hidden="true">+</span><span
+          class="journey-nav-label">Adicionar missão</span
+        ></button
+      >{/if}
     <nav aria-label="Navegação principal">
       {#each groups as group (group.label)}<div
           class="journey-nav-group"

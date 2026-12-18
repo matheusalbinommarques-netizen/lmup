@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { addButton } from './capture';
 import { existingUser } from './existing-user';
 
 const TODAY = '2026-11-25';
@@ -278,16 +279,8 @@ test('ordem do documento segue a ordem visual: no celular, adicionar vem antes d
       inAside: true,
     });
   }
-  // Adicionar está à vista sem rolar: campo do topo ou o "+" da barra.
-  const add =
-    page.viewportSize()!.width <= 760
-      ? page
-          .getByRole('navigation', { name: 'Navegação móvel' })
-          .getByRole('button', { name: 'Adicionar missão' })
-      : page
-          .getByRole('region', { name: 'Adicionar missão' })
-          .getByRole('textbox');
-  await expect(add).toBeInViewport({ ratio: 1 });
+  // Adicionar está à vista sem rolar: botão da lateral ou o "+" da barra.
+  await expect(addButton(page)).toBeInViewport({ ratio: 1 });
   // Teclado: a ação principal do Hoje vem antes das saídas do painel.
   const create = page.getByRole('button', { name: 'Nova missão', exact: true });
   const later = panel(page).getByRole('button', { name: 'Agora não' });

@@ -185,10 +185,18 @@ test('teclado e arrastar mudam o dia no desktop', async ({ page }) => {
     wednesday.getByRole('link', { name: 'Responder contador' }),
   ).toBeFocused();
 
+  // O dia de destino precisa estar inteiro na tela antes de pegar o cartão:
+  // se o Playwright rolar a página no meio do arrasto, o arrasto se perde.
+  const saturday = page.getByRole('region', {
+    name: 'Sábado, 21 nov.',
+    exact: true,
+  });
+  await saturday.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await expect(saturday).toBeInViewport({ ratio: 0.99 });
   await tomorrow
     .getByRole('listitem')
     .filter({ hasText: 'Reunião de equipe' })
-    .dragTo(page.getByRole('region', { name: 'Sábado, 21 nov.', exact: true }));
+    .dragTo(saturday);
   await expect(
     page.getByRole('status').filter({ hasText: 'foi para' }),
   ).toHaveText('Reunião de equipe foi para Sábado, 21 nov.');
