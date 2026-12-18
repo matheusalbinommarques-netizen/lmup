@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { legacySession } from './legacy-session';
+import { openPlan } from './views';
 
 async function storedData(page: Page) {
   return page.evaluate(async () => {
@@ -141,7 +142,7 @@ test('remover todas as pendentes limpa a sessão e mantém as missões', async (
   await page
     .getByRole('link', { name: 'Ver sessões ativas', exact: true })
     .click();
-  await page.getByRole('tab', { name: 'Lista', exact: true }).click();
+  await openPlan(page, 'Missões');
   await page.getByRole('tab', { name: 'Todas', exact: true }).click();
   for (const title of ['Primeira', 'Intermediária', 'Última']) {
     await expect(

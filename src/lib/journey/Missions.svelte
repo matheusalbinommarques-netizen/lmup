@@ -25,11 +25,12 @@
   import DayOptions from './DayOptions.svelte';
   import UndoNotice from './UndoNotice.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
-  import { dayLabel } from '$services/capture';
+  import { dayLabel, minutesLabel } from '$services/capture';
+  import { staleDays } from '$services/dayRow';
   import TaskRemovalDialog from './TaskRemovalDialog.svelte';
   import '$lib/rpg-theme.css';
   import { onMount, tick } from 'svelte';
-  import { executionHref, selectionHref } from './dayQueue';
+  import { executionHref } from './dayQueue';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { hasPendingWork as isPending } from './pendingMission';
@@ -49,9 +50,7 @@
   import type { ActivityEvent } from '$services/db';
   import {
     MISSION_SESSION_KEY,
-    newMissionSession,
     readMissionSession,
-    saveMissionSession,
     type MissionSession,
   } from '$services/missionSession';
   import { dateKey } from '$services/rewardService';
@@ -59,9 +58,8 @@
     isFrequencyGoal,
     nextPlannedDate,
     recurrenceLabel,
-    recurrenceEnded,
   } from '$services/recurrence';
-  import { formatCalendar } from '$services/calendar';
+  import { addCalendarDays, formatCalendar } from '$services/calendar';
   import type { Task } from '$services/db';
   import { guardUpdates } from './guardUpdates';
   import QuickCreate from './QuickCreate.svelte';
@@ -70,8 +68,7 @@
   import Tabs from '$lib/ui/Tabs.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
-  import { paintings } from '$lib/content/visualAssets';
-  import RpgTrim from '$lib/ui/RpgTrim.svelte';
+  import ListHeading from './ListHeading.svelte';
   import ProductivityWorkspace from './ProductivityWorkspace.svelte';
   import { ensureOccurrence } from '$services/occurrenceService';
   import { pendingMeasurement, saveTimer } from './executionTimer';
@@ -146,27 +143,15 @@
     url.searchParams.delete('date');
     void goto(url.pathname + url.search, { reset: false });
   }
+  const dayMode = $derived(page.url.searchParams.get('mode') === 'day');
   const workspaceTitle = $derived(
     {
-      list: 'Lista de Missões',
+      list: 'Missões',
       semdia: 'Sem dia',
-      agenda: page.url.searchParams.get('mode') === 'day' ? 'Dia' : 'Semana',
+      agenda: dayMode ? 'Dia' : 'Semana',
       routines: 'Rotinas',
-      sessions: 'Lista de Missões',
+      sessions: 'Sessões ativas',
       areas: 'Áreas',
-    }[workspaceView],
-  );
-  const workspaceSubtitle = $derived(
-    {
-      list: 'Veja, filtre e gerencie todas as suas missões.',
-      semdia: 'O que ainda não tem dia: a caixa de entrada e o algum dia.',
-      agenda:
-        page.url.searchParams.get('mode') === 'day'
-          ? 'Um dia por vez: o que foi feito e o que falta.'
-          : 'Os próximos dias e o que entra em cada um.',
-      routines: 'Organize suas sequências e mantenha a constância.',
-      sessions: 'Retome suas atividades com o progresso preservado.',
-      areas: 'Cuide das áreas que organizam suas missões.',
     }[workspaceView],
   );
   let data = $state.raw<JourneySnapshot>();
@@ -240,11 +225,9 @@
   >('pending');
   let historyFrom = $state(''),
     historyTo = $state('');
-  let groupAreas = $state(false),
+  let groupBy = $state<'day' | 'area' | 'project'>('day'),
     pinnedOnly = $state(false);
-  let selecting = $state(false),
-    selected = $state<number[]>([]),
-    storedSession = $state<MissionSession | null>(null);
+  let storedSession = $state<MissionSession | null>(null);
   let pending = $state<string[]>([]),
     today = $state(dateKey());
   guardUpdates(() => !data || pending.length > 0);
@@ -275,7 +258,6 @@
       const current = dateKey();
       if (today !== current) {
         today = current;
-        selected = [];
         storedSession = readMissionSession(current);
       }
     }
@@ -362,8 +344,51 @@
         : !task.plannedDate && !task.recurrence && !task.reviewEnabled
           ? 'Sem data'
           : 'Outros dias';
-  const categoryOrder = (task: Task) =>
-    ['Hoje', 'Outros dias', 'Sem data', 'Concluídas'].indexOf(category(task));
+  const planned = $derived(data ? todayView(data, today).planned : []);
+  const planPlace = $derived(
+    new Map(planned.map((row, index) => [row.taskId, index])),
+  );
+  /** Dia em que a missão volta a aparecer, se não for hoje. */
+  const nextDay = (task: Task) =>
+    removedToday(task)
+      ? addCalendarDays(today, 1)
+      : nextPlannedDate(task, today);
+  type Group = { key: string; label: string; href?: string };
+  function dayGroup(task: Task): Group {
+    if (filter !== 'upcoming') {
+      if (task.completed && !task.recurrence && !task.reviewEnabled)
+        return { key: '9', label: 'Concluídas' };
+      if (planPlace.has(task.id!)) return { key: '0', label: 'Hoje' };
+    }
+    const next = nextDay(task);
+    if (next)
+      return next <= addCalendarDays(today, 6)
+        ? { key: `1${next}`, label: dayLabel(next, today) }
+        : { key: '2', label: 'Mais adiante' };
+    if (isFrequencyGoal(task)) return { key: '3', label: 'Metas da semana' };
+    if (task.plannedDate || task.recurrence || task.reviewEnabled)
+      return { key: '4', label: 'Outros dias' };
+    return task.someday
+      ? { key: '6', label: 'Algum dia' }
+      : { key: '5', label: 'Sem dia' };
+  }
+  function groupOf(task: Task): Group {
+    if (groupBy === 'area') {
+      const label = areaName(task.areaId);
+      return { key: label, label };
+    }
+    if (groupBy === 'project') {
+      const found = data?.projects.find((item) => item.id === task.projectId);
+      return found
+        ? {
+            key: `0${found.name}|${found.id}`,
+            label: found.name,
+            href: `/projetos/${found.id}`,
+          }
+        : { key: '1', label: 'Sem projeto' };
+    }
+    return dayGroup(task);
+  }
   const tasks = $derived(
     data?.tasks.filter((task) => !task.archived && matchesFilters(task)) ?? [],
   );
@@ -373,11 +398,10 @@
   const hasPendingWork = (task: Task) =>
     isPending(task, data?.plannedToday ?? [], today);
   const openSessions = $derived(data?.sessions.filter(isOpenSession) ?? []);
-  const undatedCount = $derived.by(() => {
-    if (!data) return 0;
-    const result = inboxView(data, today);
-    return result.inbox.length + result.someday.length;
-  });
+  const undatedView = $derived(data ? inboxView(data, today) : undefined);
+  const undatedCount = $derived(
+    (undatedView?.inbox.length ?? 0) + (undatedView?.someday.length ?? 0),
+  );
   const counts = $derived({
     pending: tasks.filter(hasPendingWork).length,
     today: tasks.filter((task) => scheduledToday(task)).length,
@@ -443,17 +467,6 @@
       )
       .sort(
         (a, b) =>
-          (!groupAreas && filter === 'all'
-            ? categoryOrder(a) - categoryOrder(b)
-            : 0) ||
-          (groupAreas
-            ? areaName(a.areaId).localeCompare(areaName(b.areaId), 'pt-BR')
-            : 0) ||
-          (filter === 'upcoming'
-            ? (nextPlannedDate(a, today) ?? '').localeCompare(
-                nextPlannedDate(b, today) ?? '',
-              )
-            : 0) ||
           Number(!!b.pinned) - Number(!!a.pinned) ||
           Number(
             ['active', 'paused'].includes(b.executionState ?? '') &&
@@ -463,9 +476,53 @@
               ['active', 'paused'].includes(a.executionState ?? '') &&
                 available(a),
             ) ||
+          // No mesmo grupo: a ordem do plano de hoje, depois a data.
+          (planPlace.get(a.id!) ?? 1e6) - (planPlace.get(b.id!) ?? 1e6) ||
+          (nextDay(a) ?? '').localeCompare(nextDay(b) ?? '') ||
           (b.id ?? 0) - (a.id ?? 0),
       ),
   );
+  const groups = $derived.by(() => {
+    if (filter === 'archived')
+      return [{ key: '', label: '', tasks: visible }] as (Group & {
+        tasks: Task[];
+      })[];
+    const found: Record<string, Group & { tasks: Task[] }> = {};
+    for (const task of visible) {
+      const group = groupOf(task);
+      (found[group.key] ??= { ...group, tasks: [] }).tasks.push(task);
+    }
+    return Object.values(found).sort((a, b) =>
+      a.key.localeCompare(b.key, 'pt-BR'),
+    );
+  });
+  const pendingTotal = $derived(
+    data?.tasks.filter((task) => !task.archived && hasPendingWork(task))
+      .length ?? 0,
+  );
+  const extraFilters = $derived(
+    area !== 'all' ||
+      !!project ||
+      pinnedOnly ||
+      ['today', 'upcoming', 'undated'].includes(filter),
+  );
+  const filtered = $derived(
+    extraFilters || !!search || !!historyFrom || !!historyTo,
+  );
+  /** Quando a missão volta, se o grupo não diz o dia. */
+  function whenLabel(task: Task): string {
+    if (removedToday(task)) return 'fora de hoje, volta amanhã';
+    const next = nextDay(task);
+    const here = planPlace.has(task.id!) && filter !== 'upcoming';
+    if (groupBy === 'day')
+      return !here && next && next > addCalendarDays(today, 6)
+        ? formatCalendar(next)
+        : '';
+    if (here) return 'hoje';
+    if (next) return dayLabel(next, today).toLocaleLowerCase('pt-BR');
+    if (task.plannedDate || task.recurrence || task.reviewEnabled) return '';
+    return task.someday ? 'algum dia' : 'sem dia';
+  }
   const history = $derived(
     data?.events
       .filter((event) => {
@@ -566,55 +623,6 @@
     editTask = undefined;
     open = true;
   }
-  const eligibleSelection = $derived(
-    selected.filter((id) =>
-      data?.tasks.some(
-        (task) => task.id === id && scheduledToday(task) && available(task),
-      ),
-    ),
-  );
-  function toggleSelection(id: number) {
-    selected = selected.includes(id)
-      ? selected.filter((entry) => entry !== id)
-      : [...selected, id];
-  }
-  async function beginSession() {
-    try {
-      if (
-        data &&
-        eligibleSelection.every(
-          (id) => !data?.tasks.find((task) => task.id === id)?.reviewEnabled,
-        )
-      ) {
-        // Lote 5c: the selection opens the execution screen with its own
-        // queue; no new saved session is created.
-        const rows = data.plannedToday.filter(
-          (row) =>
-            eligibleSelection.includes(row.taskId) &&
-            !['completed', 'excused', 'discarded'].includes(row.status),
-        );
-        const href = await selectionHref(rows);
-        if (!href) throw new Error('Nada pendente nesta seleção.');
-        selecting = false;
-        selected = [];
-        error = '';
-        await goto(href);
-        return;
-      }
-      const session = newMissionSession(eligibleSelection, today);
-      saveMissionSession(session);
-      storedSession = session;
-      selecting = false;
-      selected = [];
-      error = '';
-      await goto('/sessao');
-    } catch (cause) {
-      error =
-        cause instanceof Error
-          ? cause.message
-          : 'Não foi possível criar a sessão.';
-    }
-  }
 </script>
 
 {#snippet statusTabs()}<Tabs
@@ -624,7 +632,15 @@
       { id: 'pending', label: 'Pendentes', count: counts.pending },
       { id: 'completed', label: 'Concluídas', count: completedCount },
       { id: 'all', label: 'Todas', count: counts.all },
-      { id: 'sessions', label: 'Sessões ativas', count: openSessions.length },
+      ...(openSessions.length || workspaceView === 'sessions'
+        ? [
+            {
+              id: 'sessions',
+              label: 'Sessões ativas',
+              count: openSessions.length,
+            },
+          ]
+        : []),
     ]}
     selected={statusSelected}
     onselect={(id) => {
@@ -636,20 +652,40 @@
     }}
   />{/snippet}
 
-<svelte:head><title>Missões · Level Me Up</title></svelte:head>
-<section class="rpg-theme missions-organizer">
-  <header
-    class="journey-heading missions-heading"
-    style:--heading-art={`url("${paintings.vedria}")`}
-  >
-    <div>
-      <h1>{workspaceTitle}</h1>
-      <p>{workspaceSubtitle}</p>
-    </div>
-    <Button size="l" onclick={create}
-      ><Icon name="plus" size={18} />Nova missão</Button
-    >
-  </header>
+{#snippet listSummary()}{countLabel(
+    pendingTotal,
+    'pendente',
+    'pendentes',
+  )}{/snippet}
+
+{#snippet undatedSummary()}{undatedView?.inbox.length ?? 0} na caixa · {undatedView
+    ?.someday.length ?? 0} em Algum dia{/snippet}
+
+{#snippet headActions()}
+  {#if ['list', 'semdia', 'agenda'].includes(workspaceView)}<Button
+      variant="secondary"
+      size="m"
+      onclick={create}>Nova missão</Button
+    >{/if}
+  {#if workspaceView === 'list'}<ContextMenu label="Ferramentas de missões">
+      <a href="/missoes?view=semdia">Sem dia ({undatedCount})</a>
+      <a href="/missoes?view=areas">Áreas</a>
+      <Button variant="quiet" onclick={() => (selectionOpen = true)}
+        >Selecionar para executar</Button
+      >
+      <Button variant="quiet" onclick={() => changeView('sessions')}
+        >Sessões ativas ({openSessions.length})</Button
+      >
+      <Button variant="quiet" onclick={() => (filter = 'history')}
+        >Histórico de missões</Button
+      >
+      <Button variant="quiet" onclick={() => (filter = 'archived')}
+        >Arquivadas</Button
+      >
+    </ContextMenu>{/if}
+{/snippet}
+
+{#snippet notices()}
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   <InvalidTasksNotice tasks={data?.invalidTasks ?? []} />
   <UndoNotice
@@ -658,6 +694,29 @@
     onerror={(text) => (error = text)}
     onundone={() => (error = '')}
   />
+{/snippet}
+
+<svelte:head><title>{workspaceTitle} · Level Me Up</title></svelte:head>
+<section class="rpg-theme missions-organizer">
+  {#if !data || !['agenda', 'routines'].includes(workspaceView) || (workspaceView === 'agenda' && dayMode)}
+    <ListHeading
+      title={workspaceTitle}
+      back={!data || ['list', 'routines'].includes(workspaceView)
+        ? undefined
+        : workspaceView === 'agenda'
+          ? { href: '/missoes?view=agenda', label: 'Semana' }
+          : { href: '/missoes', label: 'Missões' }}
+      sub={!data
+        ? undefined
+        : workspaceView === 'list'
+          ? listSummary
+          : workspaceView === 'semdia'
+            ? undatedSummary
+            : undefined}
+      actions={data ? headActions : undefined}
+    />
+    {@render notices()}
+  {/if}
   {#if completion}<aside
       class="completion-feedback"
       role="status"
@@ -684,48 +743,6 @@
       >
     </aside>{/if}
   {#if !data}<p>Abrindo suas missões…</p>{:else}
-    <div class="workspace-navigation">
-      <Tabs
-        class="workspace-tabs"
-        layout="grid"
-        label="Visualização das missões"
-        items={[
-          { id: 'list', label: 'Lista', icon: 'missions' },
-          {
-            id: 'semdia',
-            label: 'Sem dia',
-            icon: 'pendente',
-            count: undatedCount,
-          },
-          { id: 'agenda', label: 'Semana', icon: 'semana' },
-          { id: 'routines', label: 'Rotinas', icon: 'rotina' },
-          { id: 'areas', label: 'Áreas', icon: 'mapa' },
-        ]}
-        selected={workspaceView === 'sessions' ? null : workspaceView}
-        onselect={changeView}
-      />
-      <ContextMenu
-        label="Ferramentas de missões"
-        text="Ferramentas"
-        tabStyle
-        icon="perfil"
-      >
-        <Button
-          variant="quiet"
-          onclick={() => {
-            filter = 'history';
-            changeView('list');
-          }}>Histórico de missões</Button
-        >
-        <Button
-          variant="quiet"
-          onclick={() => {
-            filter = 'archived';
-            changeView('list');
-          }}>Arquivadas</Button
-        >
-      </ContextMenu>
-    </div>
     {#if workspaceView === 'areas'}
       <AreasDialog
         embedded
@@ -741,85 +758,46 @@
       />
     {:else if workspaceView === 'semdia'}
       <Undated snapshot={data} />
-    {:else if workspaceView === 'agenda' && page.url.searchParams.get('mode') !== 'day'}
-      <WeekPlanner snapshot={data} />
+    {:else if workspaceView === 'agenda' && !dayMode}
+      <WeekPlanner snapshot={data} {notices} />
     {:else if workspaceView === 'sessions'}
       <div class="organizer-toolbar">{@render statusTabs()}</div>
       <ProductivityWorkspace view="sessions" snapshot={data} />
     {:else if workspaceView !== 'list'}<ProductivityWorkspace
         view={workspaceView}
         snapshot={data}
+        {notices}
       />{:else}
       <div class="organizer-toolbar">
-        <div class="organizer-primary-controls">
-          {@render statusTabs()}
-          <div class="mission-session-tools">
-            {#if selecting}
-              <span
-                >{eligibleSelection.length}
-                {eligibleSelection.length === 1
-                  ? 'missão selecionada'
-                  : 'missões selecionadas'}</span
-              >
-              <Button
-                size="s"
-                disabled={!eligibleSelection.length}
-                onclick={beginSession}>Executar seleção</Button
-              >
-              <Button
-                variant="quiet"
-                size="s"
-                onclick={() => {
-                  selecting = false;
-                  selected = [];
-                }}>Cancelar seleção</Button
-              >
-            {:else}
-              <Button
-                variant="secondary"
-                size="s"
-                onclick={() => {
-                  selectionOpen = true;
-                }}
-              >
-                <Icon name="missions" size={18} />Selecionar para executar
-              </Button>
-              {#if storedSession}<a
-                  class="lmu-button lmu-button--secondary lmu-button--s"
-                  href="/sessao">Retomar sessão do dia</a
-                >{/if}
-            {/if}
-          </div>
-        </div>
-        <div class="organizer-compact-filters">
-          <label class="journey-label lmu-field search-field"
-            ><span class="sr-only">Buscar missão</span><input
-              type="search"
-              bind:value={search}
-              placeholder="Buscar missão…"
-            /></label
+        <label class="search-field"
+          ><span class="sr-only">Buscar missão</span><input
+            type="search"
+            bind:value={search}
+            placeholder="Buscar missão…"
+          /></label
+        >
+        {#if !['completed', 'history', 'archived'].includes(filter)}<div
+            class="group-by"
+            role="group"
+            aria-label="Agrupar por"
           >
-          <div class="organizer-filters">
+            {#each [['day', 'Dia'], ['area', 'Área'], ['project', 'Projeto']] as const as [id, label] (id)}<button
+                type="button"
+                aria-pressed={groupBy === id}
+                onclick={() => (groupBy = id)}>{label}</button
+              >{/each}
+          </div>{/if}
+        <details class="extra-filters">
+          <summary>Mais filtros{extraFilters ? ' · ativos' : ''}</summary>
+          <div class="extra-fields">
             <label class="journey-label"
-              ><span class="sr-only">Área</span><select
-                aria-label="Área"
-                bind:value={area}
+              >Área<select bind:value={area}
                 ><option value="all">Todas as áreas</option><option value="0"
                   >Geral</option
                 >{#each data.areas as item (item.id)}<option
                     value={String(item.id)}>{item.nome}</option
                   >{/each}</select
               ></label
-            >
-          </div>
-          <details class="extra-filters">
-            <summary
-              >Mais filtros{project ||
-              pinnedOnly ||
-              groupAreas ||
-              ['today', 'upcoming', 'undated'].includes(filter)
-                ? ' · ativos'
-                : ''}</summary
             >
             {#if !['completed', 'history', 'archived'].includes(filter)}<label
                 class="journey-label"
@@ -846,30 +824,29 @@
                   >{/each}</select
               ></label
             >
-            <div class="organizer-options">
-              <label class="journey-check"
-                ><input type="checkbox" bind:checked={groupAreas} />Agrupar por
-                área</label
-              ><label class="journey-check"
-                ><input type="checkbox" bind:checked={pinnedOnly} />Apenas
-                fixadas</label
-              >
-            </div>
-          </details>
-        </div>
-        {#if search || area !== 'all' || project || pinnedOnly || groupAreas || historyFrom || historyTo || ['today', 'upcoming', 'undated'].includes(filter)}<Button
+            <label class="journey-check"
+              ><input type="checkbox" bind:checked={pinnedOnly} />Apenas fixadas</label
+            >
+          </div>
+        </details>
+        {@render statusTabs()}
+        {#if filtered}<Button
             variant="quiet"
+            size="s"
             onclick={() => {
               search = '';
               area = 'all';
               project = '';
               pinnedOnly = false;
-              groupAreas = false;
               historyFrom = '';
               historyTo = '';
               if (['today', 'upcoming', 'undated'].includes(filter))
                 filter = 'pending';
             }}>Limpar filtros</Button
+          >{/if}
+        {#if storedSession}<a
+            class="lmu-button lmu-button--secondary lmu-button--s"
+            href="/sessao">Retomar sessão do dia</a
           >{/if}
       </div>
       {#if filter === 'history'}<div class="history-period">
@@ -892,19 +869,24 @@
             /></label
           >
         </div>{/if}
-      <p class="result-context" role="status">
+      <p
+        class="result-context"
+        class:sr-only={!filtered && ['pending', 'all'].includes(filter)}
+        role="status"
+      >
         {['completed', 'history'].includes(filter)
           ? `${countLabel(history.filter((event) => !event.reversedAt).length + legacy.length, 'conclusão', 'conclusões')} · registros corrigidos continuam consultáveis`
           : `${visible.length} ${visible.length === 1 ? 'missão' : 'missões'}${filter === 'archived' ? ' arquivadas' : ''}`}
       </p>
       <section
-        class="rpg-frame organizer-list"
+        class="organizer-list"
         aria-label={['completed', 'history'].includes(filter)
           ? 'Histórico de conclusões'
           : 'Lista de missões'}
       >
-        <RpgTrim />
-        <h2 class:sr-only={filter === 'all' && !groupAreas}>
+        <h2
+          class:sr-only={!['completed', 'history', 'archived'].includes(filter)}
+        >
           {filter === 'pending'
             ? 'Missões pendentes'
             : filter === 'archived'
@@ -1023,252 +1005,297 @@
                 {/each}
               </ul>
             </details>{/if}
-        {:else if visible.length}<ul>
-            {#each visible as task, index (task.id)}
-              {#if !groupAreas && filter === 'all' && (index === 0 || category(visible[index - 1]) !== category(task))}<li
-                  class="area-group"
-                >
-                  <h3>
-                    {category(task)} ({visible.filter(
-                      (item) => category(item) === category(task),
-                    ).length})
-                  </h3>
-                </li>{/if}
-              {#if groupAreas && (index === 0 || areaName(visible[index - 1].areaId) !== areaName(task.areaId))}<li
-                  class="area-group"
-                >
-                  <h3>{areaName(task.areaId)}</h3>
-                </li>{/if}
-              {@const todayRows = data.plannedToday.filter(
-                (row) => row.taskId === task.id && !row.planningSuspended,
-              )}
-              {@const canComplete = available(task)}
-              {@const linkedSession = openSessions.find((session) =>
-                session.occurrenceIds.some(
-                  (id) =>
-                    data?.occurrences.find((row) => row.id === id)?.taskId ===
-                    task.id,
-                ),
-              )}
-              {@const done = todayRows.length
-                ? todayRows.every((row) => row.status === 'completed')
-                : task.reviewEnabled
-                  ? task.lastReviewDate === today
-                  : task.recurrence
-                    ? task.lastOccurrenceDate === today
-                    : !!task.completed && !canComplete}
-              {@const reward =
-                done && task.completionEventId
-                  ? data.events.find(
-                      (entry) =>
-                        entry.id === task.completionEventId &&
-                        !entry.reversedAt,
-                    )?.reward
-                  : data.rewards[task.id!]}
-              <li
-                class="mission-row mission-task-row"
-                class:mission-done={done}
-              >
-                {#if selecting && filter === 'today'}<label
-                    class="mission-selection"
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label={`Incluir ${task.title} na sessão`}
-                      disabled={!canComplete || !scheduledToday(task)}
-                      checked={selected.includes(task.id!)}
-                      onchange={() => toggleSelection(task.id!)}
-                    />
-                  </label>{:else if canComplete && !linkedSession && (!task.tracking || task.tracking.method === 'direct') && !taskSteps(task).length && todayRows.length <= 1 && filter !== 'upcoming'}<button
-                    class="mission-check"
-                    disabled={pending.includes(String(task.id))}
-                    aria-label={`Concluir ${task.title}`}
-                    onclick={() => complete(task)}
-                    ><Icon name="check" size={18} /></button
-                  >{:else}<span class="mission-check-static"
-                    >{#if done}<Icon name="check" size={18} />{:else}<span
-                        aria-hidden="true">·</span
-                      >{/if}</span
+        {:else if visible.length}
+          {#each groups as group (group.key)}
+            {#if group.label}<div class="area-group">
+                <h3>{group.label}</h3>
+                <span>{group.tasks.length}</span>
+                {#if group.href}<a class="group-link" href={group.href}
+                    >Abrir projeto</a
                   >{/if}
-                <ApprovedIcon
-                  name={areaIconKey(
-                    task,
-                    data?.areas ?? [],
-                    data?.profile?.generalAreaIconKey,
-                  )}
-                  size={32}
-                />
-                <div class="mission-copy">
-                  <a
-                    href={`/missao/${task.id}`}
-                    onclick={(event) => {
-                      event.preventDefault();
-                      void act(String(task.id), () => openMission(task));
-                    }}>{task.title}</a
-                  >
-                  {#if linkedSession}<a
-                      class="session-membership"
-                      href="/sessoes"
+              </div>{/if}
+            <ul aria-label={group.label || undefined}>
+              {#each group.tasks as task (task.id)}
+                {@const todayRows = data.plannedToday.filter(
+                  (row) => row.taskId === task.id && !row.planningSuspended,
+                )}
+                {@const canComplete = available(task)}
+                {@const linkedSession = openSessions.find((session) =>
+                  session.occurrenceIds.some(
+                    (id) =>
+                      data?.occurrences.find((row) => row.id === id)?.taskId ===
+                      task.id,
+                  ),
+                )}
+                {@const done = todayRows.length
+                  ? todayRows.every((row) => row.status === 'completed')
+                  : task.reviewEnabled
+                    ? task.lastReviewDate === today
+                    : task.recurrence
+                      ? task.lastOccurrenceDate === today
+                      : !!task.completed && !canComplete}
+                {@const reward =
+                  done && task.completionEventId
+                    ? data.events.find(
+                        (entry) =>
+                          entry.id === task.completionEventId &&
+                          !entry.reversedAt,
+                      )?.reward
+                    : data.rewards[task.id!]}
+                {@const unplaced =
+                  !done &&
+                  !task.archived &&
+                  !task.recurrence &&
+                  !task.routineId &&
+                  !task.reviewEnabled &&
+                  !task.plannedDate &&
+                  !scheduledToday(task)}
+                {@const when = task.archived ? '' : whenLabel(task)}
+                {@const stale = staleDays(
+                  task,
+                  today,
+                  data.occurrences,
+                  data.executionRecords,
+                )}
+                {@const projectName =
+                  groupBy === 'project'
+                    ? ''
+                    : data.projects.find((item) => item.id === task.projectId)
+                        ?.name}
+                <li
+                  class="mission-row mission-task-row"
+                  class:mission-done={done}
+                >
+                  {#if canComplete && !linkedSession && (!task.tracking || task.tracking.method === 'direct') && !taskSteps(task).length && todayRows.length <= 1 && filter !== 'upcoming'}<button
+                      class="mission-check"
+                      disabled={pending.includes(String(task.id))}
+                      aria-label={`Concluir ${task.title}`}
+                      onclick={() => complete(task)}
+                      ><Icon name="check" size={18} /></button
+                    >{:else}<span class="mission-check-static" class:done
+                      >{#if done}<Icon name="check" size={18} />{:else}<span
+                          aria-hidden="true">·</span
+                        >{/if}</span
+                    >{/if}
+                  <div class="mission-copy">
+                    <a
+                      class="mission-title"
+                      href={`/missao/${task.id}`}
                       onclick={(event) => {
                         event.preventDefault();
                         void act(String(task.id), () => openMission(task));
-                      }}>Em sessão · {linkedSession.name}</a
-                    >{/if}
-                  <small
-                    >{areaName(task.areaId)} · {task.plannedTime ??
-                      'Flexível'}{task.estimatedMinutes
-                      ? ` · ${task.estimatedMinutes} min`
-                      : ''} · {done
-                      ? task.recurrence
-                        ? isFrequencyGoal(task) || !nextPlannedDate(task, today)
-                          ? `Concluída hoje · ${recurrenceLabel(task)}`
-                          : `Concluída hoje · Próxima ${formatCalendar(nextPlannedDate(task, today) ?? today)}`
-                        : 'Concluída'
-                      : task.recurrence
-                        ? isFrequencyGoal(task) ||
-                          recurrenceEnded(task.recurrence, today)
-                          ? recurrenceLabel(task)
-                          : `${todayRows.length ? 'Hoje' : formatCalendar(nextPlannedDate(task, today) ?? task.recurrence.startDate)} · ${recurrenceLabel(task)}`
-                        : task.plannedDate
-                          ? task.plannedDate <= today
-                            ? removedToday(task)
-                              ? 'Fora de hoje · volta ao plano amanhã'
-                              : 'Planejada para hoje'
-                            : formatCalendar(task.plannedDate)
-                          : recurrenceLabel(task)}</small
-                  >
-                  {#if todayRows.length > 1}<details
-                      class="mission-occurrences"
+                      }}>{task.title}</a
                     >
-                      <summary>{todayRows.length} vezes hoje</summary
-                      >{#each todayRows as occurrence (occurrence.id)}<a
-                          href={executionHref(occurrence.id)}
-                          onclick={async (event) => {
-                            event.preventDefault();
-                            await act('open:' + occurrence.id, async () => {
-                              await ensureOccurrence(
-                                occurrence.taskId,
-                                occurrence.originDate,
-                              );
-                              await goto(executionHref(occurrence.id));
-                            });
-                          }}
-                          >Origem {occurrence.originDate} · {Math.round(
-                            fraction(occurrence) * 100,
-                          )}% · Iniciar →</a
-                        >{/each}
-                    </details>
-                  {:else if todayRows[0]?.value > 0 && !done}<a
-                      class="inline-progress"
-                      href={executionHref(todayRows[0].id)}
-                      ><progress
-                        max="100"
-                        value={fraction(todayRows[0]) * 100}
-                        aria-label={'Progresso de ' + task.title}
-                      ></progress>{Math.round(fraction(todayRows[0]) * 100)}% ·
-                      Continuar</a
-                    >{/if}
-                </div>
-                {#if reward}<div class="mission-reward" data-game="xp">
-                    <span>+{reward.xp} XP</span><small data-game="loot"
-                      >+{reward.gold} Ouro</small
-                    >
-                  </div>{/if}
-                <ContextMenu label={`Ações para ${task.title}`}>
-                  {#if todayRows[0]}<MissionActions
-                      row={todayRows[0]}
-                      recurring={!!task.recurrence}
-                      disabled={pending.length > 0}
-                    />{/if}
-                  {#if task.archived}<Button
-                      variant="quiet"
-                      disabled={pending.includes(String(task.id))}
-                      onclick={() =>
-                        act(
-                          String(task.id),
-                          () =>
-                            restoreArchivedTask(
-                              task.id!,
-                              `restore:${task.id}:${crypto.randomUUID()}`,
-                            ),
-                          task.completed || task.recurrence || !task.plannedDate
-                            ? 'Missão restaurada.'
-                            : task.plannedDate < today
-                              ? 'Missão restaurada sem dia: a data dela já passou.'
-                              : 'Missão restaurada no plano.',
-                        )}>Restaurar</Button
-                    ><a class="journey-link" href={`/missao/${task.id}`}
-                      >Ver registros</a
-                    >{:else}
-                    <Button
-                      variant="quiet"
-                      onclick={() => {
-                        editTask = task;
-                        open = true;
-                      }}>Editar missão</Button
-                    ><a class="journey-link" href={`/missao/${task.id}`}
-                      >Abrir missão</a
-                    ><Button
-                      variant="quiet"
-                      disabled={pending.includes(String(task.id))}
-                      onclick={() =>
-                        act(
-                          String(task.id),
-                          () =>
-                            scheduledToday(task)
-                              ? removeToday(task)
-                              : planTask(task.id!, true),
-                          'Plano atualizado.',
-                        )}
-                      >{scheduledToday(task)
-                        ? removalLabelOf(task)
-                        : 'Planejar para hoje'}</Button
-                    >{#if !done && !task.recurrence && !task.routineId && !task.reviewEnabled}<Button
-                        variant="quiet"
+                    {#if linkedSession}<a
+                        class="session-membership"
+                        href="/sessoes"
+                        onclick={(event) => {
+                          event.preventDefault();
+                          void act(String(task.id), () => openMission(task));
+                        }}>Em sessão · {linkedSession.name}</a
+                      >{/if}
+                    {#if task.importance === 'high' && !done}<small class="high"
+                        >importante</small
+                      >{/if}
+                    {#if task.pinned}<small>fixada</small>{/if}
+                    {#if task.recurrence || task.reviewEnabled}<small
+                        ><span aria-hidden="true">↻</span>
+                        <span class="repeat">{recurrenceLabel(task)}</span
+                        ></small
+                      >{/if}
+                    {#if done}<small
+                        >{!task.recurrence
+                          ? 'concluída'
+                          : !isFrequencyGoal(task) &&
+                              nextPlannedDate(task, today)
+                            ? `concluída hoje, próxima ${formatCalendar(nextPlannedDate(task, today)!)}`
+                            : 'concluída hoje'}</small
+                      >{:else if when}<small>{when}</small>{/if}
+                    {#if projectName}<small class="extra">{projectName}</small
+                      >{/if}
+                    {#if stale}<small class="stale"
+                        >parada há {stale} dias</small
+                      >{/if}
+                    {#if todayRows.length > 1}<details
+                        class="mission-occurrences"
+                      >
+                        <summary>{todayRows.length} vezes hoje</summary
+                        >{#each todayRows as occurrence (occurrence.id)}<a
+                            href={executionHref(occurrence.id)}
+                            onclick={async (event) => {
+                              event.preventDefault();
+                              await act('open:' + occurrence.id, async () => {
+                                await ensureOccurrence(
+                                  occurrence.taskId,
+                                  occurrence.originDate,
+                                );
+                                await goto(executionHref(occurrence.id));
+                              });
+                            }}
+                            >Origem {occurrence.originDate} · {Math.round(
+                              fraction(occurrence) * 100,
+                            )}% · Iniciar →</a
+                          >{/each}
+                      </details>
+                    {:else if todayRows[0]?.value > 0 && !done}<a
+                        class="inline-progress"
+                        href={executionHref(todayRows[0].id)}
+                        ><progress
+                          max="100"
+                          value={fraction(todayRows[0]) * 100}
+                          aria-label={'Progresso de ' + task.title}
+                        ></progress>{Math.round(fraction(todayRows[0]) * 100)}%
+                        · Continuar</a
+                      >{/if}
+                  </div>
+                  <div class="mission-meta">
+                    <ApprovedIcon
+                      name={areaIconKey(
+                        task,
+                        data?.areas ?? [],
+                        data?.profile?.generalAreaIconKey,
+                      )}
+                      size={20}
+                    /><span
+                      >{[
+                        groupBy === 'area' && filter !== 'archived'
+                          ? ''
+                          : areaName(task.areaId),
+                        task.plannedTime ?? '',
+                        task.estimatedMinutes
+                          ? minutesLabel(task.estimatedMinutes)
+                          : '15 min*',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}</span
+                    >{#if reward}<span class="mission-reward" data-game="xp"
+                        >+{reward.xp} XP<span data-game="loot"
+                          >&nbsp;· +{reward.gold} Ouro</span
+                        ></span
+                      >{/if}
+                  </div>
+                  {#if unplaced}<div class="mission-quick">
+                      <Button
+                        variant="secondary"
+                        size="s"
+                        disabled={pending.includes(String(task.id))}
+                        aria-label={`Levar ${task.title} para hoje`}
+                        onclick={() => placeTask(task, today)}>Hoje</Button
+                      ><Button
+                        variant="secondary"
+                        size="s"
+                        aria-haspopup="dialog"
+                        aria-label={`Escolher outro dia para ${task.title}`}
                         onclick={() => {
                           dayTask = task;
                           dayOpen = true;
-                        }}>Escolher dia</Button
-                      >{/if}<Button
-                      variant="quiet"
-                      aria-pressed={!!task.pinned}
-                      disabled={pending.includes(String(task.id))}
-                      onclick={() =>
-                        act(
-                          String(task.id),
-                          () => pinTask(task.id!, !task.pinned),
-                          'Destaque atualizado.',
-                        )}>{task.pinned ? 'Desafixar' : 'Fixar'}</Button
-                    >{#if canComplete && !linkedSession && !taskSteps(task).length && filter !== 'upcoming'}<Button
-                        disabled={pending.includes(String(task.id))}
-                        onclick={() => complete(task)}>Completar missão</Button
-                      >{/if}{#if done && task.completionEventId}<Button
+                        }}>Dia&nbsp;▾</Button
+                      >
+                    </div>{/if}
+                  <ContextMenu label={`Ações para ${task.title}`}>
+                    {#if todayRows[0]}<MissionActions
+                        row={todayRows[0]}
+                        recurring={!!task.recurrence}
+                        disabled={pending.length > 0}
+                      />{/if}
+                    {#if task.archived}<Button
                         variant="quiet"
                         disabled={pending.includes(String(task.id))}
-                        onclick={() => requestUndo(task.id!)}
-                        >Desfazer conclusão</Button
+                        onclick={() =>
+                          act(
+                            String(task.id),
+                            () =>
+                              restoreArchivedTask(
+                                task.id!,
+                                `restore:${task.id}:${crypto.randomUUID()}`,
+                              ),
+                            task.completed ||
+                              task.recurrence ||
+                              !task.plannedDate
+                              ? 'Missão restaurada.'
+                              : task.plannedDate < today
+                                ? 'Missão restaurada sem dia: a data dela já passou.'
+                                : 'Missão restaurada no plano.',
+                          )}>Restaurar</Button
+                      ><a class="journey-link" href={`/missao/${task.id}`}
+                        >Ver registros</a
+                      >{:else}
+                      <Button
+                        variant="quiet"
+                        onclick={() => {
+                          editTask = task;
+                          open = true;
+                        }}>Editar missão</Button
+                      ><a class="journey-link" href={`/missao/${task.id}`}
+                        >Abrir missão</a
+                      ><Button
+                        variant="quiet"
+                        disabled={pending.includes(String(task.id))}
+                        onclick={() =>
+                          act(
+                            String(task.id),
+                            () =>
+                              scheduledToday(task)
+                                ? removeToday(task)
+                                : planTask(task.id!, true),
+                            'Plano atualizado.',
+                          )}
+                        >{scheduledToday(task)
+                          ? removalLabelOf(task)
+                          : 'Planejar para hoje'}</Button
+                      >{#if !done && !task.recurrence && !task.routineId && !task.reviewEnabled}<Button
+                          variant="quiet"
+                          onclick={() => {
+                            dayTask = task;
+                            dayOpen = true;
+                          }}>Escolher dia</Button
+                        >{/if}<Button
+                        variant="quiet"
+                        aria-pressed={!!task.pinned}
+                        disabled={pending.includes(String(task.id))}
+                        onclick={() =>
+                          act(
+                            String(task.id),
+                            () => pinTask(task.id!, !task.pinned),
+                            'Destaque atualizado.',
+                          )}>{task.pinned ? 'Desafixar' : 'Fixar'}</Button
+                      >{#if canComplete && !linkedSession && !taskSteps(task).length && filter !== 'upcoming'}<Button
+                          disabled={pending.includes(String(task.id))}
+                          onclick={() => complete(task)}
+                          >Completar missão</Button
+                        >{/if}{#if done && task.completionEventId}<Button
+                          variant="quiet"
+                          disabled={pending.includes(String(task.id))}
+                          onclick={() => requestUndo(task.id!)}
+                          >Desfazer conclusão</Button
+                        >{/if}
+                    {/if}
+                    {#if !task.archived}<Button
+                        variant="quiet"
+                        onclick={() => {
+                          removalTask = task;
+                          removalMode = 'archive';
+                          removalOpen = true;
+                        }}>Arquivar missão</Button
                       >{/if}
-                  {/if}
-                  {#if !task.archived}<Button
-                      variant="quiet"
-                      onclick={() => {
-                        removalTask = task;
-                        removalMode = 'archive';
-                        removalOpen = true;
-                      }}>Arquivar missão</Button
-                    >{/if}
-                  {#if isPersonalTask(task)}<Button
-                      variant="danger"
-                      onclick={() => {
-                        removalTask = task;
-                        removalMode = 'delete';
-                        removalOpen = true;
-                      }}>Excluir definitivamente</Button
-                    >{/if}
-                </ContextMenu>
-              </li>
-            {/each}
-          </ul>{:else}<div class="organizer-empty">
+                    {#if isPersonalTask(task)}<Button
+                        variant="danger"
+                        onclick={() => {
+                          removalTask = task;
+                          removalMode = 'delete';
+                          removalOpen = true;
+                        }}>Excluir definitivamente</Button
+                      >{/if}
+                  </ContextMenu>
+                </li>
+              {/each}
+            </ul>{/each}
+          {#if visible.some((task) => !task.estimatedMinutes)}<p
+              class="list-note"
+            >
+              * Sem duração, conta 15 min.
+            </p>{/if}
+        {:else}<div class="organizer-empty">
             <Icon name="missions" size={30} />
             <h3>
               {filter === 'today'
@@ -1320,7 +1347,6 @@
   task={removalTask}
   mode={removalMode}
   onremoved={(mode) => {
-    selected = selected.filter((id) => id !== removalTask?.id);
     notice =
       mode === 'delete'
         ? 'Missão excluída definitivamente.'
@@ -1365,163 +1391,139 @@
     --rpg-engraving: #a7b2a740;
     --d05-heading: #ece4d0;
     --d05-label: var(--lmu-muted);
-    --d05-link: #d6e2db;
     --d05-border: var(--lmu-line);
-    --d05-surface-1: #061115f5;
-    --d05-surface-2: #0c1b1e;
     --d05-surface-3: #15272b;
   }
-  .missions-heading {
-    background:
-      linear-gradient(90deg, #061115 20%, #06111544 80%), var(--heading-art);
-    background-size: cover;
-    background-position:
-      center,
-      center 42%;
-    min-height: 72px;
-    padding: 8px 16px;
-    margin: 0 0 10px;
-    border-radius: 6px;
-    align-items: center;
-  }
-  .missions-heading h1 {
-    font: 500 2rem/1.05 var(--lmu-display);
-    color: var(--d05-heading);
-    margin: 0;
-  }
-  .missions-heading p {
-    font-size: 0.85rem;
-    color: #c5cfb9;
-    margin: 2px 0 0;
-  }
   .organizer-toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    margin: 0 0 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0 0 6px;
   }
-  .organizer-primary-controls {
+  .search-field {
+    flex: 0 1 250px;
     min-width: 0;
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
   }
-  .mission-session-tools {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin: 0;
-  }
-  .mission-session-tools {
-    font-size: 0.8rem;
-    color: var(--d05-label);
-  }
-  .organizer-compact-filters {
-    display: grid;
-    grid-template-columns: minmax(180px, 1.5fr) minmax(150px, 0.7fr) auto;
-    align-items: start;
-    gap: 10px;
-  }
-  .organizer-compact-filters label {
-    margin: 0;
-  }
-  .organizer-compact-filters input,
-  .organizer-compact-filters select {
+  .search-field input {
+    width: 100%;
     min-height: 38px;
-    font-size: 0.85rem;
-    padding: 7px 10px;
+    padding: 6px 12px;
+    border: 1px solid var(--lmu-control-line, #70868b);
+    border-radius: 8px;
+    background: #0b181b;
+    color: var(--lmu-text);
+    font: inherit;
+    font-size: 0.9375rem;
+  }
+  .group-by {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid #5f6f6466;
+    border-radius: 8px;
+    background: #071214b3;
+  }
+  .group-by button {
+    min-height: 36px;
+    padding: 0 11px;
+    border: 0;
     border-radius: 6px;
+    background: none;
+    color: #c3cfc2;
+    font: 600 0.8125rem var(--lmu-font);
+    cursor: pointer;
   }
-  .organizer-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+  .group-by button:hover {
+    color: var(--lmu-text);
   }
-  .organizer-filters label {
-    flex: 1;
-    min-width: 100px;
-    display: block;
+  .group-by [aria-pressed='true'] {
+    background: #2c463f;
+    color: var(--lmu-text);
+  }
+  .group-by button:focus-visible {
+    outline: 2px solid var(--lmu-focus, #b8e5dc);
+    outline-offset: 1px;
   }
   .extra-filters {
-    position: relative;
-    font-size: 0.8rem;
-    margin: 0;
+    font-size: 0.8125rem;
   }
   .extra-filters summary {
-    cursor: pointer;
-    color: var(--d05-label);
-    min-height: 38px;
     display: flex;
     align-items: center;
-    padding: 6px 10px;
-    border: 1px solid #736845;
+    min-height: 38px;
+    padding: 0 10px;
     border-radius: 6px;
+    color: var(--d05-label);
+    cursor: pointer;
   }
   .extra-filters[open] {
-    grid-column: 1/-1;
-    border: 1px solid #736845;
-    border-radius: 6px;
-    padding: 10px;
-    background: #102022;
+    flex-basis: 100%;
   }
-  .extra-filters[open] summary {
-    border: 0;
-    padding: 0;
-    min-height: 30px;
-  }
-  .extra-filters > label {
-    margin: 8px 0;
-    max-width: 400px;
-  }
-  .organizer-options {
+  .extra-fields {
     display: flex;
-    gap: 16px;
-    align-items: center;
     flex-wrap: wrap;
-    margin: 8px 0;
+    align-items: end;
+    gap: 10px 16px;
+    padding: 4px 10px 10px;
+    border-bottom: 1px solid var(--d05-border);
+  }
+  .extra-fields label {
+    margin: 0;
+  }
+  .extra-fields select {
+    min-height: 38px;
+    max-width: 100%;
+    padding: 6px 10px;
+    font-size: 0.875rem;
+    border-radius: 6px;
   }
   .organizer-list {
-    padding: 10px 12px;
     margin: 0 0 14px;
-    border-color: var(--d05-border);
   }
-  .organizer-list > :global(.rpg-trim) {
-    display: none;
-  }
-  .organizer-list h2 {
-    font: 500 1.45rem var(--lmu-display);
+  .organizer-list h2:not(.sr-only) {
+    margin: 10px 0 6px;
+    font: 600 1.5rem/1.2 var(--lmu-display);
     color: var(--d05-heading);
-    margin: 0 0 8px;
   }
   .organizer-list ul {
-    list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 5px;
+    list-style: none;
+  }
+  .area-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 33px;
+    margin-top: 8px;
+    border-bottom: 1px solid var(--lmu-line, #3b5047);
   }
   .area-group h3 {
-    font: 600 1rem var(--lmu-font);
-    color: var(--d05-heading);
-    margin: 6px 0 3px;
+    margin: 0;
+    font: 600 0.9375rem var(--lmu-font);
+    color: var(--lmu-text);
+    overflow-wrap: anywhere;
+  }
+  .area-group span {
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
+  }
+  .group-link {
+    margin-left: auto;
+    font-size: 0.8125rem;
+    color: var(--lmu-link, #d6e2db);
   }
   .mission-row {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    min-height: 64px;
-    border: 1px solid var(--d05-border);
-    border-radius: 6px;
-    background: var(--d05-surface-2);
     flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-height: 41px;
+    padding: 2px 0;
+    border-bottom: 1px solid #22343a;
   }
   .mission-row:hover {
-    background: var(--d05-surface-3);
+    background: #101f2399;
   }
   .mission-copy {
     flex: 1;
@@ -1530,7 +1532,7 @@
   }
   .mission-copy > a,
   .mission-copy > strong {
-    font: 600 1rem var(--lmu-font);
+    font: 600 1rem/1.35 var(--lmu-font);
     color: #f1ead4;
     text-decoration: none;
     overflow-wrap: anywhere;
@@ -1538,20 +1540,64 @@
   .mission-copy a:hover {
     text-decoration: underline;
   }
-  .mission-copy > small,
-  .mission-reward small {
-    display: block;
-    font-size: 0.78rem;
-    line-height: 1.45;
-    color: #b9c8bc;
-    margin-top: 3px;
+  .mission-copy small {
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
   }
-  .inline-progress {
+  .mission-row:not(.mission-task-row) .mission-copy small {
+    display: block;
+  }
+  .mission-task-row {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto auto 36px;
+    gap: 0 8px;
+    padding: 0;
+  }
+  .mission-task-row .mission-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    padding: 4px 0;
+  }
+  .mission-task-row .high {
+    color: var(--lmu-action, #e8ad57);
+    font-weight: 600;
+  }
+  .mission-task-row .stale {
+    color: #b9bfe8;
+  }
+  .mission-meta {
+    grid-column: 3;
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
-    font-size: 0.78rem;
-    margin-top: 4px;
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+    white-space: nowrap;
+  }
+  .mission-quick {
+    grid-column: 4;
+    display: flex;
+    gap: 4px;
+  }
+  .mission-quick :global(.lmu-button) {
+    min-height: 30px;
+    padding: 0 10px;
+  }
+  .mission-task-row > :global(.context-trigger) {
+    grid-column: 5;
+    justify-self: end;
+  }
+  .inline-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mission-copy > .inline-progress {
+    font-size: 0.8125rem;
+    font-weight: 400;
     color: var(--d05-label);
   }
   .inline-progress progress {
@@ -1559,48 +1605,78 @@
     height: 6px;
   }
   .mission-reward {
-    text-align: right;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     color: var(--rpg-gold);
     font-variant-numeric: lining-nums tabular-nums;
   }
+  .history-row .mission-reward {
+    text-align: right;
+  }
   .mission-check,
-  .mission-check-static,
-  .mission-selection {
+  .mission-check-static {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 36px;
-    flex: 0 0 32px;
-    border: 1px solid var(--d05-border);
-    border-radius: 4px;
-    background: #071418;
-    color: var(--d05-label);
-  }
-  .mission-selection input {
-    width: 20px;
-    height: 20px;
-    accent-color: #e0b45b;
+    width: 34px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    background: none;
   }
   .mission-check {
     cursor: pointer;
   }
-  .mission-check:hover {
-    background: var(--d05-surface-3);
-    color: var(--d05-heading);
+  .mission-check > :global(svg),
+  .mission-check-static.done > :global(svg) {
+    width: 20px;
+    height: 20px;
+    padding: 2px;
+    border: 2px solid var(--lmu-control-line, #70868b);
+    border-radius: 50%;
+    color: transparent;
   }
-  .mission-done .mission-copy > a {
-    color: #b9c9bd;
+  .mission-check:hover > :global(svg),
+  .mission-check:focus-visible > :global(svg) {
+    border-color: var(--lmu-positive, #7bc4b1);
+    color: var(--lmu-positive, #7bc4b1);
+  }
+  .mission-check-static.done > :global(svg) {
+    border-color: var(--lmu-positive, #7bc4b1);
+    background: var(--lmu-positive, #7bc4b1);
+    color: var(--lmu-bg, #071114);
+  }
+  .mission-check-static > span {
+    color: var(--lmu-muted);
+  }
+  .mission-done .mission-copy > .mission-title {
+    color: var(--lmu-muted);
+    text-decoration: line-through;
   }
   .reversed {
     opacity: 0.75;
   }
   .mission-occurrences {
-    font-size: 0.78rem;
-    padding-top: 4px;
+    font-size: 0.8125rem;
+  }
+  .mission-occurrences summary {
+    min-height: 24px;
+    padding: 0;
+    cursor: pointer;
   }
   .mission-occurrences a {
     display: block;
+  }
+  .mission-copy > .session-membership {
+    padding: 0 6px;
+    border: 1px solid var(--d05-border);
+    border-radius: 5px;
+    font: 500 0.8125rem/1.5 var(--lmu-font);
+    color: var(--d05-label);
+  }
+  .list-note,
+  .result-context {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
   }
   .organizer-empty {
     padding: 24px 12px;
@@ -1610,106 +1686,13 @@
   .organizer-empty h3 {
     font-family: var(--lmu-display);
   }
-  @media (max-width: 900px) {
-    .missions-heading {
-      min-height: 118px;
-      padding: 12px 10px;
-    }
-    .missions-heading h1 {
-      font-size: 2.1rem;
-    }
-  }
-  @media (max-width: 600px) {
-    .missions-heading {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 6px;
-    }
-    .missions-heading > div {
-      min-width: 0;
-    }
-    .missions-heading h1 {
-      font-size: 1.9rem;
-    }
-    .missions-heading p {
-      font-size: 0.78rem;
-    }
-    .organizer-primary-controls {
-      gap: 8px;
-    }
-    .missions-organizer :global(.organizer-tabs) {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      width: 100%;
-    }
-    .missions-organizer :global(.organizer-tabs .lmu-tab) {
-      flex: 0 0 auto;
-      padding: 5px 9px;
-      font-size: 0.85rem;
-    }
-    .missions-organizer :global(.organizer-tabs small) {
-      display: none;
-    }
-    .organizer-compact-filters {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 8px;
-    }
-    .search-field {
-      grid-column: 1/-1;
-    }
-    .organizer-list {
-      padding: 8px;
-    }
-    .mission-row {
-      gap: 7px;
-      padding: 8px;
-    }
-    .mission-copy {
-      flex-basis: calc(100% - 120px);
-    }
-    .mission-reward {
-      margin-left: 78px;
-      display: flex;
-      gap: 8px;
-      font-size: 0.78rem;
-      align-items: center;
-    }
-    .mission-reward small {
-      margin: 0;
-    }
-    .mission-copy > a {
-      font-size: 1.1rem;
-    }
-    .mission-check,
-    .mission-check-static,
-    .mission-selection {
-      width: 28px;
-      flex-basis: 28px;
-    }
-  }
-
-  .workspace-navigation {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    justify-content: space-between;
-    margin: 0 0 18px;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--d05-border);
-  }
-  .missions-organizer :global(.workspace-tabs) {
-    flex: 1;
-  }
   .history-period {
     display: flex;
     align-items: end;
     flex-wrap: wrap;
     gap: 12px;
-    padding: 14px 16px;
-    background: #0d2021;
-    border: 1px solid var(--d05-border);
-    border-radius: 8px;
-    margin-bottom: 12px;
+    padding: 10px 0 12px;
+    border-bottom: 1px solid var(--d05-border);
   }
   .history-period > div {
     flex: 1;
@@ -1747,106 +1730,6 @@
     outline: 2px solid #e9c16d;
     outline-offset: 2px;
   }
-  .result-context {
-    font-size: 0.77rem;
-    color: #a9bcae;
-    margin: 0 0 8px;
-  }
-  .mission-copy > .session-membership {
-    display: inline-block;
-    font: 500 0.76rem/1.4 var(--lmu-font);
-    color: var(--d05-label);
-    border: 1px solid var(--d05-border);
-    border-radius: 5px;
-    padding: 2px 6px;
-    margin: 4px 0;
-  }
-  /* Cinco abas com ícone ao lado só cabem a partir daqui (com o trilho). */
-  @media (max-width: 1000px) {
-    .workspace-navigation {
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .missions-organizer :global(.workspace-tabs) {
-      flex-basis: 100%;
-    }
-    .missions-organizer :global(.workspace-tabs .lmu-tab) {
-      flex-direction: column;
-      gap: 2px;
-      padding: 5px 3px;
-      font-size: 0.8rem;
-      white-space: nowrap;
-    }
-  }
-  @media (max-width: 600px) {
-    .history-period {
-      padding: 12px;
-      gap: 8px;
-    }
-    .history-period > div {
-      flex-basis: 100%;
-    }
-    .history-period label {
-      flex: 1 1 140px;
-      min-width: 0;
-    }
-    .mission-row {
-      gap: 7px;
-      padding: 9px 7px;
-    }
-    .mission-copy > a,
-    .mission-copy > strong {
-      font-size: 1.06rem;
-    }
-  }
-
-  @media (max-width: 600px) {
-    .mission-task-row {
-      display: grid;
-      grid-template-columns: 28px 28px minmax(0, 1fr) 36px;
-      gap: 3px 7px;
-    }
-    .mission-task-row > .mission-copy {
-      grid-column: 3;
-    }
-    .mission-task-row > .mission-reward {
-      grid-column: 3;
-      grid-row: 2;
-      margin: 0;
-      justify-self: start;
-    }
-    .mission-task-row > :global(.context-trigger) {
-      grid-column: 4;
-      grid-row: 1/3;
-    }
-    .missions-organizer :global(.organizer-tabs small) {
-      display: inline;
-    }
-  }
-
-  .mission-check :global(svg) {
-    opacity: 0;
-  }
-  .mission-check:hover :global(svg),
-  .mission-check:focus-visible :global(svg) {
-    opacity: 1;
-  }
-
-  .workspace-navigation {
-    margin-bottom: 12px;
-    padding-bottom: 10px;
-  }
-  .organizer-toolbar {
-    gap: 8px;
-  }
-  .organizer-toolbar > :global(.lmu-button) {
-    justify-self: start;
-    min-height: 28px;
-    padding: 3px 8px;
-    font-size: 0.75rem;
-  }
-
   .completion-feedback {
     position: fixed;
     bottom: 22px;
@@ -1884,7 +1767,80 @@
     min-height: 36px;
     cursor: pointer;
   }
+  /* Celular: título na primeira linha; área, duração e dia na segunda. */
   @media (max-width: 760px) {
+    .search-field {
+      flex-basis: 100%;
+    }
+    .search-field input,
+    .extra-filters summary,
+    .extra-fields select {
+      min-height: 44px;
+    }
+    .group-by button {
+      min-height: 40px;
+    }
+    .extra-filters summary {
+      padding: 0 4px;
+    }
+    .extra-fields {
+      padding: 4px 0 10px;
+    }
+    .mission-task-row {
+      grid-template-columns: 40px minmax(0, 1fr) auto 44px;
+      gap: 0 4px;
+      min-height: 54px;
+      padding: 4px 0;
+    }
+    .mission-task-row > .mission-check,
+    .mission-task-row > .mission-check-static {
+      grid-row: 1/3;
+      width: 40px;
+      height: 46px;
+    }
+    .mission-task-row > .mission-copy {
+      grid-column: 2/4;
+      grid-row: 1;
+      padding: 0;
+    }
+    .mission-task-row .extra {
+      display: none;
+    }
+    .repeat {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .mission-task-row > .mission-meta {
+      grid-column: 2;
+      grid-row: 2;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      white-space: normal;
+    }
+    .mission-task-row > .mission-quick {
+      grid-column: 3;
+      grid-row: 2;
+    }
+    .mission-quick :global(.lmu-button) {
+      min-height: 40px;
+    }
+    .mission-task-row > :global(.context-trigger) {
+      grid-column: 4;
+      grid-row: 1/3;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .history-period > div {
+      flex-basis: 100%;
+    }
+    .history-period label {
+      flex: 1 1 140px;
+      min-width: 0;
+    }
     .completion-feedback {
       bottom: 85px;
       right: 12px;

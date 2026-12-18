@@ -3,6 +3,7 @@ import { legacySession } from './legacy-session';
 import { registerPart } from './execution';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { routineMenu } from './views';
 const day = '2026-11-02';
 async function seed(page: Page, rollover = false) {
   await page.clock.install({
@@ -232,7 +233,7 @@ test('pulo reversível e dias individuais funcionam na rotina', async ({
   const card = page
     .locator('.routine-card')
     .filter({ hasText: 'Rotina Origem' });
-  await card.getByText('Missões vigentes', { exact: true }).click();
+  await routineMenu(card, 'Missões vigentes');
   await card.getByRole('button', { name: 'Pular missão', exact: true }).click();
   await expect(
     card.getByRole('button', { name: 'Desfazer pulo', exact: true }),
@@ -242,13 +243,11 @@ test('pulo reversível e dias individuais funcionam na rotina', async ({
   await page.goto('/');
   await expect(page.locator('.daily-summary')).toContainText('0 de 2 missões');
   await page.goto('/missoes?view=routines');
-  await card.getByText('Missões vigentes', { exact: true }).click();
+  await routineMenu(card, 'Missões vigentes');
   await card
     .getByRole('button', { name: 'Desfazer pulo', exact: true })
     .click();
-  await card
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await card.locator('.routine-name').click();
   const entry = page.locator('.routine-sequence > li');
   await entry
     .getByRole('checkbox', { name: /^Usar dias personalizados/ })
@@ -265,9 +264,7 @@ test('pulo reversível e dias individuais funcionam na rotina', async ({
     (await state(page)).tasks.find((task) => task.id === 102).recurrence.days,
   ).toEqual([2, 4]);
   await page.reload();
-  await card
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await card.locator('.routine-name').click();
   await expect(
     entry.getByRole('checkbox', { name: 'Ter', exact: true }),
   ).toBeChecked();
@@ -325,9 +322,7 @@ test('mescla rotinas preservando dias e mantém a configuração individual apó
   const source = page
     .locator('.routine-card')
     .filter({ hasText: 'Rotina Origem' });
-  await source
-    .getByRole('button', { name: 'Mesclar rotina', exact: true })
-    .click();
+  await routineMenu(source, 'Mesclar rotina');
   const dialog = page.getByRole('dialog', {
     name: 'Mesclar rotinas',
     exact: true,
@@ -349,7 +344,7 @@ test('mescla rotinas preservando dias e mantém a configuração individual apó
   await page
     .locator('.routine-card')
     .filter({ hasText: 'Rotina Destino' })
-    .getByRole('button', { name: 'Editar rotina', exact: true })
+    .locator('.routine-name')
     .click();
   await expect(
     page

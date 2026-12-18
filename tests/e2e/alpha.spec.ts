@@ -382,7 +382,9 @@ test('plano e fixação são explícitos; navegação secundária preserva acess
   const url = await create(page, 'Escolher meu dia');
   await page.goto('/missoes');
   await page.getByRole('tab', { name: 'Todas', exact: true }).click();
-  await page.getByText('⋯', { exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Ações para Escolher meu dia', exact: true })
+    .click();
   await page
     .getByRole('button', { name: 'Mover para Sem dia', exact: true })
     .click();
@@ -401,7 +403,9 @@ test('plano e fixação são explícitos; navegação secundária preserva acess
   ).toBeVisible();
   await page.reload();
   await page.getByRole('tab', { name: 'Todas', exact: true }).click();
-  await page.getByText('⋯', { exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Ações para Escolher meu dia', exact: true })
+    .click();
   await expect(
     page.getByRole('button', { name: 'Desafixar', exact: true }),
   ).toBeVisible();

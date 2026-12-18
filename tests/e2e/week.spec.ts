@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openCapture } from './capture';
 
 // Segunda, 16 de novembro de 2026.
 const TODAY = '2026-11-16';
@@ -75,7 +76,7 @@ async function seed(page: Page) {
   );
   await page.goto('/missoes?view=agenda');
   await expect(
-    page.getByRole('heading', { name: 'Próximos 7 dias' }),
+    page.getByRole('heading', { name: 'Semana', level: 1 }),
   ).toBeVisible();
 }
 
@@ -98,27 +99,65 @@ test('Semana mostra sete dias, soma a carga de cada um e recolhe recorrentes', a
 }) => {
   await seed(page);
   await expect(page.getByText('16 a 22 de novembro')).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Semana' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(
+    page
+      .getByRole('link', { name: 'Semana', exact: true })
+      .filter({ visible: true }),
+  ).toHaveAttribute('aria-current', 'page');
   const tomorrow = await day(page, 'Amanhã');
   await expect(tomorrow).toContainText('1h30 planejadas · 3 atividades');
   await expect(tomorrow.getByRole('listitem')).toHaveText([
-    /09:00\s*Reunião de equipe\s*1 h/,
-    /sem hora\s*Responder contador\s*15 min\*/,
+    /Reunião de equipe\s*09:00\s*1 h/,
+    /Responder contador\s*15 min\*/,
   ]);
   // A caixa de entrada não entra na Semana.
   await expect(
     page.locator('.week').getByText('Comprar presente da Ana'),
   ).toHaveCount(0);
-  await expect(page.getByText('1 na caixa')).toBeVisible();
+  const undated = page.getByRole('button', { name: /^Mostrar Sem dia/ });
+  await expect(undated).toHaveAccessibleName('Mostrar Sem dia, 1 na caixa');
 
   const today = await day(page, 'Hoje');
   await expect(today).toContainText('1 recorrente');
   await expect(today.getByText('Meditar')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mostrar rotinas' }).click();
   await expect(today.getByText('Meditar')).toBeVisible();
+  // O Sem dia abre ao lado dos dias, só quando pedido.
+  await undated.click();
+  await expect(
+    page
+      .getByRole('region', { name: 'Sem dia', exact: true })
+      .getByRole('listitem'),
+  ).toHaveText([/Comprar presente da Ana\s*sem duração/]);
+  await page
+    .getByRole('button', { name: 'Escolher dia para Comprar presente da Ana' })
+    .click();
+  await page.getByRole('button', { name: /^Sexta, 20 nov\./ }).click();
+  const friday = await day(page, 'Sexta, 20 nov.');
+  await expect(friday.getByText('Comprar presente da Ana')).toBeVisible();
+  await expect(undated).toHaveAccessibleName('Mostrar Sem dia, 0 na caixa');
+});
+
+test('adicionar neste dia abre a janela com o dia escolhido', async ({
+  page,
+}) => {
+  await seed(page);
+  const friday = await day(page, 'Sexta, 20 nov.');
+  await friday.getByRole('button', { name: /^Opções de Sexta/ }).click();
+  await page.getByRole('button', { name: 'Adicionar neste dia' }).click();
+  const window = page.getByRole('dialog', { name: 'Adicionar missão' });
+  await window.getByRole('textbox').fill('Regar as plantas');
+  await expect(window.locator('.capture-preview')).toContainText(
+    'Vai para: Sexta, 20 nov.',
+  );
+  await window.getByRole('textbox').press('Enter');
+  await expect(window.locator('.capture-notice')).toContainText('Adicionada');
+  await page.keyboard.press('Escape');
+  await expect(friday.getByText('Regar as plantas')).toBeVisible();
+  // O pedido vale uma vez: a próxima abertura volta a hoje.
+  const { field, preview } = await openCapture(page);
+  await field.fill('Outra coisa');
+  await expect(preview).toContainText('Vai para: Hoje');
 });
 
 test('mover pelo ⋯, voltar para Sem dia e reordenar', async ({ page }) => {
@@ -141,7 +180,9 @@ test('mover pelo ⋯, voltar para Sem dia e reordenar', async ({ page }) => {
   await expect(
     page.getByRole('status').filter({ hasText: 'voltou' }),
   ).toHaveText('Consertar a torneira voltou para a Caixa de entrada.');
-  await expect(page.getByText('2 na caixa')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Mostrar Sem dia, 2 na caixa' }),
+  ).toBeVisible();
 
   const tomorrow = await day(page, 'Amanhã');
   if (test.info().project.name === 'mobile') {
@@ -210,14 +251,13 @@ test('teclado e arrastar mudam o dia no desktop', async ({ page }) => {
 test('abrir um dia leva à visão de dia e volta à semana', async ({ page }) => {
   await seed(page);
   const tomorrow = await day(page, 'Amanhã');
-  await tomorrow
-    .getByRole('link', { name: /^(Ter 17|Abrir o dia →)$/ })
-    .click();
+  await tomorrow.getByRole('button', { name: 'Opções de Amanhã' }).click();
+  await tomorrow.getByRole('link', { name: 'Abrir o dia' }).click();
   await expect(page).toHaveURL(/mode=day&date=2026-11-17/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dia');
   await expect(page.getByLabel('Data da agenda')).toHaveValue('2026-11-17');
   await page.getByRole('button', { name: 'Ver a semana' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Próximos 7 dias' }),
+    page.getByRole('heading', { name: 'Semana', level: 1 }),
   ).toBeVisible();
 });

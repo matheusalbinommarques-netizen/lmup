@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { openMissionTool } from './views';
 
 /**
  * Lote 5c: a selection opens the execution screen with its own queue and no
@@ -8,9 +9,7 @@ export async function selectToExecute(
   page: Page,
   titles: string[],
 ): Promise<string[]> {
-  await page
-    .getByRole('button', { name: 'Selecionar para executar', exact: true })
-    .click();
+  await openMissionTool(page, 'Selecionar para executar');
   const selector = page.getByRole('dialog', {
     name: 'Executar uma seleção',
     exact: true,

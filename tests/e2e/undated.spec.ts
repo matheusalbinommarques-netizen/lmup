@@ -83,7 +83,9 @@ test('Sem dia separa a caixa de entrada do algum dia e fica fora do Hoje', async
   await page.goto('/missoes?view=semdia');
   const inbox = page.getByRole('region', { name: 'Caixa de entrada' });
   const someday = page.getByRole('region', { name: 'Algum dia' });
-  await expect(page.getByRole('tab', { name: /Sem dia/ })).toContainText('3');
+  await expect(page.locator('.list-heading')).toContainText(
+    '2 na caixa · 1 em Algum dia',
+  );
   await expect(inbox.getByRole('listitem')).toHaveCount(2);
   await expect(
     inbox.getByRole('listitem').filter({ hasText: 'Pesquisar plano de saúde' }),
@@ -98,17 +100,16 @@ test('captura mostra o destino antes de confirmar e grava nele', async ({
 }) => {
   await seed(page);
   await page.goto('/missoes?view=semdia');
-  const field = page.getByLabel('Capturar uma missão');
+  // Lote 6D-3: a tela não tem campo próprio; a janela de adicionar já abre
+  // com a caixa como destino.
+  await expect(page.locator('main .capture')).toHaveCount(0);
+  const { area, field, preview, notice } = await openCapture(page);
   await field.fill('Ligar para o seguro 30min sex');
-  const form = page.locator('main');
-  const preview = form.locator('.capture-preview');
   await expect(preview).toContainText('Vai para: Sexta, 20 nov.');
-  await expect(preview).toContainText('Ligar para o seguro');
   await expect(preview).toContainText('30 min');
-  await form.getByRole('button', { name: 'Adicionar', exact: true }).click();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Adicionada' }),
-  ).toContainText('Sexta, 20 nov.');
+  await area.getByRole('button', { name: 'Adicionar missão' }).click();
+  await expect(notice).toContainText('Ligar para o seguro');
+  await expect(notice).toContainText('Sexta, 20 nov.');
   await expect(field).toHaveValue('');
   // Foi para um dia: não aparece na caixa.
   const inbox = page.getByRole('region', { name: 'Caixa de entrada' });

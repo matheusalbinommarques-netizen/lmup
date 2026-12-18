@@ -13,7 +13,6 @@
   import { dateKey } from '$services/rewardService';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Button from '$lib/ui/Button.svelte';
-  import CaptureField from './CaptureField.svelte';
   import DayPicker from './DayPicker.svelte';
   import UndoNotice from './UndoNotice.svelte';
   import { newPlanId, type PlanUndo } from './planUndo';
@@ -76,7 +75,6 @@
 </script>
 
 <div class="undated">
-  <CaptureField />
   {#if error}<p role="alert" class="undated-error">{error}</p>{/if}
   <UndoNotice
     class="undated-notice"
@@ -130,7 +128,7 @@
               </div>
             </li>{/each}
         </ul>{:else}<p class="undated-empty">
-          Caixa vazia. O que você capturar sem dia aparece aqui, até você
+          Caixa vazia. O que você adicionar sem dia aparece aqui, até você
           decidir quando fazer.
         </p>{/if}
       <p class="undated-hint">
@@ -180,7 +178,7 @@
               : `Ver as ${view.someday.length} →`}</Button
           >{/if}
       {:else}<p class="undated-empty">
-          Nada por aqui. Escreva “algum dia” na captura para guardar uma ideia
+          Nada por aqui. Escreva “algum dia” ao adicionar para guardar uma ideia
           sem prazo.
         </p>{/if}
     </section>
@@ -314,10 +312,12 @@
     margin: 0;
     color: var(--lmu-positive, #7bc4b1);
   }
-  @media (max-width: 900px) {
+  @media (max-width: 1180px) {
     .undated-columns {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+  @media (max-width: 900px) {
     .inbox-actions {
       flex-wrap: wrap;
     }

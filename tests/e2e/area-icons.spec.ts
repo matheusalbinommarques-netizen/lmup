@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { openMissionTool, openPlan } from './views';
 
 async function seedLegacy(page: Page) {
   await page.clock.setFixedTime(new Date('2026-11-02T15:00:00-03:00'));
@@ -100,7 +101,7 @@ async function assertIcon(page: Page, title: string, key: string) {
   );
 }
 async function manage(page: Page) {
-  await page.getByRole('tab', { name: 'Áreas', exact: true }).click();
+  await openMissionTool(page, 'Áreas');
   return page.getByRole('region', { name: 'Gerenciar áreas', exact: true });
 }
 
@@ -134,7 +135,7 @@ test('adoção e conflitos preservam dados e ícones da área atualizam Lista, H
   await edit.getByText('Ícone da área', { exact: true }).click();
   await edit.getByRole('button', { name: 'Exercício', exact: true }).click();
   await edit.getByRole('button', { name: 'Salvar área', exact: true }).click();
-  await page.getByRole('tab', { name: 'Lista', exact: true }).click();
+  await openPlan(page, 'Missões');
   await assertIcon(page, 'Ler um capítulo', '/exercicio/');
   await assertIcon(page, 'Revisar anotações', '/exercicio/');
   await expect(
@@ -195,7 +196,7 @@ test('editor configura conflitos; criação e edição herdam área sem sobrescr
       fullPage: true,
     });
   }
-  await page.getByRole('tab', { name: 'Lista', exact: true }).click();
+  await openPlan(page, 'Missões');
   await page.getByRole('button', { name: 'Nova missão', exact: true }).click();
   const form = page.getByRole('dialog', {
     name: 'Uma nova missão',

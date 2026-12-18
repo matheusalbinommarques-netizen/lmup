@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPlan } from './views';
 
 async function openNew(page: import('@playwright/test').Page) {
   const trigger = page
@@ -55,7 +56,7 @@ test('descartar a missão dentro do editor de rotina mantém a rotina aberta', a
   page,
 }) => {
   await page.goto('/missoes');
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   const routine = page.locator('.routine-form');
   await routine.getByLabel('Nome da rotina', { exact: true }).fill('Noite');

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { investigate, resolveInvestigation, worldData } from './world-flow';
 import { conclude } from './execution';
+import { openPlan } from './views';
 
 // E01 protects the playable Oásis investigation. These checks are deliberately
 // scoped to current content; they do not certify unwritten future chapters.
@@ -162,7 +163,7 @@ test('E01: produtividade funciona sem visitar o Mundo nem depender de sua inicia
   await form.getByRole('button', { name: 'Criar missão', exact: true }).click();
   await expect(form).not.toBeVisible();
 
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   const routine = page.locator('.routine-form');
   await routine
@@ -184,7 +185,7 @@ test('E01: produtividade funciona sem visitar o Mundo nem depender de sua inicia
 
   await page
     .locator('.routine-card')
-    .getByText('Mais ações', { exact: true })
+    .getByRole('button', { name: /^Opções de / })
     .click();
   await page
     .getByRole('button', { name: 'Executar rotina', exact: true })

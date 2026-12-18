@@ -2,6 +2,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { legacySession } from './legacy-session';
+import { openPlan } from './views';
 
 async function capture(page: Page, name: string) {
   const folder = process.env.LMU_CONTROLS_CAPTURE_DIR;
@@ -155,7 +156,7 @@ test('formulário alinha áreas e passos, permite digitar horário e organiza gr
   ).toBeVisible();
   await expect(page.locator('.timeline')).toContainText('08:30');
   await capture(page, 'agenda');
-  await page.getByRole('tab', { name: 'Lista', exact: true }).click();
+  await openPlan(page, 'Missões');
   await page
     .getByRole('button', { name: 'Ações para Respirar com calma', exact: true })
     .click();
@@ -207,9 +208,7 @@ test('horário da missão nova na rotina é editável, herdado na sequência e p
     .click();
   await expect(routine).not.toBeVisible();
   await page.reload();
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(time).toHaveValue('12:30');
 });
 
@@ -263,7 +262,7 @@ test('editor aproveita o espaço e altera o horário da rotina pela Lista sem pe
   const create = await newMission(page, 'Alongar');
   await create.getByLabel('Esforço desta missão').selectOption('micro');
   await save(create);
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   const routine = page.locator('.routine-form');
   await routine
@@ -321,9 +320,7 @@ test('editor aproveita o espaço e altera o horário da rotina pela Lista sem pe
     page.locator('.mission-row').filter({ hasText: 'Alongar' }),
   ).toContainText('14:45');
   await page.goto('/missoes?view=routines');
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(
     routine.getByLabel('Horário de Alongar', { exact: true }),
   ).toHaveValue('14:45');

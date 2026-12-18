@@ -19,7 +19,7 @@ test('primeiro acesso cria perfil; duas abas não duplicam conclusão; estorno p
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/arquivo/missoes');
   await expect(
-    page.getByRole('heading', { name: 'Lista de Missões', exact: true }),
+    page.getByRole('heading', { name: 'Missões', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Nova missão' }).click();
   await page.getByLabel('O que você quer fazer?').fill('Missão concorrente');

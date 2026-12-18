@@ -8,6 +8,7 @@ import {
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { confirmBackupImport } from './backup-ui';
+import { openMissionTool } from './views';
 
 test.beforeEach(async ({ page }, info) => {
   if (info.project.name === 'desktop')
@@ -114,7 +115,7 @@ test('áreas no cadastro, edição, exclusão com transferência e criação ape
     page.getByText('Pessoal · Sem repetição', { exact: false }),
   ).toBeVisible();
   await page.goto('/missoes');
-  await page.getByRole('tab', { name: 'Áreas', exact: true }).click();
+  await openMissionTool(page, 'Áreas');
   areas = page.getByRole('region', { name: 'Gerenciar áreas', exact: true });
   await areas.getByRole('button', { name: 'Editar Casa', exact: true }).click();
   await areas.getByLabel('Novo nome de Casa').fill('Meu lar');
@@ -360,11 +361,10 @@ test('hoje, amanhã, outra data e dias da semana mostram agenda real em desktop 
   await page
     .getByRole('button', { name: 'Limpar filtros', exact: true })
     .click();
-  if (!(await page.getByLabel('Agrupar por área').isVisible()))
-    await page.getByText('Mais filtros', { exact: false }).click();
   await page
-    .getByRole('checkbox', { name: 'Agrupar por área', exact: true })
-    .check();
+    .getByRole('group', { name: 'Agrupar por' })
+    .getByRole('button', { name: 'Área', exact: true })
+    .click();
   await expect(
     list.getByRole('heading', { name: 'Geral', exact: true }),
   ).toBeVisible();

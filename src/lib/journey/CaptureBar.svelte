@@ -12,6 +12,8 @@
   import Dialog from '$lib/ui/Dialog.svelte';
   import CaptureField from './CaptureField.svelte';
   import QuickCreate from './QuickCreate.svelte';
+  import { captureRequest } from './captureRequest';
+  import type { CaptureFallback } from '$services/capture';
   let { sheet = $bindable(false) }: { sheet?: boolean } = $props();
   let form = $state<CaptureField>();
   let project = $state.raw<HeroProject | null>(null);
@@ -41,6 +43,26 @@
   });
   $effect(() => {
     if (sheet) form?.focus();
+  });
+
+  // Destino da frase sem dia: o que a tela pediu ("Adicionar neste dia"), a
+  // caixa em Sem dia e hoje no resto.
+  let asked = $state<CaptureFallback | null>(null);
+  const fallback = $derived(
+    asked ??
+      (page.url.pathname === '/missoes' &&
+      page.url.searchParams.get('view') === 'semdia'
+        ? 'inbox'
+        : 'today'),
+  );
+  $effect(() => {
+    if (!$captureRequest) return;
+    asked = $captureRequest;
+    $captureRequest = null;
+    sheet = true;
+  });
+  $effect(() => {
+    if (!sheet && !$captureRequest) asked = null;
   });
 
   // Formulário completo, com o que já foi escrito; lê os dados só ao abrir.
@@ -97,8 +119,7 @@
 <Dialog bind:open={sheet} title="Adicionar missão" sheet>
   {#if sheet}<CaptureField
       bind:this={form}
-      bar
-      fallback="today"
+      {fallback}
       label="O que precisa ser feito"
       placeholder="Pagar a luz amanhã 15min"
       project={within}

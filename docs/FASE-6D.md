@@ -2,7 +2,7 @@
 
 Última etapa antes do RPG (Fase 7, que continua adiada). Reúne a reconciliação da auditoria, as medições que faltavam e a reorganização da interface.
 
-**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). O autor aprovou a prévia refinada da B, sem a busca global, e o **6D-2** (seção 4.3) está pronto para a prévia no app real.
+**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). O autor aprovou a prévia refinada da B, sem a busca global, e o **6D-2** (seção 4.3) foi publicado em 17/12 (#151 e #152, versão 76b28fde28ff237f). O **6D-3** (seção 4.4) está pronto para a prévia no app real.
 
 Base: commit f556912, versão publicada 85d8c407a48024bb, dados sintéticos (perfil S2, camada Desligada, salvo indicação).
 
@@ -182,14 +182,39 @@ A diferença para o alvo no Hoje vem de dados reais na tela (aviso de carga, leg
 
 Testes: tipos e ESLint sem erro; Vitest 1.111 de 1.111; E2E 662 aprovados e 8 pulados de propósito, em desktop e em 390 px. No PWA, 48 de 50 passaram; os 2 restantes, um único teste nos dois projetos, procuravam a pintura pelo texto alternativo e, ajustados, passaram. O axe não acusou falha em 17 telas, 3 perfis e nos diálogos; nenhuma tela transborda em 320 px com texto a 200%. Vinte specs foram ajustadas às mudanças pretendidas (saudação fora do título, campo único no topo, repetições juntas, destinos novos), sem afrouxar limite. `navigation-capture.spec.ts` é nova.
 
+### 4.4 O que o 6D-3 entrega
+
+Semana, Missões, Sem dia e Rotinas no desenho da B. Schema, backup, regras, economia e RPG não mudam; todos os endereços continuam abrindo.
+
+- **Cabeçalho comum** (`ListHeading.svelte`): título, uma linha com os números da tela, ações à direita e a pintura apagada atrás, numa faixa baixa. As abas "Lista, Sem dia, Semana, Rotinas, Áreas" saíram: Semana, Missões e Rotinas já têm link próprio. Sem dia, Áreas, Sessões ativas, Selecionar para executar, Histórico e Arquivadas ficam no ⋯ de Missões, e cada tela traz a volta "‹ Missões".
+- **Semana** (`WeekPlanner.svelte`): a linha do título diz o total, o tempo disponível e quantos dias passam. Cada dia mostra a barra, a conta e "passa 3h22", que abre "Ver o que pode sair". Abrir o dia, mudar o tempo e "Adicionar neste dia" ficam no ⋯ do dia. O Sem dia abre como uma coluna ao lado, só quando pedido, e todas as missões da caixa podem ser arrastadas (antes, só as primeiras). As metas da semana ocupam uma linha cada. Rotinas e recorrentes aparecem num resumo no fim do dia. As colunas seguem a largura: sete, quatro ou uma lista.
+- **Missões** (`Missions.svelte`): linhas de 41 px, com área, hora e duração à direita, agrupadas por dia, área ou projeto. Área passou para "Mais filtros", que avisa quando há filtro ativo. Missão sem dia tem "Hoje" e "Dia" na própria linha.
+- **Sem dia** (`Undated.svelte`): o campo próprio saiu. O botão de adicionar, aberto nessa tela, já propõe Sem dia.
+- **Rotinas** (`ProductivityWorkspace.svelte`): uma linha por rotina, com atividades, dias, hora de começo, "feita em 4 semanas" e o objetivo a que serve. A conta é a mesma de Objetivos (`routineTally.ts`). Editar, executar, missões vigentes, pausar, mesclar e arquivar ficam no ⋯. As arquivadas ficam recolhidas no fim.
+
+Medido no app real, com os dados da prévia (perfil S2). "Antes" é a versão anterior ao 6D-2:
+
+| Medida                                             | Antes     | 6D-3      | Alvo da prévia |
+| -------------------------------------------------- | --------- | --------- | -------------- |
+| Missões inteiras na primeira tela: 1.440 × 900     | 7         | 17        | 16             |
+| Idem, 1.000 px                                     | 5         | 13        | 12             |
+| Idem, celular 390 × 844                            | 1         | 8         | 8              |
+| Rotinas inteiras, de 5: 1.440 / 1.000 px / celular | 1 / 3 / 1 | 5 / 5 / 4 | 5 / 5 / 5      |
+| Semana, altura do primeiro item no desktop (px)    | 988       | 246       | 284            |
+| Idem, celular (px)                                 | 1.284     | 360       | 289            |
+
+No celular, a Semana fica acima do alvo porque as metas da semana e "Metas da semana seguinte" vêm antes dos dias, e a quinta rotina aparece cortada, porque o vínculo com o objetivo mantém alvo de toque de 44 px.
+
+Testes: tipos e ESLint sem erro; Vitest 1.115 de 1.115; PWA 50 de 50. A suíte E2E completa, em desktop e 390 px, teve 662 aprovados, 8 pulados de propósito e 6 falhas. Quatro vinham de dois testes que procuravam botões do desenho antigo; foram ajustados, e o da escala de botões ganhou a revisão semanal, onde o botão grande ainda existe. O teste de leitura parou numa espera com a máquina carregada e, repetido, achou um número de 11,2 px na Semana do celular, corrigido no app. A cópia em pasta falhou uma vez, também sob carga, e passou isolada (seção 2.1). O axe não acusou falha em 46 estados (telas, menus, editor e três perfis), e nenhuma tela do lote transborda de 320 a 1.440 px, nem em 320 px com texto a 200%. As demais specs ajustadas trocaram as abas pela navegação, sem afrouxar limite. `plan-lists.spec.ts`, `views.ts` e `routineTally.test.ts` são novos.
+
 ## 5. Ordem dos lotes
 
 | Lote     | Conteúdo                                                   | Situação                  |
 | -------- | ---------------------------------------------------------- | ------------------------- |
 | **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Publicado (#150)          |
-| **6D-2** | Peças comuns, navegação, captura e Hoje                    | Prévia pronta (seção 4.3) |
-| **6D-3** | Semana, Missões e Rotinas                                  | Depois do 6D-2            |
-| **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-2            |
+| **6D-2** | Peças comuns, navegação, captura e Hoje                    | Publicado (#151, #152)    |
+| **6D-3** | Semana, Missões, Sem dia e Rotinas                         | Prévia pronta (seção 4.4) |
+| **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-3            |
 
 Correção e reorganização ficam em PRs independentes. Cada lote fecha com prévia em desktop e 390 px. Todos os endereços atuais continuam abrindo.
 
