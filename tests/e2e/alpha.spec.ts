@@ -388,6 +388,8 @@ test('plano e fixação são explícitos; navegação secundária preserva acess
   await page
     .getByRole('button', { name: 'Mover para Sem dia', exact: true })
     .click();
+  // A linha muda de grupo (6D-3) e o menu dela é refeito junto.
+  await expect(page.locator('.area-group h3')).toHaveText([/^Sem dia/]);
   await page
     .getByRole('button', { name: 'Ações para Escolher meu dia', exact: true })
     .click();
