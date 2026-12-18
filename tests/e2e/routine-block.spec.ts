@@ -218,7 +218,7 @@ test('Salvar como rotina abre o editor com as missões da sessão, sem horário'
   await expect(form).not.toBeVisible();
   await expect(
     page.locator('.routine-card').filter({ hasText: 'Manhã' }),
-  ).toContainText('2 atividades');
+  ).toContainText('Pagar conta de luz · Ler 20 páginas');
   // The session stays in the history.
   await page.goto('/missoes?view=sessions');
   await expect(page.locator('.saved-session-card')).toHaveCount(1);

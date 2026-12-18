@@ -7,6 +7,7 @@ import {
   startFromDetail,
 } from './execution';
 import { fillMissionSteps, chooseTracking } from './mission-form';
+import { openMissionTool, openPlan } from './views';
 async function mission(page: Page, title: string, area?: string) {
   await page.goto('/missoes');
   await page.getByRole('button', { name: 'Nova missão', exact: true }).click();
@@ -176,7 +177,10 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
   await page
     .getByRole('button', { name: 'Concluir Concluída', exact: true })
     .click();
-  await page.getByRole('status', { name: 'Recompensa da conclusão' }).waitFor();
+  // O aviso fica até ser fechado; no celular ele cobriria o fim da tela.
+  await page
+    .getByRole('button', { name: 'Fechar feedback de conclusão' })
+    .click();
   await page
     .getByRole('button', { name: 'Ações para Arquivada', exact: true })
     .click();
@@ -188,7 +192,7 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
     .getByRole('dialog', { name: 'Arquivar missão', exact: true })
     .getByRole('button', { name: 'Arquivar missão', exact: true })
     .click();
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   await page.getByLabel('Nome da rotina', { exact: true }).fill('Cuidados');
   await page
@@ -203,7 +207,8 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
   await page
     .getByRole('button', { name: 'Salvar rotina', exact: true })
     .click();
-  await page.getByRole('tab', { name: 'Áreas', exact: true }).click();
+  await openPlan(page, 'Missões');
+  await openMissionTool(page, 'Áreas');
   const before = await stored(page);
   await areas.getByLabel('Buscar área', { exact: true }).fill('Saúde');
   await expect(
@@ -265,6 +270,8 @@ test('áreas editam descrição e ícone, transferem em lote e excluem preservan
   await page
     .getByRole('button', { name: 'Ver missões de Casa', exact: true })
     .click();
+  // O filtro que veio da área fica recolhido, mas anunciado.
+  await page.getByText('Mais filtros · ativos', { exact: true }).click();
   await expect(
     page.getByRole('combobox', { name: 'Área', exact: true }),
   ).toHaveValue(String(target));

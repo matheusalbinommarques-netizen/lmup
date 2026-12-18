@@ -10,6 +10,7 @@ import type {
 import type { PlanVersion } from '$services/productivityTypes';
 import { weekGoal } from '$services/frequency';
 import { addCalendarDays } from '$services/calendar';
+import { routineTally } from '$services/routineTally';
 import {
   finiteActivities,
   isActivityDone,
@@ -277,45 +278,12 @@ export function objectiveView(
   const routines = objective.routineIds
     .map((id) => input.routines.find((routine) => routine.id === id))
     .filter((routine): routine is Routine => !!routine)
-    .map((routine) => {
-      // Frequência nas últimas 4 semanas, pela agenda da rotina (ocasiões que
-      // já passaram, mais as de hoje se concluídas): uma ocasião perdida pode
-      // nem ter virado ocorrência. Dispensadas não contam como ocasião.
-      // Limite da prévia: pausas antigas da rotina não são descontadas.
-      const start = addCalendarDays(today, -27);
-      const rows = input.occurrences.filter(
-        (row) =>
-          row.routineId === routine.id &&
-          !row.supersededBy &&
-          row.originDate >= start &&
-          row.originDate <= today,
-      );
-      const key = (row: Occurrence) => `${row.taskId}|${row.originDate}`;
-      const done = new Set(
-        rows.filter((row) => row.status === 'completed').map(key),
-      );
-      const excused = new Set(
-        rows.filter((row) => row.status === 'excused').map(key),
-      );
-      let opportunities = 0;
-      for (let day = start; day <= today; day = addCalendarDays(day, 1)) {
-        if (routine.startDate && day < routine.startDate) continue;
-        const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-        for (const entry of routine.entries ?? []) {
-          if (!(entry.days ?? routine.days).includes(weekday)) continue;
-          const id = `${entry.taskId}|${day}`;
-          if (excused.has(id)) continue;
-          if (day < today || done.has(id)) opportunities++;
-        }
-      }
-      return {
-        id: routine.id,
-        name: routine.name,
-        status: routine.status,
-        done: done.size,
-        opportunities: Math.max(opportunities, done.size),
-      };
-    });
+    .map((routine) => ({
+      id: routine.id,
+      name: routine.name,
+      status: routine.status,
+      ...routineTally(routine, input.occurrences, today),
+    }));
 
   const tasks = direct.map((task) => ({
     id: task.id!,

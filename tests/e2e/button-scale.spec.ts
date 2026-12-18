@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// D03: escala de botões em Hoje e Missões. Dados sintéticos.
+// D03: escala de botões em Hoje, Missões e revisão semanal. Dados sintéticos.
 test('botões migrados seguem a escala s/m/l, com a mesma família e toque de 44 px no celular', async ({
   page,
 }, info) => {
@@ -26,7 +26,8 @@ test('botões migrados seguem a escala s/m/l, com a mesma família e toque de 44
               rarity: 'common',
               status: 'available',
               completed: false,
-              plannedDate: today,
+              // Uma sem dia: a lista oferece "Hoje" na própria linha.
+              plannedDate: id === 930 ? today : null,
               createdAt: new Date().toISOString(),
             });
           tx.oncomplete = () => {
@@ -39,18 +40,18 @@ test('botões migrados seguem a escala s/m/l, com a mesma família e toque de 44
   );
   const mobile = info.project.name === 'mobile';
   const expected = { s: mobile ? 44 : 36, m: 44, l: 48 };
-  for (const path of ['/', '/missoes']) {
+  // Hoje (6D-2) e Missões (6D-3) ficaram na escala m; o botão grande segue
+  // nos passos da revisão semanal.
+  for (const [path, main, small] of [
+    ['/', '.next-start .lmu-button--m', true],
+    ['/missoes', 'main .lmu-button--m', true],
+    ['/revisao-semanal', 'main .lmu-button--l', false],
+  ] as const) {
     await page.goto(path);
-    // O Hoje ficou na escala m (6D-2); Missões ainda tem o botão grande.
-    await expect(
-      page
-        .locator(
-          path === '/' ? '.next-start .lmu-button--m' : 'main .lmu-button--l',
-        )
-        .first(),
-    ).toBeVisible();
-    // Each screen has at least one small button once its data has loaded.
-    await expect(page.locator('main .lmu-button--s').first()).toBeVisible();
+    await expect(page.locator(main).first()).toBeVisible();
+    // Each list has at least one small button once its data has loaded.
+    if (small)
+      await expect(page.locator('main .lmu-button--s').first()).toBeVisible();
     const sized = await page.evaluate(() =>
       [
         ...document.querySelectorAll<HTMLElement>(
@@ -64,7 +65,7 @@ test('botões migrados seguem a escala s/m/l, com a mesma família e toque de 44
           family: getComputedStyle(node).fontFamily,
         })),
     );
-    expect(sized.length, path).toBeGreaterThanOrEqual(2);
+    expect(sized.length, path).toBeGreaterThanOrEqual(small ? 2 : 1);
     expect(new Set(sized.map((row) => row.family)).size, path).toBe(1);
     for (const row of sized)
       expect(row.height, `${path} ${row.size}`).toBeGreaterThanOrEqual(

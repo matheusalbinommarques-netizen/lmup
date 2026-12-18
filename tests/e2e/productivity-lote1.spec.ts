@@ -180,9 +180,7 @@ test('horário de rotina aceita correção pelo teclado e valida HH:mm', async (
 }, info) => {
   await seed(page);
   await page.goto('/missoes?view=routines');
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   const time = page.getByRole('textbox', {
     name: 'Horário de Caminhar pelo jardim',
     exact: true,
@@ -213,9 +211,7 @@ test('horário de rotina aceita correção pelo teclado e valida HH:mm', async (
     .click();
   await expect(page.locator('.routine-form')).toHaveCount(0);
   await page.reload();
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(time).toHaveValue('19:30');
   await capture(page, `horario-${info.project.name}`);
 });

@@ -3,6 +3,7 @@ import { registerPart } from './execution';
 import { chooseTracking } from './mission-form';
 import { legacySession } from './legacy-session';
 import { existingUser } from './existing-user';
+import { openMissionTool, openPlan } from './views';
 const today = '2026-11-02';
 async function create(
   page: Page,
@@ -173,9 +174,7 @@ test('reagendar atividade parcial preserva recursos e a seleção explica indisp
     due: before.occurrences[0].due,
   });
   await page.goto('/missoes');
-  await page
-    .getByRole('button', { name: 'Selecionar para executar', exact: true })
-    .click();
+  await openMissionTool(page, 'Selecionar para executar');
   const selection = page.getByRole('dialog', {
     name: 'Executar uma seleção',
     exact: true,
@@ -193,7 +192,7 @@ test('rotina abre a fila da seleção sem criar sessão; sessão antiga substitu
 }) => {
   await page.clock.setFixedTime(new Date(today + 'T15:00:00-03:00'));
   for (const title of ['Água', 'Alongamento']) await create(page, title);
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   const form = page.locator('.routine-form');
   await form
@@ -217,7 +216,7 @@ test('rotina abre a fila da seleção sem criar sessão; sessão antiga substitu
     await page.goto('/missoes?view=routines');
     await page
       .locator('.routine-card')
-      .getByText('Mais ações', { exact: true })
+      .getByRole('button', { name: /^Opções de / })
       .click();
     await page
       .getByRole('button', { name: 'Executar rotina', exact: true })

@@ -8,6 +8,10 @@
   import ReplanDialog from './ReplanDialog.svelte';
   import MergeDialog from './MergeDialog.svelte';
   import MissionActions from './MissionActions.svelte';
+  import ListHeading from './ListHeading.svelte';
+  import ContextMenu from '$lib/ui/ContextMenu.svelte';
+  import { routineTally } from '$services/routineTally';
+  import type { Snippet } from 'svelte';
   import { operationalRow } from '$services/operationalPlanning';
   import { currentOccurrences } from '$services/occurrenceService';
   let mergeOpen = $state(false),
@@ -53,9 +57,12 @@
   let {
     view,
     snapshot,
+    notices,
   }: {
     view: 'agenda' | 'routines' | 'sessions';
     snapshot: JourneySnapshot;
+    /** Avisos da tela que hospeda, abaixo do título de Rotinas. */
+    notices?: Snippet;
   } = $props();
   let day = $state(dateKey()),
     rows = $state<Occurrence[]>([]),
@@ -139,6 +146,64 @@
   const completedDay = $derived(
     dayRows.filter((row) => row.status === 'completed').length,
   );
+  const listedRoutines = $derived(
+    routines.filter((routine) => !routine.mergedInto),
+  );
+  const currentRoutines = $derived(
+    listedRoutines.filter((routine) => routine.status !== 'archived'),
+  );
+  const archivedRoutines = $derived(
+    listedRoutines.filter((routine) => routine.status === 'archived'),
+  );
+  const activeRoutines = $derived(
+    currentRoutines.filter((routine) => routine.status === 'active').length,
+  );
+  let expanded = $state<string | null>(null);
+  const DAY_LETTERS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  const firstTime = (routine: Routine) =>
+    routine.entries
+      .map((entry) => entry.time)
+      .filter((time): time is string => !!time)
+      .sort()[0];
+  const activityNames = (routine: Routine) =>
+    routine.entries
+      .map((entry) => tasks.find((task) => task.id === entry.taskId)?.title)
+      .filter(Boolean)
+      .join(' · ');
+  const currentOf = (routine: Routine) =>
+    snapshot.plannedToday.filter(
+      (row) =>
+        snapshot.tasks.find((task) => task.id === row.taskId)?.routineId ===
+          routine.id &&
+        !row.supersededBy &&
+        !['discarded', 'excused'].includes(row.status),
+    );
+  const preservedOf = (routine: Routine) =>
+    sessions.filter(
+      (session) =>
+        session.status !== 'ended' &&
+        session.occurrenceIds.some(
+          (id) =>
+            snapshot.occurrences.find((row) => row.id === id)?.routineId ===
+            routine.id,
+        ),
+    );
+  async function executeRoutine(routine: Routine) {
+    const candidates = await currentOccurrences();
+    await executeSelection(
+      candidates.filter(
+        (row) =>
+          row.routineId === routine.id &&
+          row.status !== 'completed' &&
+          operationalRow(
+            row,
+            snapshot.tasks.find((task) => task.id === row.taskId)!,
+            dateKey(),
+          ),
+      ),
+      'Nada desta rotina para hoje.',
+    );
+  }
   const orderedSessions = $derived(
     sessions
       .filter(isOpenSession)
@@ -280,7 +345,13 @@
     // Reopening while a save is still running would be closed by that save.
     if (busy) return;
     const active = document.activeElement;
-    routineOpener = active instanceof HTMLButtonElement ? active : null;
+    // Aberta pelo ⋯ da rotina: o item some com o menu; o foco volta ao ⋯.
+    const menu = active?.closest('[popover]');
+    routineOpener = menu
+      ? document.querySelector(`[aria-controls="${menu.id}"]`)
+      : active instanceof HTMLButtonElement
+        ? active
+        : null;
     // The list may lag a revision saved a moment ago; open what is stored.
     const row = listed
       ? ((await db.routines.get(listed.id)) ?? listed)
@@ -450,7 +521,173 @@
   }
 </script>
 
+{#snippet routineSummary()}{countLabel(
+    activeRoutines,
+    'ativa',
+    'ativas',
+  )}{#if currentRoutines.length > activeRoutines}
+    · {countLabel(
+      currentRoutines.length - activeRoutines,
+      'pausada',
+      'pausadas',
+    )}{/if}{/snippet}
+{#snippet routineHeadActions()}<span bind:this={newRoutineButton}
+    ><Button onclick={() => editRoutine()}>Nova rotina</Button></span
+  >{/snippet}
+
+{#snippet routineRow(routine: Routine)}
+  {@const tally = routineTally(routine, snapshot.occurrences, dateKey())}
+  {@const preserved = preservedOf(routine)}
+  {@const names = activityNames(routine)}
+  <article
+    class="routine-card"
+    class:chosen={editing && routineId === routine.id}
+    aria-label={routine.name}
+  >
+    <div class="routine-title">
+      <button class="routine-name" onclick={() => editRoutine(routine)}
+        >{routine.name}</button
+      ><small
+        >{#if routine.status !== 'active'}<strong
+            >{routine.status === 'paused' ? 'Pausada' : 'Arquivada'}</strong
+          > ·
+        {/if}{names || 'sem atividades'}</small
+      >
+    </div>
+    <span
+      class="routine-days"
+      role="img"
+      aria-label={routineRecurrenceLabel(routine.days)}
+      >{#each DAY_LETTERS as letter, index (index)}<i
+          class:on={routine.days.includes(index)}>{letter}</i
+        >{/each}</span
+    >
+    <span class="routine-time"
+      ><span class="cell-label">Começa</span>
+      {firstTime(routine) ?? 'sem hora'}</span
+    >
+    <span class="routine-tally"
+      ><span class="cell-label">Em 4 semanas</span>
+      {#if tally.opportunities}<strong
+          >{tally.done} de {tally.opportunities}</strong
+        ><span class="mini" aria-hidden="true"
+          ><i style:width={`${(tally.done / tally.opportunities) * 100}%`}
+          ></i></span
+        >{:else}<span class="none">sem conta ainda</span>{/if}</span
+    >
+    <div class="routine-serves">
+      <span class="cell-label">Serve a</span>
+      <ObjectiveLink compact kind="routine" target={routine.id} />
+    </div>
+    <ContextMenu label={`Opções de ${routine.name}`}>
+      <Button variant="quiet" onclick={() => editRoutine(routine)}
+        >Editar rotina</Button
+      >
+      <Button
+        variant="quiet"
+        disabled={busy}
+        onclick={() => executeRoutine(routine)}>Executar rotina</Button
+      >
+      <Button
+        variant="quiet"
+        aria-expanded={expanded === routine.id}
+        onclick={() => (expanded = expanded === routine.id ? null : routine.id)}
+        >{expanded === routine.id
+          ? 'Esconder missões vigentes'
+          : 'Missões vigentes'}</Button
+      >
+      <Button
+        variant="quiet"
+        onclick={() =>
+          run(
+            () =>
+              setRoutineStatus(
+                routine.id,
+                routine.status === 'active' ? 'paused' : 'active',
+                routine.revision,
+              ),
+            'Estado da rotina atualizado.',
+          )}
+        >{routine.status === 'active'
+          ? 'Pausar rotina'
+          : 'Ativar rotina'}</Button
+      >
+      {#if routine.status !== 'archived'}<Button
+          variant="quiet"
+          disabled={busy}
+          onclick={() => {
+            mergeSource = routine.id;
+            mergeOpen = true;
+          }}>Mesclar rotina</Button
+        >
+        <Button
+          variant="quiet"
+          onclick={() =>
+            run(
+              () => setRoutineStatus(routine.id, 'archived', routine.revision),
+              'Rotina arquivada; histórico preservado.',
+            )}>Arquivar</Button
+        >{/if}
+    </ContextMenu>
+    {#if preserved.length}<details class="routine-more">
+        <summary>Execuções preservadas</summary>
+        {#each preserved as saved (saved.id)}<p class="lmu-hint">
+            {[
+              ...new Set(
+                saved.occurrenceIds
+                  .map(
+                    (id) =>
+                      snapshot.occurrences.find((row) => row.id === id)
+                        ?.originDate,
+                  )
+                  .filter(Boolean),
+              ),
+            ].join(' · ')} · {saved.status === 'paused'
+              ? 'Sessão pausada'
+              : 'Sessão em andamento'}
+          </p>
+          <Button
+            variant="secondary"
+            size="s"
+            disabled={busy}
+            onclick={() =>
+              run(async () => {
+                await saveSession(
+                  { ...saved, status: 'active' },
+                  saved.revision,
+                );
+                await goto('/sessoes');
+              })}>Retomar execução preservada</Button
+          >{/each}
+      </details>{/if}
+    {#if expanded === routine.id}<section
+        class="routine-more"
+        aria-label={`Missões vigentes de ${routine.name}`}
+      >
+        {#each currentOf(routine) as row (row.id)}<div
+            class="routine-current-mission"
+          >
+            <strong>{row.title}</strong><small class="mission-state"
+              >{row.skipped
+                ? 'Pulada'
+                : row.status === 'completed'
+                  ? 'Concluída'
+                  : 'Pendente'}</small
+            >
+            <MissionActions {row} recurring={true} disabled={busy} />
+          </div>{:else}<p class="lmu-hint">
+            Nenhuma missão desta rotina para hoje.
+          </p>{/each}
+      </section>{/if}
+  </article>
+{/snippet}
+
 <section class="productivity-workspace">
+  {#if view === 'routines'}<ListHeading
+      title="Rotinas"
+      sub={listedRoutines.length ? routineSummary : undefined}
+      actions={routineHeadActions}
+    />{@render notices?.()}{/if}
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   <p role="status" class="workspace-notice">{notice}</p>
   {#if view === 'agenda'}
@@ -587,162 +824,30 @@
       onsaved={(text) => (notice = text)}
     />
   {:else if view === 'routines'}
-    <div class="workspace-controls">
-      <h2>Suas rotinas</h2>
-      <span bind:this={newRoutineButton}
-        ><Button onclick={() => editRoutine()}
-          ><ApprovedIcon name="criar" size={24} />Nova rotina</Button
-        ></span
-      >
-    </div>
     <div class="routine-workspace" class:editing>
       <div class="routine-list">
-        {#each routines.filter((routine) => !routine.mergedInto) as routine (routine.id)}<article
-            class="rpg-frame routine-card"
-            class:chosen={editing && routineId === routine.id}
+        {#if currentRoutines.length}<div
+            class="routine-labels"
+            aria-hidden="true"
           >
-            <div class="routine-title">
-              <ApprovedIcon name="rotina" size={36} /><button
-                class="routine-name"
-                onclick={() => editRoutine(routine)}
-                >{routine.name}<small
-                  >{countLabel(
-                    routine.entries.length,
-                    'atividade',
-                    'atividades',
-                  )} · {routine.status === 'active'
-                    ? 'Ativa'
-                    : routine.status === 'paused'
-                      ? 'Pausada'
-                      : 'Arquivada'}</small
-                ></button
-              >
-            </div>
-            <p>
-              {routine.days
-                .map(
-                  (day) => WEEKDAYS.find((item) => item.value === day)?.short,
-                )
-                .join(' · ')}
-            </p>
-            <ObjectiveLink kind="routine" target={routine.id} />
-            <div class="routine-actions">
-              <Button variant="secondary" onclick={() => editRoutine(routine)}
-                >Editar rotina</Button
-              ><Button
-                variant="quiet"
-                aria-pressed={routine.status === 'active'}
-                onclick={() =>
-                  run(
-                    () =>
-                      setRoutineStatus(
-                        routine.id,
-                        routine.status === 'active' ? 'paused' : 'active',
-                        routine.revision,
-                      ),
-                    'Estado da rotina atualizado.',
-                  )}
-                >{routine.status === 'active'
-                  ? 'Pausar rotina'
-                  : 'Ativar rotina'}</Button
-              >
-            </div>
-            {#if sessions.some((session) => session.status !== 'ended' && session.occurrenceIds.some((id) => snapshot.occurrences.find((row) => row.id === id)?.routineId === routine.id))}<details
-              >
-                <summary>Execuções preservadas</summary
-                >{#each sessions.filter((session) => session.status !== 'ended' && session.occurrenceIds.some((id) => snapshot.occurrences.find((row) => row.id === id)?.routineId === routine.id)) as saved (saved.id)}<p
-                    class="lmu-hint"
-                  >
-                    {[
-                      ...new Set(
-                        saved.occurrenceIds
-                          .map(
-                            (id) =>
-                              snapshot.occurrences.find((row) => row.id === id)
-                                ?.originDate,
-                          )
-                          .filter(Boolean),
-                      ),
-                    ].join(' · ')} · {saved.status === 'paused'
-                      ? 'Sessão pausada'
-                      : 'Sessão em andamento'}
-                  </p>
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onclick={() =>
-                      run(async () => {
-                        await saveSession(
-                          { ...saved, status: 'active' },
-                          saved.revision,
-                        );
-                        await goto('/sessoes');
-                      })}>Retomar execução preservada</Button
-                  >{/each}
-              </details>{/if}
-            <details>
-              <summary>Missões vigentes</summary>
-              {#each snapshot.plannedToday.filter((row) => snapshot.tasks.find((task) => task.id === row.taskId)?.routineId === routine.id && !row.supersededBy && !['discarded', 'excused'].includes(row.status)) as row (row.id)}
-                <div class="routine-current-mission">
-                  <strong>{row.title}</strong><small class="mission-state"
-                    >{row.skipped
-                      ? 'Pulada'
-                      : row.status === 'completed'
-                        ? 'Concluída'
-                        : 'Pendente'}</small
-                  >
-                  <MissionActions {row} recurring={true} disabled={busy} />
-                </div>
-              {/each}
-            </details>
-            <Button
-              variant="secondary"
-              disabled={busy || routine.status === 'archived'}
-              onclick={() => {
-                mergeSource = routine.id;
-                mergeOpen = true;
-              }}>Mesclar rotina</Button
-            >
-            <details>
-              <summary>Mais ações</summary><Button
-                variant="quiet"
-                disabled={busy}
-                onclick={async () => {
-                  const candidates = await currentOccurrences();
-                  await executeSelection(
-                    candidates.filter(
-                      (row) =>
-                        row.routineId === routine.id &&
-                        row.status !== 'completed' &&
-                        operationalRow(
-                          row,
-                          snapshot.tasks.find(
-                            (task) => task.id === row.taskId,
-                          )!,
-                          dateKey(),
-                        ),
-                    ),
-                    'Nada desta rotina para hoje.',
-                  );
-                }}>Executar rotina</Button
-              ><Button
-                variant="quiet"
-                onclick={() =>
-                  run(
-                    () =>
-                      setRoutineStatus(
-                        routine.id,
-                        'archived',
-                        routine.revision,
-                      ),
-                    'Rotina arquivada; histórico preservado.',
-                  )}>Arquivar</Button
-              >
-            </details>
-          </article>{/each}
-        {#if !routines.length}<p class="workspace-empty">
-            Monte sua primeira sequência de atividades.
+            <span>Rotina</span><span>Dias</span><span>Começa</span><span
+              >Feita em 4 semanas</span
+            ><span>Serve a</span>
+          </div>{/if}
+        {#each currentRoutines as routine (routine.id)}{@render routineRow(
+            routine,
+          )}{/each}
+        {#if !currentRoutines.length}<p class="workspace-empty">
+            {listedRoutines.length
+              ? 'Nenhuma rotina ativa ou pausada.'
+              : 'Uma rotina junta atividades que se repetem nos mesmos dias. Monte sua primeira sequência de atividades.'}
           </p>{/if}
+        {#if archivedRoutines.length}<details class="routine-archived">
+            <summary>Arquivadas ({archivedRoutines.length})</summary>
+            {#each archivedRoutines as routine (routine.id)}{@render routineRow(
+                routine,
+              )}{/each}
+          </details>{/if}
       </div>
       {#if editing}<form
           class="rpg-frame routine-form"
@@ -1209,11 +1314,6 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-  .workspace-controls h2 {
-    font: 500 1.8rem var(--lmu-display);
-    color: #ecd498;
-    margin-right: auto;
-  }
   .date-navigation label {
     display: flex;
     align-items: center;
@@ -1317,57 +1417,200 @@
     grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.6fr);
   }
   .routine-list {
-    display: grid;
-    gap: 10px;
-    align-content: start;
+    container: routines / inline-size;
+    min-width: 0;
+    align-self: start;
   }
+  .routine-labels,
   .routine-card {
-    padding: 12px;
-  }
-  .routine-title {
-    display: flex;
-    gap: 8px;
+    display: grid;
+    grid-template-columns:
+      minmax(0, 2fr) 158px 72px 150px minmax(0, 1.2fr)
+      36px;
     align-items: center;
+    gap: 2px 14px;
   }
-  .routine-name {
-    border: 0;
-    background: none;
-    color: #f0e3bf;
-    text-align: left;
-    padding: 0;
-    font: 600 1.0875rem var(--lmu-font);
-  }
-  .mission-state {
+  .routine-labels {
+    padding: 4px 0;
+    border-bottom: 1px solid var(--lmu-line);
+    color: var(--lmu-muted);
     font-size: 0.8125rem;
   }
-  .routine-name small {
-    display: block;
-    font: 400 0.78rem var(--lmu-font);
-    color: #aebba7;
-    margin-top: 5px;
+  .routine-card {
+    min-height: 54px;
+    padding: 6px 0;
+    border-bottom: 1px solid #22343a;
+    font-size: 0.875rem;
   }
-  .routine-card > p {
-    font-size: 0.78rem;
-    color: #b5bfa7;
-    margin: 10px 0;
+  .routine-card:hover {
+    background: #101f2399;
   }
   .routine-card.chosen {
-    border-color: #d0a653;
+    box-shadow: inset 3px 0 #d0a653;
+    padding-left: 10px;
   }
-  .routine-actions {
+  .routine-title {
+    min-width: 0;
+  }
+  .routine-title small {
+    display: block;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--lmu-muted);
+    overflow-wrap: anywhere;
+  }
+  .routine-title small strong {
+    color: var(--lmu-text);
+  }
+  .routine-name {
+    max-width: 100%;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--lmu-text);
+    font: 600 1rem/1.35 var(--lmu-font);
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: var(--lmu-control-line, #70868b);
+    text-underline-offset: 4px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .routine-name:hover {
+    text-decoration-color: var(--lmu-action, #e8ad57);
+  }
+  .routine-days {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .routine-days i {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: #0f1c1f;
+    color: #9aad9f;
+    font: 0.75rem var(--lmu-font);
+  }
+  .routine-days i.on {
+    background: #2c5249;
+    color: #eaf5ef;
+    font-weight: 600;
+  }
+  .routine-tally .none {
+    color: var(--lmu-muted);
+  }
+  .mini {
     display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
+    width: 100%;
+    max-width: 150px;
+    height: 6px;
+    margin: 3px 0;
+    border-radius: 2px;
+    background: #22343a;
+    overflow: hidden;
   }
-  .routine-card :global(.lmu-button) {
-    min-height: 30px;
-    padding: 0.3rem 0.45rem;
-    font-size: 0.75rem;
+  .mini i {
+    background: var(--lmu-positive, #7bc4b1);
   }
-  .routine-card details {
-    font-size: 0.78rem;
-    color: #a9b99e;
-    margin-top: 8px;
+  .routine-serves {
+    min-width: 0;
+  }
+  .routine-card > :global(.context-trigger) {
+    grid-column: 6;
+    grid-row: 1;
+    justify-self: end;
+  }
+  /* Na lista larga os nomes das colunas estão no topo; aqui só para leitores. */
+  .cell-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .routine-more {
+    grid-column: 1/-1;
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+  }
+  .routine-more summary,
+  .routine-archived > summary {
+    min-height: 32px;
+    padding: 5px 0;
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+  .routine-archived {
+    margin-top: 10px;
+  }
+  @container routines (max-width: 820px) {
+    .routine-labels {
+      display: none;
+    }
+    .routine-card {
+      grid-template-columns: auto auto minmax(0, 1fr) 44px;
+      gap: 2px 12px;
+      padding: 8px 0 4px;
+    }
+    .routine-title {
+      grid-column: 1/4;
+      grid-row: 1;
+    }
+    .routine-card > :global(.context-trigger) {
+      grid-column: 4;
+      min-width: 44px;
+      min-height: 44px;
+      align-self: start;
+    }
+    .routine-days {
+      grid-column: 1;
+    }
+    .routine-time {
+      grid-column: 2;
+    }
+    .routine-tally {
+      grid-column: 3/-1;
+    }
+    .routine-tally .mini {
+      display: none;
+    }
+    .routine-serves {
+      grid-column: 1/-1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 8px;
+    }
+    .routine-tally .cell-label,
+    .routine-serves .cell-label {
+      position: static;
+      width: auto;
+      height: auto;
+      clip: auto;
+      color: var(--lmu-muted);
+    }
+  }
+  @container routines (max-width: 345px) {
+    .routine-card {
+      grid-template-columns: auto minmax(0, 1fr) 44px;
+    }
+    .routine-title {
+      grid-column: 1/3;
+    }
+    .routine-card > :global(.context-trigger) {
+      grid-column: 3;
+    }
+    .routine-time {
+      grid-column: 2/-1;
+    }
+    .routine-tally {
+      grid-column: 1/-1;
+    }
   }
   .from-session {
     display: grid;
@@ -1588,9 +1831,6 @@
     .routine-workspace.editing {
       grid-template-columns: 1fr;
     }
-    .routine-list {
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    }
     .daily-agenda {
       grid-template-columns: 150px minmax(0, 1fr);
       gap: 12px;
@@ -1635,9 +1875,6 @@
     .routine-form {
       padding: 14px;
     }
-    .routine-list {
-      grid-template-columns: 1fr;
-    }
     .routine-workspace.editing .routine-form {
       grid-row: 1;
     }
@@ -1646,9 +1883,6 @@
     }
     .weekday-picker label {
       padding: 6px;
-    }
-    .routine-actions {
-      gap: 8px;
     }
   }
   .sequence-title small {

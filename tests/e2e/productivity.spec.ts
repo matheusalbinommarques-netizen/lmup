@@ -7,6 +7,7 @@ import {
   startFromDetail,
 } from './execution';
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { openPlan } from './views';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-02T15:00:00-03:00'));
@@ -181,7 +182,7 @@ test('rotina semanal vira sessão persistente e aceita pausa, retomada e conclus
 }) => {
   await create(page, 'Lavar louça');
   await create(page, 'Ler um livro');
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   await page
     .getByLabel('Nome da rotina', { exact: true })
@@ -207,7 +208,7 @@ test('rotina semanal vira sessão persistente e aceita pausa, retomada e conclus
   await expect(page.locator('.routine-name')).toContainText('Noite produtiva');
   await page
     .locator('.routine-card')
-    .getByText('Mais ações', { exact: true })
+    .getByRole('button', { name: /^Opções de / })
     .click();
   await page
     .getByRole('button', { name: 'Executar rotina', exact: true })

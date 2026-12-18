@@ -21,6 +21,7 @@
     taskId,
     title = 'Metas da semana',
     level = 3,
+    compact = false,
     onplaced,
     onfail,
   }: {
@@ -33,6 +34,8 @@
     title?: string;
     /** Nível do título na página em que aparece. */
     level?: 2 | 3;
+    /** Uma linha por meta, sem moldura: no topo da Semana. */
+    compact?: boolean;
     onplaced: (text: string, undoId: string) => void;
     onfail: (text: string) => void;
   } = $props();
@@ -86,7 +89,11 @@
   }
 </script>
 
-{#if rows.length}<section class="week-goals" aria-labelledby={`${uid}-title`}>
+{#if rows.length}<section
+    class="week-goals"
+    class:compact
+    aria-labelledby={`${uid}-title`}
+  >
     <div class="goals-head">
       <svelte:element this={`h${level}`} class="goals-title" id={`${uid}-title`}
         >{title}</svelte:element
@@ -118,11 +125,14 @@
               ><strong>{goalCount(goal)}</strong>{note
                 ? ` · ${note}`
                 : ''}</span
-            >{#if goal.days.length || goal.planned.length}<small
+            >{#if goal.days.length || goal.planned.length || (compact && goal.missing)}<small
                 >{[
                   goal.days.length ? `feita: ${names(goal.days)}` : '',
                   goal.planned.length
                     ? `planejada: ${names(goal.planned)}`
+                    : '',
+                  compact && goal.missing
+                    ? `${minutesLabel(goal.minutes)} fora da conta`
                     : '',
                 ]
                   .filter(Boolean)
@@ -214,5 +224,43 @@
   .goal-pips i.done {
     border: 0;
     background: var(--lmu-positive, #7bc4b1);
+  }
+  .compact {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  /* Uma linha por meta: o título e o intervalo ficam para leitores de tela. */
+  .compact .goals-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .compact li {
+    min-height: 34px;
+  }
+  .compact .goal-text {
+    flex: 0 1 auto;
+    gap: 0 8px;
+    font-size: 0.875rem;
+  }
+  .compact :global(.context-trigger) {
+    min-height: 30px;
+    padding: 3px 10px;
+  }
+  @media (max-width: 760px) {
+    .compact .goal-pips {
+      display: none;
+    }
+    .compact .goal-text {
+      flex: 1 1 10rem;
+    }
+    .compact :global(.context-trigger) {
+      min-height: 44px;
+    }
   }
 </style>

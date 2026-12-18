@@ -194,10 +194,15 @@ test('Semana compara os dias sem tratar zero como não informado', async ({
 }) => {
   await seed(page, { week: { '1': 180, '2': 0 } });
   await page.goto('/missoes?view=agenda');
-  const week = page.getByRole('region', { name: 'Carga da semana' });
-  await expect(week).toContainText('Passam do tempo:');
-  await expect(week).toContainText('Seg 16, 40 min');
-  await expect(week).toContainText('Nos 2 dias com tempo informado');
+  const week = page.locator('.list-heading');
+  // Os dois dias informados passam: 40 min hoje e 10 no dia de tempo zero.
+  await expect(week).toContainText('2 dias passam do tempo');
+  await expect(week).toContainText('nos 2 dias com tempo informado');
+  await expect(
+    page
+      .getByRole('region', { name: 'Hoje', exact: true })
+      .getByText('passa 40 min'),
+  ).toBeVisible();
   const tuesday = page.getByRole('region', { name: 'Amanhã', exact: true });
   await expect(tuesday).toContainText('dia sem tempo');
   const wednesday = page.getByRole('region', {
@@ -252,8 +257,8 @@ test('texto a 200% em 320 px: Hoje, Semana e seletor não transbordam', async ({
   await expect(dialog.getByText('Arrumar armário')).toBeVisible();
   await expectFits(page);
   await page.goto('/missoes?view=agenda');
-  await expect(
-    page.getByRole('region', { name: 'Carga da semana' }),
-  ).toContainText('Passam do tempo');
+  await expect(page.locator('.list-heading')).toContainText(
+    '2 dias passam do tempo',
+  );
   await expectFits(page);
 });

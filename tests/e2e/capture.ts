@@ -13,8 +13,8 @@ export function addButton(page: Page) {
 
 /**
  * Adicionar missão de qualquer tela (lote 6D-2): a janela que o botão da
- * lateral ou, até 760 px, o "+" abrem. Devolve só o que está nela, porque a
- * tela Sem dia ainda tem o próprio campo.
+ * lateral ou, até 760 px, o "+" abrem. Desde o 6D-3 é a única forma de
+ * capturar; nenhuma tela tem campo próprio.
  */
 export async function openCapture(page: Page) {
   const area = page.getByRole('dialog', { name: 'Adicionar missão' });

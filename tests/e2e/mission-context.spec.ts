@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { confirmBackupImport } from './backup-ui';
 import { legacySession } from './legacy-session';
+import { openPlan } from './views';
 
 async function create(page: Page, title = 'Missão pessoal') {
   await page.goto('/missoes');
@@ -279,7 +280,7 @@ test('rotina e sessão permanecem na atividade até o avanço explícito', async
 }) => {
   await create(page, 'Primeira atividade');
   await create(page, 'Segunda atividade');
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   await page
     .getByLabel('Nome da rotina', { exact: true })

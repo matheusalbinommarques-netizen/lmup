@@ -4,16 +4,20 @@
   // escolher outro troca o vínculo.
   import { objectives, linkTarget, storeError } from './store';
   import { unlinkObjective } from '$services/objectiveService';
+  import { tick } from 'svelte';
   const uid = $props.id();
   let {
     kind,
     target,
     inherited = '',
+    compact = false,
   }: {
     kind: 'project' | 'routine' | 'task';
     target: number | string;
     /** Missão de projeto ou rotina: de onde vem o vínculo (só leitura). */
     inherited?: string;
+    /** Numa célula de lista: sem rótulo, e desvincular fica na escolha. */
+    compact?: boolean;
   } = $props();
   let choosing = $state(false),
     chosen = $state(''),
@@ -33,6 +37,14 @@
       (o) => ['ativo', 'pausado'].includes(o.status) && o.id !== serves?.id,
     ),
   );
+  // O botão e a escolha ocupam o mesmo lugar: quem usa o teclado acompanha.
+  async function choose(open: boolean) {
+    choosing = open;
+    await tick();
+    document
+      .getElementById(open ? `${uid}-objective` : `${uid}-choose`)
+      ?.focus();
+  }
   async function link() {
     if (!chosen || busy) return;
     busy = true;
@@ -41,7 +53,7 @@
     busy = false;
     if (ok) {
       chosen = '';
-      choosing = false;
+      await choose(false);
     }
   }
   async function unlink() {
@@ -50,6 +62,7 @@
     try {
       await unlinkObjective(kind, target);
       error = '';
+      await choose(false);
     } catch (cause) {
       error =
         cause instanceof Error
@@ -61,11 +74,15 @@
   }
 </script>
 
-{#if !inherited || serves}<div class="objective-link">
-    <span class="objective-link-label">Serve a</span>
+{#if !inherited || serves}<div
+    class="objective-link"
+    class:compact
+    class:choosing
+  >
+    {#if !compact}<span class="objective-link-label">Serve a</span>{/if}
     {#if serves}<a href={`/evolucao?objetivo=${serves.id}`}>{serves.name}</a
-      >{:else if !choosing}<span class="objective-link-none"
-        >nenhum objetivo</span
+      >{:else if !choosing && !(compact && candidates.length)}<span
+        class="objective-link-none">nenhum objetivo</span
       >{/if}
     {#if inherited}<span class="objective-link-none">{inherited}</span
       >{:else if choosing}<label class="sr-only" for={`${uid}-objective`}
@@ -77,16 +94,31 @@
           >{/each}
       </select><button type="button" disabled={!chosen || busy} onclick={link}
         >{serves ? 'Trocar' : 'Vincular'}</button
-      ><button type="button" onclick={() => (choosing = false)}>Cancelar</button
-      >{:else}{#if candidates.length}<button
+      >{#if compact && serves}<button
           type="button"
-          onclick={() => (choosing = true)}
-          >{serves ? 'Trocar objetivo' : 'Vincular a um objetivo'}</button
+          disabled={busy}
+          onclick={unlink}>Desvincular</button
+        >{/if}<button type="button" onclick={() => choose(false)}
+        >Cancelar</button
+      >{:else}{#if candidates.length || (compact && serves)}<button
+          type="button"
+          id={`${uid}-choose`}
+          aria-label={serves ? 'Trocar objetivo' : 'Vincular a um objetivo'}
+          onclick={() => choose(true)}
+          >{compact
+            ? serves
+              ? 'Trocar'
+              : 'Vincular'
+            : serves
+              ? 'Trocar objetivo'
+              : 'Vincular a um objetivo'}</button
         >{:else if !$objectives.length}<a
           class="objective-link-create"
           href="/evolucao">Criar objetivo em Evolução</a
-        >{/if}{#if serves}<button type="button" disabled={busy} onclick={unlink}
-          >Desvincular</button
+        >{/if}{#if serves && !compact}<button
+          type="button"
+          disabled={busy}
+          onclick={unlink}>Desvincular</button
         >{/if}{/if}
     {#if error}<p class="objective-link-error" role="alert">{error}</p>{/if}
   </div>{/if}
@@ -154,5 +186,26 @@
     .objective-link select {
       min-height: 44px;
     }
+  }
+  .compact:not(.choosing) {
+    flex-wrap: nowrap;
+  }
+  .compact a {
+    min-width: 0;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .compact button {
+    flex: none;
+    border-color: transparent;
+    padding-inline: 6px;
+    color: #c3cfc2;
+    text-decoration: underline;
+    text-decoration-color: var(--lmu-control-line, #70868b);
+    text-underline-offset: 3px;
+  }
+  .compact button:hover {
+    border-color: var(--lmu-line);
+    color: var(--lmu-text);
   }
 </style>

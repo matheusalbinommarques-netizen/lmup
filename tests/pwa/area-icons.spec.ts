@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openMissionTool, openPlan } from '../e2e/views';
 
 test('área configurada e seus ícones funcionam na primeira navegação offline e após recarga', async ({
   page,
@@ -15,7 +16,7 @@ test('área configurada e seus ícones funcionam na primeira navegação offline
   await request.post('/__network', { data: 'offline' });
   await context.setOffline(true);
   await page.goto('/missoes');
-  await page.getByRole('tab', { name: 'Áreas', exact: true }).click();
+  await openMissionTool(page, 'Áreas');
   const areas = page.getByRole('region', {
     name: 'Gerenciar áreas',
     exact: true,
@@ -30,7 +31,7 @@ test('área configurada e seus ícones funcionam na primeira navegação offline
   await expect(
     areas.getByRole('button', { name: 'Editar Estudos offline', exact: true }),
   ).toBeVisible();
-  await page.getByRole('tab', { name: 'Lista', exact: true }).click();
+  await openPlan(page, 'Missões');
   await page.getByRole('button', { name: 'Nova missão', exact: true }).click();
   const form = page.getByRole('dialog', {
     name: 'Uma nova missão',

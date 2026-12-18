@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { legacySession } from './legacy-session';
+import { openPlan } from './views';
 
 async function prepare(page: Page) {
   await page.goto('/missoes?view=areas');
@@ -16,7 +17,7 @@ async function prepare(page: Page) {
       page.getByRole('button', { name: `Editar ${name}`, exact: true }),
     ).toBeVisible();
   }
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
+  await openPlan(page, 'Rotinas');
   await page.getByRole('button', { name: 'Nova rotina', exact: true }).click();
   const routine = page.locator('.routine-form');
   await routine
@@ -94,9 +95,7 @@ test('área padrão, três heranças e edição aninhada preservam rascunho e pe
     .click();
   await expect(routine).not.toBeVisible();
   await page.reload();
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(
     routine
       .getByLabel('Área padrão para novas missões')
@@ -110,9 +109,7 @@ test('área padrão, três heranças e edição aninhada preservam rascunho e pe
     .click();
   // The form is inline: wait for the save to close it before reopening.
   await expect(routine).not.toBeVisible();
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(
     routine
       .getByLabel('Área padrão para novas missões')
@@ -149,10 +146,8 @@ test('edição de missão vinculada preserva a configuração da sessão iniciad
   await page
     .getByRole('button', { name: 'Pausar sessão', exact: true })
     .click();
-  await page.getByRole('tab', { name: 'Rotinas', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await openPlan(page, 'Rotinas');
+  await page.locator('.routine-name').click();
   await routine
     .getByRole('button', { name: 'Editar Beber água', exact: true })
     .click();
@@ -279,9 +274,7 @@ test('a recorrência é definida na rotina e herdada por todas as missões', asy
         task.recurrence.days.length === 7,
     ),
   ).toBe(true);
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(
     routine.getByRole('combobox', {
       name: 'Recorrência da rotina',
@@ -302,9 +295,7 @@ test('a recorrência é definida na rotina e herdada por todas as missões', asy
   expect(
     data.tasks.every((task) => JSON.stringify(task.recurrence.days) === '[1]'),
   ).toBe(true);
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(
     routine.getByRole('combobox', {
       name: 'Recorrência da rotina',
@@ -346,7 +337,7 @@ test('rotina agendada para outro dia não abre fila vazia', async ({ page }) => 
 
   await page
     .locator('.routine-card')
-    .getByText('Mais ações', { exact: true })
+    .getByRole('button', { name: /^Opções de / })
     .click();
   await page
     .getByRole('button', { name: 'Executar rotina', exact: true })

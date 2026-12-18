@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { closeCapture, openCapture } from './capture';
 
 // Fase 2b: objetivo → projeto → avaliação, gravado nas tabelas do schema 7,
 // com navegação nos dois sentidos e o objetivo no backup formato 5.
@@ -84,14 +85,11 @@ test('objetivo só com nome, projeto criado já vinculado, avaliação e caminho
 
 async function captureMission(page: Page, title: string) {
   await page.goto('/missoes?view=semdia');
-  await page
-    .getByLabel('Capturar uma missão', { exact: true })
-    .first()
-    .fill(title);
-  await page.keyboard.press('Enter');
-  await expect(
-    page.getByRole('status').filter({ hasText: title }).first(),
-  ).toBeVisible();
+  const { field, notice } = await openCapture(page);
+  await field.fill(title);
+  await field.press('Enter');
+  await expect(notice).toContainText(title);
+  await closeCapture(page);
 }
 
 test('do objetivo ao dia e à revisão semanal, com o ajuste no histórico', async ({

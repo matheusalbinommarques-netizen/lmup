@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existingUser } from './existing-user';
+import { openMissionTool, openPlan } from './views';
 
 async function readVisualData(page: Page) {
   return page.evaluate(
@@ -103,9 +104,7 @@ test('criação dentro da rotina preserva rascunho, herança de ícone, sequênc
   expect(saved.profile.gold).toBe(before.profile.gold);
   expect(saved.version).toBe(before.version);
   await page.reload();
-  await page
-    .getByRole('button', { name: 'Editar rotina', exact: true })
-    .click();
+  await page.locator('.routine-name').click();
   await expect(page.locator('.routine-sequence')).toContainText(
     'Missão criada sem sair',
   );
@@ -158,21 +157,16 @@ test('edição mantém ícone e navegação por data/aba funciona com Voltar e m
   ).toBeUndefined();
   await page.goto('/missoes?view=agenda&mode=week&date=2026-11-01');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana');
-  // Desktop: o nome do dia; celular: "Abrir o dia" do dia aberto (lote 5b).
-  await page.getByRole('link', { name: /^(Dom 1|Abrir o dia →)$/ }).click();
+  // Abrir o dia fica no ⋯ de cada dia (lote 6D-3).
+  await page.getByRole('button', { name: /^Opções de Domingo, 1 / }).click();
+  await page.getByRole('link', { name: 'Abrir o dia', exact: true }).click();
   await expect(page).toHaveURL(/mode=day/);
   await expect(page.getByLabel('Data da agenda')).toHaveValue('2026-11-01');
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana');
-  await page
-    .getByRole('button', { name: 'Ferramentas de missões', exact: true })
-    .click();
-  await page
-    .getByRole('button', { name: 'Histórico de missões', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Lista de Missões',
-  );
+  await openPlan(page, 'Missões');
+  await openMissionTool(page, 'Histórico de missões');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Missões');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -253,16 +247,12 @@ test('lista compacta preserva busca, filtros e seleção sem iniciar execução'
     .getByRole('button', { name: 'Limpar filtros', exact: true })
     .click();
   await expect(page.locator('.mission-row')).toHaveCount(2);
-  await page.getByText('Mais filtros', { exact: false }).click();
-  await expect(
-    page.getByRole('tab', { name: 'Áreas', exact: true }),
-  ).toBeVisible();
-  await page.getByLabel('Agrupar por área').check();
-  await expect(page.locator('.area-group')).toContainText('Geral');
-  await page.getByText('Mais filtros', { exact: false }).click();
   await page
-    .getByRole('button', { name: 'Selecionar para executar', exact: true })
+    .getByRole('group', { name: 'Agrupar por' })
+    .getByRole('button', { name: 'Área', exact: true })
     .click();
+  await expect(page.locator('.area-group')).toContainText('Geral');
+  await openMissionTool(page, 'Selecionar para executar');
   await expect(
     page.getByRole('button', { name: 'Executar seleção', exact: true }),
   ).toBeDisabled();

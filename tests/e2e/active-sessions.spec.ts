@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { chooseTracking } from './mission-form';
 import { legacySession, selectToExecute } from './legacy-session';
+import { openMissionTool } from './views';
 
 async function create(page: Page, title: string, partial = false) {
   await page.goto('/missoes');
@@ -188,7 +189,8 @@ test('última conclusão mostra resumo, encerra de fato e não oferece retomar',
     .getByRole('link', { name: 'Voltar às missões', exact: true })
     .last()
     .click();
-  await page.getByRole('tab', { name: 'Sessões ativas', exact: true }).click();
+  // Sem sessão aberta a aba não aparece; a tela segue no ⋯ de Missões.
+  await openMissionTool(page, /^Sessões ativas/);
   await expect(
     page.getByRole('heading', { name: 'Nenhuma sessão ativa', exact: true }),
   ).toBeVisible();

@@ -1,5 +1,6 @@
 import { fillMissionSteps, chooseTracking } from './mission-form';
 import { expect, test, type Page } from '@playwright/test';
+import { openMissionTool, openPlan } from './views';
 
 async function create(page: Page, title = 'Missão de avaliação') {
   await page.goto('/missoes');
@@ -32,25 +33,29 @@ test('navegação principal e ferramentas preservam todos os destinos', async ({
   page,
 }) => {
   await create(page);
-  const nav = page.getByRole('tablist', {
-    name: 'Visualização das missões',
-  });
-  await expect(nav.getByRole('tab')).toHaveCount(5);
-  // Lote 5a: aba Sem dia (o nome inclui a contagem).
-  await nav.getByRole('tab', { name: /^Sem dia/ }).click();
-  await expect(nav.getByRole('tab', { name: /^Sem dia/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await noOverflow(page);
-  for (const name of ['Semana', 'Rotinas', 'Áreas', 'Lista']) {
-    await nav.getByRole('tab', { name, exact: true }).click();
-    await expect(nav.getByRole('tab', { name, exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+  // Lote 6D-3: o que não tem destino na navegação fica no ⋯ de Missões, com
+  // volta para a lista. O nome de Sem dia inclui a contagem.
+  for (const [tool, title] of [
+    [/^Sem dia/, 'Sem dia'],
+    ['Áreas', 'Áreas'],
+    [/^Sessões ativas/, 'Sessões ativas'],
+  ] as const) {
+    await openMissionTool(page, tool);
+    await expect(
+      page.getByRole('heading', { name: title, level: 1 }),
+    ).toBeVisible();
     await noOverflow(page);
+    await page
+      .locator('.list-heading')
+      .getByRole('link', { name: 'Missões' })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Missões', level: 1 }),
+    ).toBeVisible();
   }
+  await openPlan(page, 'Rotinas');
+  await noOverflow(page);
+  await openPlan(page, 'Missões');
   for (const name of ['Histórico de missões', 'Arquivadas']) {
     await page
       .getByRole('button', { name: 'Ferramentas de missões', exact: true })
@@ -70,11 +75,6 @@ test('navegação principal e ferramentas preservam todos os destinos', async ({
     ).not.toBeVisible();
     await noOverflow(page);
   }
-  await page.getByRole('tab', { name: 'Sessões ativas', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Sessões ativas', exact: true }),
-  ).toBeVisible();
-  await nav.getByRole('tab', { name: 'Lista', exact: true }).click();
   await page.getByRole('tab', { name: 'Pendentes', exact: true }).click();
   await page.getByText('Mais filtros', { exact: false }).click();
   await page.getByLabel('Filtrar por data').selectOption('undated');
@@ -113,9 +113,7 @@ test('menu ancorado não desloca a linha e fecha por Escape ou clique fora', asy
   await expect(menu).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await page
-    .getByRole('heading', { name: 'Lista de Missões', exact: true })
-    .click();
+  await page.getByRole('heading', { name: 'Missões', exact: true }).click();
   await expect(menu).not.toBeVisible();
   await noOverflow(page);
 });
@@ -272,7 +270,7 @@ test('área criada em diálogo aninhado preserva o rascunho e o ícone herdado',
     form.getByRole('combobox', { name: 'Área', exact: true }),
   ).not.toHaveValue('0');
   await form.getByRole('button', { name: 'Criar missão', exact: true }).click();
-  await page.getByRole('tab', { name: 'Áreas', exact: true }).click();
+  await openMissionTool(page, 'Áreas');
   await expect(
     page.getByRole('region', { name: 'Gerenciar áreas', exact: true }),
   ).toContainText('Casa');

@@ -20,14 +20,13 @@
   } from '$services/capture';
 
   // Captura em linguagem natural (design P2): o destino aparece antes de
-  // confirmar. Na aba Sem dia, sem data vai para a caixa. Com `bar`, é o campo
-  // de qualquer tela (lote 6D-2): o destino da frase sem dia é escolhido ao
-  // lado, a dica diz se o dia cabe e a última adição pode ser desfeita.
+  // confirmar. É o campo da janela de adicionar, de qualquer tela: o destino da
+  // frase sem dia é escolhido ao lado, a dica diz se o dia cabe e a última
+  // adição pode ser desfeita.
   let {
     fallback = 'inbox',
     label = 'Capturar uma missão',
     placeholder = 'Ex.: Ligar para o seguro 30min sex',
-    bar = false,
     project = null,
     ondetails,
     oncreated,
@@ -35,7 +34,6 @@
     fallback?: CaptureFallback;
     label?: string;
     placeholder?: string;
-    bar?: boolean;
     /** Projeto da tela: a missão entra nele, a menos que a pessoa tire. */
     project?: { id: number; name: string; areaId?: number | null } | null;
     /** Leva o que foi escrito para o formulário completo. */
@@ -69,7 +67,7 @@
           ? 'Algum dia'
           : dayLabel(target, today),
   );
-  guardUpdates(() => bar && (busy || !!text.trim()));
+  guardUpdates(() => busy || !!text.trim());
   export function focus() {
     input?.focus();
   }
@@ -173,7 +171,7 @@
   }
 </script>
 
-<form class="capture" class:bar onsubmit={submit} novalidate>
+<form class="capture bar" onsubmit={submit} novalidate>
   <label class="capture-label" for={`${uid}-text`}>{label}</label>
   <div class="capture-box">
     <input
@@ -190,25 +188,24 @@
         notice = '';
       }}
     />
-    {#if bar}<DayPicker
-        title="a nova missão"
-        text={`${targetLabel} ▾`}
-        label={`${targetLabel}: destino da missão. Trocar`}
-        onchoose={(value) => choose(value === today ? 'today' : value)}
-      >
-        {#snippet extra()}<Button
-            variant="quiet"
-            onclick={() => choose('inbox')}>Sem dia</Button
-          ><Button variant="quiet" onclick={() => choose('someday')}
-            >Algum dia</Button
-          >{/snippet}
-      </DayPicker>{/if}
+    <DayPicker
+      title="a nova missão"
+      text={`${targetLabel} ▾`}
+      label={`${targetLabel}: destino da missão. Trocar`}
+      onchoose={(value) => choose(value === today ? 'today' : value)}
+    >
+      {#snippet extra()}<Button variant="quiet" onclick={() => choose('inbox')}
+          >Sem dia</Button
+        ><Button variant="quiet" onclick={() => choose('someday')}
+          >Algum dia</Button
+        >{/snippet}
+    </DayPicker>
     <Button
       type="submit"
-      size={bar ? 's' : 'm'}
-      variant={bar ? 'secondary' : 'primary'}
+      size="s"
+      variant="secondary"
       disabled={busy}
-      aria-label={bar ? 'Adicionar missão' : undefined}>Adicionar</Button
+      aria-label="Adicionar missão">Adicionar</Button
     >
   </div>
   <p class="capture-preview" id={`${uid}-preview`} aria-live="polite">
@@ -222,8 +219,6 @@
             onclick={() => (text = keepCurrentYear(text, capture, today))}
             >Era este ano</button
           ></span
-        >{/if}{#if capture.title && !bar}<span>
-          · {capture.title}</span
         >{/if}{#if capture.estimatedMinutes}<span>
           · {minutesLabel(capture.estimatedMinutes)}</span
         >{/if}{#if within}<span
@@ -234,7 +229,7 @@
             aria-label={`Tirar do projeto ${within.name}`}
             onclick={() => (apart = within!.id)}>Tirar</button
           ></span
-        >{/if}{#if bar && day}<span class="capture-fit"
+        >{/if}{#if day}<span class="capture-fit"
           ><DayHint
             date={day}
             minutes={capture.estimatedMinutes ?? DEFAULT_MINUTES}
@@ -260,18 +255,12 @@
           class="capture-literal"
           onclick={() => ondetails(capture.title || text.trim())}
           >Mais detalhes</button
-        >{/if}{:else if !bar}<span
-        >Escreva o dia e a duração na frase: “amanhã”, “sex”, “20/11”, “às 14h”,
-        “30min”, “algum dia”, “todo dia 10”, “3x por semana”. Sem dia, vai para {fallback ===
-        'today'
-          ? 'o Dia de hoje'
-          : 'a Caixa de entrada'}.</span
-      >{/if}
+        >{/if}{/if}
   </p>
   {#if error}<p class="capture-error" role="alert">{error}</p>{/if}
   <div class="capture-done" class:empty={!notice}>
     <p class="capture-notice" role="status">{notice}</p>
-    {#if bar && added && notice}<button
+    {#if added && notice}<button
         type="button"
         class="capture-literal"
         disabled={busy}
