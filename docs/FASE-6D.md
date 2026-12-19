@@ -243,7 +243,7 @@ Testes: tipos e ESLint sem erro; Vitest 1.125 de 1.125. A suíte E2E completa, e
 | **6D-1** | Defeitos, sem redesenho (seção 2.3)                              | Publicado (#150)       |
 | **6D-2** | Peças comuns, navegação, captura e Hoje                          | Publicado (#151, #152) |
 | **6D-3** | Semana, Missões, Sem dia e Rotinas                               | Publicado (#153)       |
-| **6D-4** | Projetos, Objetivos, Evolução, Roda, Indicadores e Configurações | Em PR                  |
+| **6D-4** | Projetos, Objetivos, Evolução, Roda, Indicadores e Configurações | Publicado (#154)       |
 
 Correção e reorganização ficam em PRs independentes. Cada lote fecha com prévia em desktop e 390 px. Todos os endereços atuais continuam abrindo.
 
