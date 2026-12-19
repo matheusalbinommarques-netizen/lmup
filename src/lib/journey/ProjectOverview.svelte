@@ -1,10 +1,13 @@
 <script lang="ts">
-  // O topo da central: uma resposta em palavras e as medidas, separadas. O
-  // total que falta nunca é comparado com o tempo de uma semana só.
+  // O topo da central: uma resposta em palavras, numa linha; as medidas abrem
+  // sob demanda (lote 6D-4). O total que falta nunca é comparado com o tempo
+  // de uma semana só.
   import { minutesLabel } from '$services/capture';
   import type { ProjectBoard } from '$services/projectBoard';
   import { plural, roughly } from './projectText';
   let { board }: { board: ProjectBoard } = $props();
+  const uid = $props.id();
+  let open = $state(false);
   const summary = $derived(board.summary);
   const verdict = $derived.by(() => {
     const late = board.active.filter((row) => row.fit.state === 'past');
@@ -101,13 +104,21 @@
 <section class="overview" aria-label="Visão geral dos projetos ativos">
   <div class={`verdict ${verdict.tone}`}>
     <h2>{verdict.title}</h2>
-    <p>{verdict.text}</p>
-    {#if verdict.extra}<p>{verdict.extra}</p>{/if}
-    {#if verdict.tone === 'ask'}<p>
-        <a href="/config#capacidade">Informar meu tempo por dia</a>
-      </p>{/if}
+    <p class:folded={!open}>
+      {verdict.text}{verdict.extra ? ` ${verdict.extra}` : ''}
+    </p>
+    {#if verdict.tone === 'ask'}<a href="/config#capacidade"
+        >Informar meu tempo por dia</a
+      >{/if}
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={uid}
+      onclick={() => (open = !open)}
+      >{open ? 'Esconder os números' : 'Ver os números'}</button
+    >
   </div>
-  <div class="measures">
+  <div class="measures" id={uid} hidden={!open}>
     <dl class="group">
       <div>
         <dt>Falta fazer, ao todo</dt>
@@ -156,21 +167,17 @@
 <style>
   .overview {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-    gap: 16px 32px;
-    align-items: center;
-    padding: 18px 20px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 10px;
-    background: var(--lmu-surface);
+    gap: 10px;
   }
   .verdict {
-    display: grid;
-    gap: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    align-items: baseline;
   }
   .verdict h2 {
     margin: 0;
-    font: 500 1.5rem/1.2 var(--lmu-display);
+    font: 600 0.9375rem/1.4 var(--lmu-font);
     color: #f1ead6;
     overflow-wrap: anywhere;
   }
@@ -180,25 +187,47 @@
   .verdict p {
     margin: 0;
     font-size: 0.875rem;
-    line-height: 1.5;
+    line-height: 1.45;
     color: #c9d3cc;
     overflow-wrap: anywhere;
   }
   .verdict a {
+    font-size: 0.875rem;
     color: #d6e2db;
+  }
+  .verdict button {
+    min-height: 30px;
+    margin-left: auto;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: #d6e2db;
+    font: 600 0.8125rem var(--lmu-font);
+    text-decoration: underline;
+    text-decoration-color: var(--lmu-control-line);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .verdict button:hover {
+    color: var(--lmu-action);
   }
   .measures {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 12px 24px;
+    padding: 10px 14px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+    background: var(--lmu-surface);
+  }
+  .measures[hidden] {
+    display: none;
   }
   .group {
-    margin: 0;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    padding-left: 16px;
-    border-left: 1px solid var(--lmu-line);
+    margin: 0;
   }
   dt {
     font-size: 0.8125rem;
@@ -206,7 +235,7 @@
   }
   dd {
     margin: 2px 0 0;
-    font-size: 1.5rem;
+    font-size: 1.25rem;
     font-weight: 600;
     line-height: 1.25;
     font-variant-numeric: tabular-nums;
@@ -223,37 +252,20 @@
     font-weight: 400;
     color: var(--lmu-muted);
   }
-  @media (max-width: 1180px) {
-    .overview {
-      grid-template-columns: minmax(0, 1fr);
+  @media (max-width: 760px) {
+    .folded {
+      display: none;
     }
-    .group:first-child {
-      padding-left: 0;
-      border-left: 0;
-    }
-  }
-  @media (max-width: 620px) {
-    .overview {
-      padding: 14px;
+    .verdict button {
+      min-height: 44px;
+      margin-left: 0;
+      padding: 0;
     }
     .measures {
       grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
     }
     .group {
-      padding: 12px 0 0;
-      border-left: 0;
-      border-top: 1px solid var(--lmu-line);
-    }
-    .verdict h2 {
-      font-size: 1.375rem;
-    }
-    .group > div {
-      display: grid;
-      align-content: start;
-    }
-    dd {
-      font-size: 1.125rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
     }
   }
 </style>

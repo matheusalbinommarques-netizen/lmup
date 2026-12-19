@@ -89,7 +89,18 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
     margin-left: auto;
+  }
+  .actions :global(.context-trigger.with-label) {
+    flex-shrink: 1;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 0.35rem 0.8rem;
+    border-color: var(--lmu-border);
+    color: var(--lmu-text);
+    font: 600 0.95rem/1.2 var(--lmu-font);
   }
   .actions :global(.lmu-button--secondary),
   .actions :global(.context-trigger) {
@@ -114,7 +125,8 @@
       margin-left: 0;
     }
     .actions :global(.lmu-button),
-    .actions :global(.context-trigger) {
+    .actions :global(.context-trigger),
+    .actions :global(.context-trigger.with-label) {
       min-height: 44px;
     }
   }

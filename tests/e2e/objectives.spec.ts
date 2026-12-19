@@ -1,9 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { closeCapture, openCapture } from './capture';
+import { expectFits } from './layout-guards';
 
 // Fase 2b: objetivo → projeto → avaliação, gravado nas tabelas do schema 7,
 // com navegação nos dois sentidos e o objetivo no backup formato 5.
+
+const link = async (page: Page, action: string) => {
+  await page
+    .getByRole('button', { name: 'Vincular algo a este objetivo' })
+    .click();
+  await page.getByRole('button', { name: action, exact: true }).click();
+};
 
 async function exportBackup(page: Page) {
   await page.goto('/config');
@@ -19,9 +27,9 @@ async function exportBackup(page: Page) {
 test('objetivo só com nome, projeto criado já vinculado, avaliação e caminho de volta', async ({
   page,
 }) => {
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   await expect(
-    page.getByRole('heading', { name: 'Objetivos', exact: true }),
+    page.getByRole('heading', { name: 'Objetivos', level: 1 }),
   ).toBeVisible();
   await page.getByLabel('Nome do objetivo').fill('Organizar a casa');
   await page.getByRole('button', { name: 'Criar objetivo' }).click();
@@ -30,9 +38,7 @@ test('objetivo só com nome, projeto criado já vinculado, avaliação e caminho
   ).toBeVisible();
   await expect(page).toHaveURL(/\?objetivo=/);
 
-  await page
-    .getByRole('button', { name: '+ Criar projeto para este objetivo' })
-    .click();
+  await link(page, 'Criar projeto…');
   const dialog = page.getByRole('dialog', { name: 'Novo projeto' });
   await dialog.getByLabel('Nome do projeto').fill('Destralhar o quarto');
   await dialog.getByRole('button', { name: 'Criar projeto' }).click();
@@ -98,24 +104,32 @@ test('do objetivo ao dia e à revisão semanal, com o ajuste no histórico', asy
   // Segunda-feira: o próximo dia ainda é da mesma semana.
   await page.clock.setFixedTime(new Date('2026-11-16T10:00:00-03:00'));
   await captureMission(page, 'Comprar tênis');
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   await page.getByLabel('Nome do objetivo').fill('Correr 10 km');
   await page.getByRole('button', { name: 'Criar objetivo' }).click();
+  await link(page, 'Missão avulsa…');
+  // A escolha abre logo abaixo e já recebe o foco.
+  await expect(page.getByLabel('Missão avulsa', { exact: true })).toBeFocused();
   await page
     .getByLabel('Missão avulsa', { exact: true })
     .selectOption({ label: 'Comprar tênis' });
   await page.getByRole('button', { name: 'Vincular', exact: true }).click();
   const mission = page.locator('.objective-row--task');
-  await expect(mission).toContainText('sem dia');
+  await expect(
+    mission.getByRole('button', { name: 'Pôr no dia: Comprar tênis' }),
+  ).toBeVisible();
 
   // Um dia da semana, e depois hoje, sem sair da página.
   await page
     .getByRole('button', { name: 'Pôr na semana: Comprar tênis' })
     .click();
   await page.getByRole('button', { name: /^Amanhã/ }).click();
-  await expect(mission).toContainText('17 de nov');
-  await page.getByRole('button', { name: 'Pôr no dia: Comprar tênis' }).click();
-  await expect(mission).toContainText('já está no dia de hoje');
+  const day = (text: string) =>
+    mission.getByRole('button', { name: `Dia de Comprar tênis: ${text}` });
+  await expect(day('Amanhã')).toBeVisible();
+  await day('Amanhã').click();
+  await page.getByRole('button', { name: /^Hoje/ }).click();
+  await expect(day('Hoje')).toBeVisible();
 
   // A missão diz a que objetivo serve.
   await mission.getByRole('link', { name: 'Comprar tênis' }).click();
@@ -151,10 +165,93 @@ test('na camada Desligada a página do objetivo não mostra termos de jogo', asy
 }) => {
   await page.goto('/config');
   await page.getByText('Desligada', { exact: true }).click();
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   await page.getByLabel('Nome do objetivo').fill('Dormir melhor');
   await page.getByRole('button', { name: 'Criar objetivo' }).click();
   const article = page.locator('article.objective');
   await expect(article).toBeVisible();
   await expect(article).not.toContainText(/\bXP\b|ouro|comida|recompensa/i);
+});
+
+test('lista de objetivos: os três números lado a lado e as ações no ⋯', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-11-16T10:00:00-03:00'));
+  await page.goto('/evolucao?view=objetivos');
+  for (const name of ['Dormir melhor', 'Falar inglês']) {
+    if (name === 'Falar inglês')
+      await page.getByRole('button', { name: 'Novo objetivo' }).click();
+    await page.getByLabel('Nome do objetivo').fill(name);
+    await page.getByRole('button', { name: 'Criar objetivo' }).click();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Objetivos', exact: true })
+      .click();
+  }
+  const row = page.locator('[data-objective]').filter({
+    has: page.getByRole('link', { name: 'Dormir melhor', exact: true }),
+  });
+  await expect(page.locator('[data-objective]')).toHaveCount(2);
+  await expect(row).toContainText('nada registrado');
+  await expect(row).toContainText('nada vinculado ainda');
+  await expect(row).toContainText('sem avaliação');
+
+  const more = row.getByRole('button', {
+    name: 'Mais ações para Dormir melhor',
+  });
+  await more.click();
+  await row.getByRole('button', { name: 'Avaliar resultado' }).click();
+  await row.getByLabel('Avançou').check();
+  await row.getByRole('button', { name: 'Registrar avaliação' }).click();
+  await expect(row).toContainText('Avançou');
+  await expect(more).toBeFocused();
+
+  await more.click();
+  await row.getByRole('button', { name: 'Pausar objetivo' }).click();
+  await expect(row).toContainText('pausado');
+  // O resumo da Evolução conta só o que foi avaliado.
+  await page.goto('/evolucao');
+  await expect(page.getByText('1 avançou', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'de 2 objetivos' }),
+  ).toBeVisible();
+  await expectFits(page);
+});
+
+test('encerrar, reativar e excluir ficam no menu, e os vínculos continuam', async ({
+  page,
+}) => {
+  await captureMission(page, 'Comprar tênis');
+  await page.goto('/evolucao?view=objetivos');
+  await page.getByLabel('Nome do objetivo').fill('Correr 10 km');
+  await page.getByRole('button', { name: 'Criar objetivo' }).click();
+  await link(page, 'Missão avulsa…');
+  await page
+    .getByLabel('Missão avulsa', { exact: true })
+    .selectOption({ label: 'Comprar tênis' });
+  await page.getByRole('button', { name: 'Vincular', exact: true }).click();
+  const mission = page.locator('.objective-row--task');
+  await expect(mission).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Pausar ou encerrar o objetivo' })
+    .click();
+  await page.getByRole('button', { name: 'Encerrar sem alcançar' }).click();
+  await expect(page.locator('.list-heading')).toContainText('encerrado');
+  await expect(mission).toBeVisible();
+  await page.getByRole('button', { name: 'Reativar objetivo' }).click();
+  await expect(page.locator('.list-heading')).not.toContainText('encerrado');
+
+  await mission
+    .getByRole('button', { name: 'Mais ações para Comprar tênis' })
+    .click();
+  await page.getByRole('button', { name: 'Desvincular Comprar tênis' }).click();
+  await expect(mission).toHaveCount(0);
+  await page
+    .getByRole('button', { name: 'Pausar ou encerrar o objetivo' })
+    .click();
+  await page.getByRole('button', { name: 'Excluir…' }).click();
+  await page.getByRole('button', { name: 'Excluir objetivo' }).click();
+  await expect(page).toHaveURL(/view=objetivos/);
+  await expect(page.locator('[data-objective]')).toHaveCount(0);
 });

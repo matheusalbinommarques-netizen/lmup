@@ -201,7 +201,7 @@ test('Planejar no celular: contagens, objetivo direto e foco de volta', async ({
   await put(page, {
     tasks: [task(1, 'Comprar pão'), task(2, 'Feita', { completed: true })],
   });
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   await page.getByLabel('Nome do objetivo').fill('Falar inglês');
   await page.getByRole('button', { name: 'Criar objetivo' }).click();
   await expect(page).toHaveURL(/objetivo=/);

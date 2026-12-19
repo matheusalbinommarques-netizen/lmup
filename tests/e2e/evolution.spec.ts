@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openAttention } from './attention';
 import { existingUser } from './existing-user';
 
 const TODAY = '2026-11-15';
@@ -129,7 +130,7 @@ const nav = (page: Page) =>
     exact: true,
   });
 
-test('Evolução mostra focos da Roda e só o projeto que pede atenção', async ({
+test('Evolução resume os focos e o Hoje traz só o projeto que pede atenção', async ({
   page,
 }) => {
   await seed(page);
@@ -146,12 +147,32 @@ test('Evolução mostra focos da Roda e só o projeto que pede atenção', async
   await expect(focus).toHaveCount(1);
   await expect(focus).toContainText('Casa e Ambiente');
   await expect(focus).toContainText('Receber visita sem correria.');
-  await expect(page.getByText('da Roda, avaliada em 09/11/2026')).toBeVisible();
+  await expect(page.getByText('avaliadas em 9 nov.')).toBeVisible();
+
+  // 6D-4: projetos e objetivos saíram daqui; as partes da Evolução são abas.
+  const tabs = page.getByRole('navigation', { name: 'Evolução', exact: true });
+  await expect(tabs.getByRole('link')).toHaveText([
+    'Resumo',
+    'Roda da Vida',
+    'Indicadores',
+  ]);
+  for (const [name, url] of [
+    ['Roda da Vida', /\/roda$/],
+    ['Indicadores', /\/indicadores$/],
+  ] as const) {
+    await tabs.getByRole('link', { name }).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(tabs.getByRole('link', { name })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  }
 
   // Lote 4C: o projeto em dia não aparece; o parado traz o motivo.
+  await openAttention(page);
   const rows = page.locator('[data-attention]');
   await expect(rows).toHaveCount(1);
-  await expect(page.getByText('2 ativos')).toBeVisible();
   const reserve = rows.filter({ hasText: 'Reserva de emergência' });
   await expect(reserve).toContainText(
     'Criado em 23 out., ainda sem nenhum passo',
@@ -163,8 +184,8 @@ test('Evolução mostra focos da Roda e só o projeto que pede atenção', async
   await expect(
     page.getByText('“Listar contas fixas do mês” está no dia de hoje.'),
   ).toBeVisible();
-  await expect(page.getByText('Nada pede atenção agora.')).toBeVisible();
-  await nav(page).getByRole('link', { name: 'Hoje', exact: true }).click();
+  await expect(rows).toHaveCount(0);
+  await page.goto('/');
   await expect(page.locator('.day-plan')).toContainText(
     'Listar contas fixas do mês',
   );
@@ -184,7 +205,6 @@ test('Evolução vazia convida sem cobrar; "Agora não" recolhe o convite da Rod
   await open(page);
   await page.goto('/evolucao');
   await expect(page.getByText('Sem focos por enquanto')).toBeVisible();
-  await expect(page.getByText('Nenhum projeto ativo')).toBeVisible();
   await expect(page.getByText('Ainda pouco registrado')).toBeVisible();
   await page.getByRole('button', { name: 'Agora não', exact: true }).click();
   await expect(
@@ -199,20 +219,18 @@ test('Evolução vazia convida sem cobrar; "Agora não" recolhe o convite da Rod
   ).toHaveCount(0);
 });
 
-test('projeto criado na Evolução guarda a área escolhida e a edição a preserva', async ({
+test('projeto novo guarda a área escolhida e a edição a preserva', async ({
   page,
 }) => {
   await seed(page);
-  await page.goto('/evolucao');
-  await page
-    .locator('.evolution-section-head')
-    .getByRole('button', { name: 'Novo projeto', exact: true })
-    .click();
+  await page.goto('/projetos');
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Novo projeto' });
   await dialog.getByLabel('Nome do projeto').fill('Horta na varanda');
   await dialog.getByLabel('Área (opcional)').selectOption({ label: 'Casa' });
   await dialog.getByRole('button', { name: 'Criar projeto' }).click();
   await expect(dialog).toBeHidden();
+  await openAttention(page);
   const row = page
     .locator('[data-attention]')
     .filter({ hasText: 'Horta na varanda' });

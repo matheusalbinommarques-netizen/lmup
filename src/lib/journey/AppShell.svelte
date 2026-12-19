@@ -15,6 +15,8 @@
     barDestinations,
     captureHidden,
     destinationGroups,
+    evolutionTab,
+    evolutionTabs,
     JOURNEY,
     journeyTab,
     journeyTabs,
@@ -57,6 +59,7 @@
   );
   const capture = $derived(ready && !captureHidden(path));
   const tab = $derived(journeyTab(path));
+  const growth = $derived(evolutionTab(page.url));
   // Camada Desligada (PRD-006): as telas do jogo não abrem nem por endereço
   // direto. Nada é apagado; ligar a camada traz tudo de volta.
   const gameOff = $derived(
@@ -178,6 +181,15 @@
             {#each journeyTabs as item (item.href)}<a
                 href={item.href}
                 aria-current={tab === item.href ? 'page' : undefined}
+                >{item.label}</a
+              >{/each}
+          </nav>{:else if growth}<nav
+            class="journey-tabs evolution-tabs"
+            aria-label="Evolução"
+          >
+            {#each evolutionTabs as item (item.href)}<a
+                href={item.href}
+                aria-current={growth === item.href ? 'page' : undefined}
                 >{item.label}</a
               >{/each}
           </nav>{/if}

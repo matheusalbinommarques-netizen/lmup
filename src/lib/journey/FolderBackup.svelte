@@ -51,56 +51,65 @@
   }
 </script>
 
-<section class="folder-backup" aria-labelledby="folder-backup-title">
-  <h3 id="folder-backup-title">Cópia automática em pasta</h3>
-  {#if !status}<p class="lmu-hint">Verificando…</p>
-  {:else if status.state === 'unsupported'}<p class="lmu-hint">
-      Este navegador não permite gravar numa pasta. No Chrome ou no Edge do
-      computador, você pode escolher uma pasta para receber a cópia sozinha.
-    </p>
-  {:else if status.state === 'off'}
-    <p class="lmu-hint">
-      Escolha uma pasta (por exemplo, uma sincronizada com a nuvem). O app grava
-      <code>{FOLDER_BACKUP_FILE}</code> nela e o substitui a cada nova cópia, sem
-      acumular arquivos.
-    </p>
-    <Button
+<section
+  class="folder-backup settings-row"
+  aria-labelledby="folder-backup-title"
+>
+  <div>
+    <h3 id="folder-backup-title">Cópia automática em pasta</h3>
+    {#if !status}<p>Verificando…</p>
+    {:else if status.state === 'unsupported'}<p>
+        Este navegador não permite gravar numa pasta. No Chrome ou no Edge do
+        computador, você pode escolher uma pasta para receber a cópia sozinha.
+      </p>
+    {:else if status.state === 'off'}<p>
+        Escolha uma pasta (por exemplo, uma sincronizada com a nuvem). O app
+        grava <code>{FOLDER_BACKUP_FILE}</code> nela e o substitui a cada nova cópia,
+        sem acumular arquivos.
+      </p>
+    {:else}<p>
+        Pasta: <strong>{status.folder}</strong>{status.lastAt
+          ? ` · última cópia em ${date(status.lastAt)}`
+          : ''}
+      </p>
+      {#if status.state === 'needs-permission'}<p
+          class="journey-banner"
+          role="status"
+        >
+          O navegador pediu nova autorização para a pasta. Até lá, nenhuma cópia
+          automática é gravada.
+        </p>{:else}<p>
+          Com o app aberto, a cópia é atualizada a cada 30 minutos no máximo e
+          ao sair da tela.
+        </p>{/if}
+    {/if}
+    {#if error}<p class="journey-error" role="alert">{error}</p>{/if}
+    {#if notice}<p class="notice" role="status">{notice}</p>{/if}
+  </div>
+  {#if status?.state === 'off'}<Button
+      size="s"
       variant="secondary"
       loading={busy}
       onclick={() =>
         run(chooseBackupFolder, 'Pasta escolhida e primeira cópia gravada.')}
       >Escolher pasta</Button
-    >
-  {:else}
-    <p>
-      Pasta: <strong>{status.folder}</strong>{status.lastAt
-        ? ` · última cópia em ${date(status.lastAt)}`
-        : ''}
-    </p>
-    {#if status.state === 'needs-permission'}<p
-        class="journey-banner"
-        role="status"
-      >
-        O navegador pediu nova autorização para a pasta. Até lá, nenhuma cópia
-        automática é gravada.
-      </p>{:else}<p class="lmu-hint">
-        Com o app aberto, a cópia é atualizada a cada 30 minutos no máximo e ao
-        sair da tela.
-      </p>{/if}
-    <div class="journey-actions">
+    >{:else if status && status.state !== 'unsupported'}<div class="actions">
       {#if status.state === 'needs-permission'}<Button
+          size="s"
           variant="secondary"
           loading={busy}
           onclick={() =>
             run(reauthorizeBackupFolder, 'Pasta autorizada e cópia gravada.')}
           >Reautorizar pasta</Button
         >{:else}<Button
+          size="s"
           variant="secondary"
           loading={busy}
           onclick={() => run(copyToFolderNow, 'Cópia gravada na pasta.')}
           >Copiar agora</Button
         >{/if}
       <Button
+        size="s"
         variant="quiet"
         disabled={busy}
         onclick={() =>
@@ -109,23 +118,23 @@
             'Cópia automática desligada. O arquivo que já está na pasta foi mantido.',
           )}>Desligar</Button
       >
-    </div>
-  {/if}
-  {#if error}<p class="journey-error" role="alert">{error}</p>{/if}
-  {#if notice}<p class="lmu-hint" role="status">{notice}</p>{/if}
+    </div>{/if}
 </section>
 
 <style>
-  .folder-backup {
-    display: grid;
-    gap: 0.5rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--lmu-line, #35494f);
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .folder-backup h3 {
-    margin: 0;
+  .notice {
+    font-size: 0.8125rem;
+    color: #9fd6c8;
   }
-  .folder-backup p {
-    margin: 0;
+  @media (max-width: 560px) {
+    .folder-backup {
+      grid-template-columns: minmax(0, 1fr) !important;
+      justify-items: start;
+    }
   }
 </style>

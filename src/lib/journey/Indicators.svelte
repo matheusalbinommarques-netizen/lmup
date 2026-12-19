@@ -1,6 +1,7 @@
 <script lang="ts">
   // Indicadores (Fase 5, lote 5C): a mesma página nas três camadas, sem
   // nível, XP nem saldo. Resumo primeiro; o resto abre sob demanda (PRD-036).
+  // Desde o 6D-4 usa a lista densa e as mesmas palavras da Evolução.
   import { onMount } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { dateKey } from '$services/rewardService';
@@ -15,6 +16,7 @@
   import { gameLayer } from '$services/gameLayer';
   import { objectives } from '$lib/objectives/store';
   import { countLabel } from '$lib/plural';
+  import ListHeading from './ListHeading.svelte';
   import ProductivityProgress from './ProductivityProgress.svelte';
 
   const FEW = 4;
@@ -79,30 +81,23 @@
               · {row.note}</span
             >{/if}
         </p>
-        <p><span class="col">Esforço</span>{row.effort}</p>
-        <p><span class="col">Progresso</span>{row.progress}</p>
-        <p><span class="col">Resultado</span>{row.result}</p>
+        <p><span class="col">O que você fez</span>{row.effort}</p>
+        <p><span class="col">Quanto andou</span>{row.progress}</p>
+        <p><span class="col">O que mudou</span>{row.result}</p>
       </li>{/each}
   </ul>
 {/snippet}
 
+{#snippet summary()}<span>Só conta o que passa pelo app.</span>{/snippet}
+{#snippet actions()}<div class="period" role="group" aria-label="Período">
+    {#each PERIODS as value (value)}<button
+        type="button"
+        aria-pressed={period === value}
+        onclick={() => (period = value)}>{value} dias</button
+      >{/each}
+  </div>{/snippet}
 <div class="page">
-  <header>
-    <div>
-      <h1>Indicadores</h1>
-      <p class="muted">
-        O que você fez, quanto andou e o que mudou. Só conta o que passa pelo
-        app.
-      </p>
-    </div>
-    <div class="period" role="group" aria-label="Período">
-      {#each PERIODS as value (value)}<button
-          type="button"
-          aria-pressed={period === value}
-          onclick={() => (period = value)}>{value} dias</button
-        >{/each}
-    </div>
-  </header>
+  <ListHeading title="Indicadores" sub={summary} {actions} />
 
   {#if error}<p role="alert">{error}</p>{:else if !view}<p role="status">
       Abrindo seus indicadores…
@@ -130,35 +125,6 @@
           </dd>{/if}
       </div>
     </dl>
-
-    <section aria-labelledby="control-title">
-      <h2 id="control-title">Esforço, progresso e resultado</h2>
-      <p class="muted">
-        Três perguntas diferentes: quanto você fez no período, quanto falta do
-        que planejou e o que você observou. Uma não prova a outra.
-      </p>
-      <div class="head" aria-hidden="true">
-        <span></span><span>Esforço · {period} dias</span><span
-          >Progresso · até hoje</span
-        ><span>Resultado</span>
-      </div>
-      {#each groups as group (group.id)}<div class="group">
-          <h3>{group.title}</h3>
-          {#if group.rows.length}{@render table(
-              group.title,
-              group.rows.slice(0, FEW),
-            )}{#if group.rows.length > FEW}<details>
-                <summary
-                  >Mais {group.rows.length - FEW} em {group.title.toLocaleLowerCase(
-                    'pt-BR',
-                  )}</summary
-                >{@render table(
-                  `Mais ${group.title.toLocaleLowerCase('pt-BR')}`,
-                  group.rows.slice(FEW),
-                )}
-              </details>{/if}{:else}<p class="muted">{group.empty}</p>{/if}
-        </div>{/each}
-    </section>
 
     <section aria-labelledby="areas-title">
       <h2 id="areas-title">Tempo por área</h2>
@@ -198,6 +164,35 @@
         </ul>{:else}<p>Nada registrado neste período.</p>{/if}
     </section>
 
+    <section aria-labelledby="control-title">
+      <h2 id="control-title">O que você fez, quanto andou e o que mudou</h2>
+      <p class="muted">
+        O que fez é do período; quanto andou vai até hoje; o que mudou é o que
+        você avaliou. Um não prova o outro.
+      </p>
+      <div class="head" aria-hidden="true">
+        <span></span><span>O que você fez, {period} dias</span><span
+          >Quanto andou, até hoje</span
+        ><span>O que mudou</span>
+      </div>
+      {#each groups as group (group.id)}<div class="group">
+          <h3>{group.title}</h3>
+          {#if group.rows.length}{@render table(
+              group.title,
+              group.rows.slice(0, FEW),
+            )}{#if group.rows.length > FEW}<details class="lmu-fold">
+                <summary
+                  >Mais {group.rows.length - FEW} em {group.title.toLocaleLowerCase(
+                    'pt-BR',
+                  )}</summary
+                >{@render table(
+                  `Mais ${group.title.toLocaleLowerCase('pt-BR')}`,
+                  group.rows.slice(FEW),
+                )}
+              </details>{/if}{:else}<p class="muted">{group.empty}</p>{/if}
+        </div>{/each}
+    </section>
+
     <ProductivityProgress range={period} />
     {#if $gameLayer !== 'desligada'}<p>
         <a href="/progresso">Ver extrato de XP →</a>
@@ -208,18 +203,14 @@
 <style>
   .page {
     display: grid;
-    gap: 28px;
-    max-width: 1080px;
+    gap: 18px;
+    max-width: 1180px;
+    padding-bottom: 40px;
     overflow-wrap: anywhere;
   }
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: 16px;
+  .page > :global(.list-heading) {
+    margin-bottom: -4px;
   }
-  h1,
   h2,
   h3,
   p,
@@ -228,35 +219,37 @@
   ul {
     margin: 0;
   }
-  h1 {
-    font: 500 2.25rem/1.1 var(--lmu-display);
-  }
   h2 {
-    font: 500 1.5rem/1.2 var(--lmu-display);
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--lmu-line);
+    font: 600 1rem/1.4 var(--lmu-font);
+    color: #f1ead6;
   }
   h3 {
-    font-family: inherit;
-    font-size: 1rem;
-    font-weight: 600;
+    font: 600 0.8125rem/1.4 var(--lmu-font);
     color: #e1be7c;
   }
   .muted {
-    color: #a9b8b4;
-    font-size: 0.875rem;
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
   .period {
     display: flex;
-    border: 1px solid var(--lmu-line);
-    border-radius: 8px;
+    flex-wrap: wrap;
+    border: 1px solid var(--lmu-border);
+    border-radius: 6px;
+    background: #071114e6;
   }
   .period button {
-    min-height: 44px;
-    padding: 0 16px;
+    min-height: 34px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 5px;
     background: none;
-    color: #a9b8b4;
-    font: inherit;
+    color: #c9d3cc;
+    font: 0.9375rem var(--lmu-font);
+    white-space: nowrap;
     cursor: pointer;
   }
   .period button[aria-pressed='true'] {
@@ -265,45 +258,53 @@
     font-weight: 600;
   }
   .totals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 56px;
-    padding: 16px 0;
-    border-block: 1px solid var(--lmu-line);
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+    background: var(--lmu-surface);
+  }
+  .totals > div {
+    min-width: 0;
+    padding: 10px 16px 12px;
+  }
+  .totals > div + div {
+    border-left: 1px solid var(--lmu-line);
   }
   .totals dt {
-    color: #a9b8b4;
-    font-size: 0.875rem;
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
   }
   .totals dd:not(.muted) {
-    color: #f1ead6;
-    font-size: 1.75rem;
+    color: var(--lmu-text);
+    font-size: 1.25rem;
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
   }
   .totals small {
-    color: #a9b8b4;
-    font-size: 1rem;
+    color: var(--lmu-muted);
+    font-size: 0.875rem;
     font-weight: 400;
   }
   section {
     display: grid;
-    gap: 12px;
+    gap: 6px;
+    min-width: 0;
   }
   .group {
     display: grid;
-    gap: 4px;
-    margin-top: 8px;
+    margin-top: 6px;
   }
   .head,
   .rows li {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr));
-    gap: 4px 24px;
+    gap: 2px 20px;
   }
   .head {
-    color: #a9b8b4;
-    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+    font-size: 0.75rem;
   }
   .rows,
   .areas {
@@ -311,15 +312,26 @@
     list-style: none;
   }
   .rows li {
-    padding: 10px 0;
-    border-top: 1px solid var(--lmu-line);
-    font-size: 0.9375rem;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--lmu-raised);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .rows li:hover,
+  .areas li:hover {
+    background: #0c1a1d;
   }
   .name {
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .name a {
-    color: #f1ead6;
+    color: var(--lmu-text);
+    text-decoration: none;
+  }
+  .name a:hover {
+    color: var(--lmu-action);
+    text-decoration: underline;
   }
   .name .muted {
     font-weight: 400;
@@ -332,18 +344,19 @@
     clip-path: inset(50%);
   }
   summary {
-    min-height: 44px;
+    min-height: 36px;
     display: flex;
     align-items: center;
-    color: #e1be7c;
+    color: #d6e2db;
+    font-size: 0.875rem;
     cursor: pointer;
   }
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 20px;
-    color: #a9b8b4;
-    font-size: 0.875rem;
+    gap: 2px 18px;
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
   }
   .legend span {
     display: inline-flex;
@@ -352,43 +365,39 @@
   }
   .key {
     flex: none;
-    width: 18px;
-    height: 10px;
+    width: 16px;
+    height: 9px;
     border-radius: 2px;
-  }
-  .areas {
-    display: grid;
-    gap: 14px;
   }
   .areas li {
     display: grid;
-    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) minmax(0, 19rem);
-    gap: 4px 20px;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 26rem);
+    gap: 2px 18px;
     align-items: center;
+    padding: 5px 4px;
+    border-bottom: 1px solid var(--lmu-raised);
   }
   .area-name {
+    font-size: 0.9375rem;
     font-weight: 600;
   }
   .focus {
     margin-left: 8px;
-    padding: 1px 8px;
-    border: 1px solid #a27c43;
-    border-radius: 99px;
-    color: #e1be7c;
-    font-size: 0.75rem;
-    font-weight: 500;
+    color: #9fd6c8;
+    font-size: 0.8125rem;
+    font-weight: 400;
     white-space: nowrap;
   }
   .track {
     display: flex;
     gap: 2px;
-    height: 12px;
+    height: 10px;
   }
   .track i {
     min-width: 3px;
   }
   .track i:last-child {
-    border-radius: 0 4px 4px 0;
+    border-radius: 0 3px 3px 0;
   }
   .measured {
     background: var(--lmu-positive);
@@ -401,35 +410,67 @@
       transparent 2px 6px
     );
   }
-  @media (max-width: 760px) {
-    .totals {
-      gap: 12px 28px;
+  @media (max-width: 760px), (pointer: coarse) {
+    .period button,
+    summary {
+      min-height: 44px;
     }
-    .totals dd:not(.muted) {
-      font-size: 1.5rem;
+  }
+  @media (max-width: 760px) {
+    .totals > div {
+      padding: 8px 10px;
     }
     .head {
       display: none;
     }
-    .rows li,
-    .areas li {
+    .group {
+      margin-top: 4px;
+    }
+    .rows {
+      border-top: 1px solid var(--lmu-line);
+    }
+    .rows li {
       grid-template-columns: minmax(0, 1fr);
+      padding-inline: 0;
+    }
+    .rows li p:not(.name) {
+      display: grid;
+      grid-template-columns: 8rem minmax(0, 1fr);
+      gap: 8px;
+      font-size: 0.8125rem;
     }
     .col {
       position: static;
-      display: block;
       width: auto;
       height: auto;
       clip-path: none;
-      color: #a9b8b4;
-      font-size: 0.8125rem;
+      color: var(--lmu-muted);
     }
-    .period {
-      width: 100%;
+    .areas li {
+      grid-template-columns: minmax(0, 1fr);
+      padding-inline: 0;
     }
     .period button {
-      flex: 1;
-      padding: 0 8px;
+      padding: 0 10px;
+    }
+  }
+  @media (max-width: 420px) {
+    .totals {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .totals > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      align-items: baseline;
+      padding: 6px 12px;
+    }
+    .totals dt {
+      flex: 1 1 8rem;
+    }
+    .totals > div + div {
+      border-top: 1px solid var(--lmu-line);
+      border-left: 0;
     }
   }
 </style>

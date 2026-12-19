@@ -65,6 +65,10 @@ test('A14: exportar pelo lembrete usa o backup existente e remove o aviso nas du
   await expect(reminder).toBeVisible();
   await reminder.getByRole('link', { name: 'Fazer backup' }).click();
   await expect(page).toHaveURL(/\/config#backup$/);
+  // A âncora leva à seção certa, mesmo com a página crescendo ao ler os dados.
+  await expect(
+    page.getByRole('heading', { name: 'Dados e cópias' }),
+  ).toBeInViewport();
   await expect(reminder).toBeVisible();
   const downloading = page.waitForEvent('download');
   await reminder

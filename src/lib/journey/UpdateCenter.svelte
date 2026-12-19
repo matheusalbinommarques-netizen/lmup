@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import Card from '$lib/ui/Card.svelte';
   import Button from '$lib/ui/Button.svelte';
   import PwaPanel from './PwaPanel.svelte';
 
@@ -98,80 +97,94 @@
   });
 </script>
 
-<Card>
-  <div class="journey-stack">
-    <PwaPanel />
-    <details class="publication">
-      <summary>Publicação neste computador</summary>
-      <p class="lmu-hint">
-        Para quem mantém o LMUP: o código vem do GitHub e cada versão só é
-        publicada com autorização. Aqui é só consulta.
+<div>
+  <PwaPanel />
+  <details class="publication lmu-fold">
+    <summary>Publicação neste computador</summary>
+    <p class="lmu-hint">
+      Para quem mantém o LMUP: o código vem do GitHub e cada versão só é
+      publicada com autorização. Aqui é só consulta.
+    </p>
+    {#if unavailable}
+      <p role="status" class="lmu-hint">
+        Monitor local indisponível. Você pode continuar usando suas missões,
+        inclusive offline.
       </p>
-      {#if unavailable}
-        <p role="status" class="lmu-hint">
-          Monitor local indisponível. Você pode continuar usando suas missões,
-          inclusive offline.
-        </p>
-      {:else if status}
-        <dl>
-          <dt>Versão publicada no servidor</dt>
-          <dd>{status.version ?? 'Não disponível'}</dd>
-          <dt>Commit publicado</dt>
-          <dd>{short(status.commit)}</dd>
-          <dt>Sincronizador</dt>
-          <dd>
-            {status.sync
-              ? (stateNames[status.sync.state] ?? 'Estado desconhecido')
-              : 'Sem diagnóstico disponível'}
+    {:else if status}
+      <dl>
+        <dt>Versão publicada no servidor</dt>
+        <dd>{status.version ?? 'Não disponível'}</dd>
+        <dt>Commit publicado</dt>
+        <dd>{short(status.commit)}</dd>
+        <dt>Sincronizador</dt>
+        <dd>
+          {status.sync
+            ? (stateNames[status.sync.state] ?? 'Estado desconhecido')
+            : 'Sem diagnóstico disponível'}
+        </dd>
+        {#if status.sync?.state === 'validating'}
+          <dt>Etapa atual</dt>
+          <dd role="status">
+            {stepNames[status.sync.step ?? ''] ?? 'Validando nova versão'}
           </dd>
-          {#if status.sync?.state === 'validating'}
-            <dt>Etapa atual</dt>
-            <dd role="status">
-              {stepNames[status.sync.step ?? ''] ?? 'Validando nova versão'}
-            </dd>
-          {/if}
-          {#if status.sync?.state === 'waiting' || status.sync?.state === 'paused'}
-            <dt>Motivo</dt>
-            <dd>
-              {reasonNames[status.sync.reason ?? ''] ??
-                'Verifique o sincronizador no computador.'}
-            </dd>
-          {/if}
-          {#if status.sync?.state === 'error'}
-            <p role="alert">
-              {status.sync.message ?? 'Houve um problema na sincronização.'}
-            </p>
-          {/if}
-          <dt>Última verificação</dt>
-          <dd>{date(status.sync?.checkedAt)}</dd>
-        </dl>
-        <p class="lmu-hint">
-          A versão publicada no servidor pode ser diferente da versão ativa no
-          Chrome até você confirmar a atualização do PWA.
-        </p>
-      {:else}
-        <p role="status" class="lmu-hint">Consultando o servidor local…</p>
-      {/if}
-      <div class="journey-actions">
-        <Button variant="secondary" disabled={checking} onclick={refresh}>
-          {checking ? 'Consultando…' : 'Consultar publicação'}
-        </Button>
-      </div>
-      {#if lastConsulted}<p role="status" class="lmu-hint">
-          Informações consultadas em {date(lastConsulted)}.
-        </p>{/if}
-    </details>
-  </div>
-</Card>
+        {/if}
+        {#if status.sync?.state === 'waiting' || status.sync?.state === 'paused'}
+          <dt>Motivo</dt>
+          <dd>
+            {reasonNames[status.sync.reason ?? ''] ??
+              'Verifique o sincronizador no computador.'}
+          </dd>
+        {/if}
+        {#if status.sync?.state === 'error'}
+          <p role="alert">
+            {status.sync.message ?? 'Houve um problema na sincronização.'}
+          </p>
+        {/if}
+        <dt>Última verificação</dt>
+        <dd>{date(status.sync?.checkedAt)}</dd>
+      </dl>
+      <p class="lmu-hint">
+        A versão publicada no servidor pode ser diferente da versão ativa no
+        Chrome até você confirmar a atualização do PWA.
+      </p>
+    {:else}
+      <p role="status" class="lmu-hint">Consultando o servidor local…</p>
+    {/if}
+    <div class="journey-actions">
+      <Button variant="secondary" disabled={checking} onclick={refresh}>
+        {checking ? 'Consultando…' : 'Consultar publicação'}
+      </Button>
+    </div>
+    {#if lastConsulted}<p role="status" class="lmu-hint">
+        Informações consultadas em {date(lastConsulted)}.
+      </p>{/if}
+  </details>
+</div>
 
 <style>
-  .publication summary {
-    cursor: pointer;
-    width: fit-content;
-    min-height: 24px;
-  }
   .publication[open] {
+    padding-bottom: 10px;
+  }
+  dl {
     display: grid;
-    gap: 12px;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: 2px 16px;
+    margin: 0 0 8px;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+  dt {
+    color: var(--lmu-muted);
+  }
+  dd {
+    margin: 0;
+  }
+  dl > p {
+    grid-column: 1 / -1;
+  }
+  @media (max-width: 560px) {
+    dl {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

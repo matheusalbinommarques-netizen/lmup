@@ -2,8 +2,10 @@
   // "Cabe?" em palavras; o símbolo e o texto dizem tudo, a cor repete.
   import type { ProjectFit } from '$services/projectBoard';
   import { fitText } from './projectText';
-  let { fit }: { fit: ProjectFit } = $props();
+  let { fit, brief = false }: { fit: ProjectFit; brief?: boolean } = $props();
   const text = $derived(fitText(fit));
+  /** Na lista, só o que falta; o resto da conta abre ao lado. */
+  const note = $derived(brief && text.tone !== 'short' ? '' : text.note);
 </script>
 
 {#if text.label}<span class={`project-fit ${text.tone}`}
@@ -15,7 +17,7 @@
         </span>{:else if text.tone !== 'quiet'}<span aria-hidden="true"
           >✓
         </span>{/if}{text.label}</span
-    >{#if text.note}<span class="note">{text.note}</span>{/if}</span
+    >{#if note}<span class="note">{note}</span>{/if}</span
   >{/if}
 
 <style>

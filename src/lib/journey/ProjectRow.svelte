@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Um projeto ativo na central: lugar, situação, próxima ação, o que falta e
-  // prazo, lado a lado. No celular vira um cartão na mesma ordem de leitura.
+  // Um projeto ativo na central (lote 6D-4): duas linhas por projeto, com
+  // próxima ação, o que falta e prazo lado a lado. O resto está na conta.
   import type { Task } from '$services/db';
   import type { BoardProject } from '$services/projectBoard';
   import { minutesLabel } from '$services/capture';
@@ -16,7 +16,6 @@
     NO_NEXT,
     nextDayText,
     milestoneText,
-    plural,
     shortDate,
     waitingText,
   } from './projectText';
@@ -52,7 +51,7 @@
     task?: Task;
     objective?: Objective;
     movable: boolean;
-    /** Celular: só nome e setas, para arrumar várias linhas seguidas. */
+    /** Só nome e setas, para arrumar várias linhas seguidas. */
     ordering: boolean;
     busy: boolean;
     expanded: boolean;
@@ -72,6 +71,13 @@
   } = $props();
   const name = $derived(row.project.name);
   const day = $derived(nextDayText(row, today));
+  const loose = $derived(
+    !row.effort.undated
+      ? 'tudo com dia'
+      : row.effort.scheduled
+        ? `${minutesLabel(row.effort.undated)} sem dia`
+        : 'nada com dia',
+  );
 </script>
 
 <li
@@ -88,66 +94,46 @@
   <div
     class="rank"
     role="presentation"
+    title={movable ? 'Arraste para mudar a ordem' : undefined}
     draggable={movable && !ordering}
     {ondragstart}
     {ondragend}
   >
-    <span class="position"
-      ><span class="sr-only">Lugar </span>{row.position}</span
-    >{#if movable}<span class="moves"
-        ><button
-          type="button"
-          data-move="up"
-          aria-label={`Subir ${name}`}
-          disabled={busy || row.position === 1}
-          onclick={() => onmove(row.position - 2, 'up')}>↑</button
-        ><button
-          type="button"
-          data-move="down"
-          aria-label={`Descer ${name}`}
-          disabled={busy || last}
-          onclick={() => onmove(row.position, 'down')}>↓</button
-        ></span
-      >{/if}
+    <span class="sr-only">Lugar </span>{row.position}
   </div>
   <div class="name">
     <h2><a href={`/projetos/${row.id}`}>{name}</a></h2>
     <p class="support">
-      {#if objective}<span
-          >Para <a href={`/evolucao?objetivo=${objective.id}`}
+      {#if row.activities.total}<span
+          >{row.activities.done} de {row.activities.total}<span class="sr-only">
+            atividades feitas</span
+          ></span
+        >{/if}{#if objective}<span
+          >para <a href={`/evolucao?objetivo=${objective.id}`}
             >{objective.name}</a
           ></span
-        >{:else}<span>{row.areaName}</span>{/if}
-    </p>
-    <p class="support">
-      {#if row.staleDays && row.noNext !== 'waiting'}<span class="tag stale"
-          >Parado há {row.staleDays} dias</span
-        >{:else if !row.started}<span class="tag">Não começou</span
-        >{/if}{#if row.stages.current}<span title={row.stages.current.title}
-          >Etapa {row.stages.current.position} de {row.stages.total}</span
-        >{/if}{#if row.activities.total}<span
-          >{row.activities.done} de {plural(
-            row.activities.total,
-            'atividade feita',
-            'atividades feitas',
-          )}</span
-        >{/if}
+        >{:else}<span>{row.areaName}</span
+        >{/if}{#if row.staleDays && row.noNext !== 'waiting'}<span class="stale"
+          >parado há {row.staleDays} dias</span
+        >{:else if !row.started}<span>não começou</span>{/if}
     </p>
   </div>
   <div class="next">
-    <span class="field">Próxima ação</span>
+    <span class="sr-only">Próxima ação: </span>
     {#if row.next}<a class="next-title" href={`/missao/${row.next.taskId}`}
         >{row.next.title}</a
-      ><DayPicker
-        {task}
-        current={row.when === 'today' ? today : row.when}
-        title={row.next.title}
-        text={`${day} ▾`}
-        label={`Dia de ${row.next.title}: ${day}`}
-        onchoose={onplace}
-      />{#if row.waiting.length}<span class="support"
-          >{waitingText(row.waiting[0], today)}</span
-        >{/if}{:else if row.noNext === 'waiting'}<a
+      ><span class="when"
+        ><DayPicker
+          {task}
+          current={row.when === 'today' ? today : row.when}
+          title={row.next.title}
+          text={`${day} ▾`}
+          label={`Dia de ${row.next.title}: ${day}`}
+          onchoose={onplace}
+        />{#if row.waiting.length}<span class="support"
+            >{waitingText(row.waiting[0], today)}</span
+          >{/if}</span
+      >{:else if row.noNext === 'waiting'}<a
         class="next-title"
         href={`/missao/${row.waiting[0].taskId}`}
         >{waitingText(row.waiting[0], today)}</a
@@ -161,72 +147,86 @@
           : 'Definir a próxima ação'}</a
       >{/if}
   </div>
-  <div class="left">
-    <span class="field">Falta fazer</span>
-    {#if row.effort.total}<strong>{effortLabel(row)}</strong><span
-        class="effort"
-        aria-hidden="true"
-        >{#if row.effort.scheduled}<span
-            class="dated"
-            style:width={`${(row.effort.scheduled / scale) * 100}%`}
-          ></span>{/if}{#if row.effort.undated}<span
-            class="loose"
-            style:width={`${(row.effort.undated / scale) * 100}%`}
-          ></span>{/if}</span
-      ><span class="support"
-        >{!row.effort.undated
-          ? 'tudo com dia'
-          : row.effort.scheduled
-            ? `${minutesLabel(row.effort.undated)} sem dia`
-            : 'nada com dia'}</span
-      >{#if row.effort.noDuration && row.effort.noDuration < row.effort.count + (row.effort.extra ? 1 : 0)}<span
-          class="support">{row.effort.noDuration} sem duração</span
-        >{/if}{:else}<span class="support">Nada por fazer</span>{/if}
-  </div>
-  <div class="deadline">
-    <span class="field">Prazo</span>
-    {#if row.deadline}<span
-        ><strong>{shortDate(row.deadline, today)}</strong>
-        <span class="support">{deadlineDistance(row.fit.days)}</span></span
-      >{#if row.fit.state !== 'past'}<ProjectFit
-          fit={row.fit}
-        />{/if}{:else}<span class="support">Sem prazo</span>{/if}
-    {#if row.milestone}<span class="support mark"
-        >{milestoneText(row.milestone, today)}</span
-      >{/if}
+  <div class="facts">
+    <div class="left">
+      {#if row.effort.total}<span class="amount"
+          ><span class="field">Falta</span><strong>{effortLabel(row)}</strong
+          >{#if row.effort.scheduled || row.effort.undated}<span
+              class="effort"
+              aria-hidden="true"
+              >{#if row.effort.scheduled}<span
+                  class="dated"
+                  style:width={`${(row.effort.scheduled / scale) * 100}%`}
+                ></span>{/if}{#if row.effort.undated}<span
+                  class="loose"
+                  style:width={`${(row.effort.undated / scale) * 100}%`}
+                ></span>{/if}</span
+            >{/if}</span
+        ><span class="support">{loose}</span>{:else}<span class="support"
+          >Nada por fazer</span
+        >{/if}
+    </div>
+    <div class="deadline">
+      {#if row.deadline}<span class="amount"
+          ><span class="field">Até</span><strong
+            >{shortDate(row.deadline, today)}</strong
+          ><span class="support distance">{deadlineDistance(row.fit.days)}</span
+          ></span
+        >{#if row.fit.state !== 'past'}<ProjectFit
+            fit={row.fit}
+            brief
+          />{/if}{:else}<span class="support">sem prazo</span>{/if}
+      {#if row.milestone}<span class="support mark"
+          >{milestoneText(row.milestone, today)}</span
+        >{/if}
+    </div>
   </div>
   <div class="tools">
-    <button
-      type="button"
-      class="more"
-      aria-expanded={expanded}
-      aria-controls={expanded ? `conta-${row.id}` : undefined}
-      aria-label={`Ver a conta de ${name}`}
-      onclick={ontoggle}
-      >Ver a conta<span class="chevron" aria-hidden="true">⌄</span></button
-    ><ContextMenu label={`Mais ações para ${name}`}
-      ><a href={`/projetos/${row.id}`}>Abrir projeto</a><Button
-        variant="quiet"
-        onclick={onedit}>Editar projeto</Button
-      >{#if movable}<Button
-          variant="quiet"
+    {#if ordering}<span class="moves"
+        ><button
+          type="button"
+          data-move="up"
+          aria-label={`Subir ${name}`}
           disabled={busy || row.position === 1}
-          onclick={() => onmove(0)}>Pôr em primeiro</Button
-        ><Button
-          variant="quiet"
-          disabled={busy || row.position === 1}
-          onclick={() => onmove(row.position - 2)}>Subir</Button
-        ><Button
-          variant="quiet"
+          onclick={() => onmove(row.position - 2, 'up')}>↑</button
+        ><button
+          type="button"
+          data-move="down"
+          aria-label={`Descer ${name}`}
           disabled={busy || last}
-          onclick={() => onmove(row.position)}>Descer</Button
-        >{/if}<Button variant="quiet" onclick={onpause}>Pausar…</Button><Button
-        variant="quiet"
-        onclick={ondropproject}>Deixar de lado…</Button
-      ></ContextMenu
-    >
+          onclick={() => onmove(row.position, 'down')}>↓</button
+        ></span
+      >{:else}<button
+        type="button"
+        class="more"
+        aria-expanded={expanded}
+        aria-controls={expanded ? `conta-${row.id}` : undefined}
+        aria-label={`Ver a conta de ${name}`}
+        title="Ver a conta"
+        onclick={ontoggle}
+        ><span class="chevron" aria-hidden="true">▾</span></button
+      ><ContextMenu label={`Mais ações para ${name}`}
+        ><a href={`/projetos/${row.id}`}>Abrir projeto</a><Button
+          variant="quiet"
+          onclick={onedit}>Editar projeto</Button
+        >{#if movable}<Button
+            variant="quiet"
+            disabled={busy || row.position === 1}
+            onclick={() => onmove(0)}>Pôr em primeiro</Button
+          ><Button
+            variant="quiet"
+            disabled={busy || row.position === 1}
+            onclick={() => onmove(row.position - 2)}>Subir</Button
+          ><Button
+            variant="quiet"
+            disabled={busy || last}
+            onclick={() => onmove(row.position)}>Descer</Button
+          >{/if}<Button variant="quiet" onclick={onpause}>Pausar…</Button
+        ><Button variant="quiet" onclick={ondropproject}>Deixar de lado…</Button
+        ></ContextMenu
+      >{/if}
   </div>
-  {#if expanded}<div class="detail" id={`conta-${row.id}`}>
+  {#if expanded && !ordering}<div class="detail" id={`conta-${row.id}`}>
       <ProjectAccount {row} {objective} {today} />
     </div>{/if}
 </li>
@@ -236,9 +236,9 @@
     position: relative;
     display: grid;
     grid-template-columns: var(--project-grid);
-    gap: 0 20px;
+    gap: 0 18px;
     align-items: start;
-    padding: 16px 8px;
+    padding: 7px 4px;
     border-bottom: 1px solid var(--lmu-raised);
   }
   .row:hover,
@@ -270,54 +270,31 @@
     color: var(--lmu-action);
   }
   .rank {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .rank[draggable='true'] {
-    cursor: grab;
-  }
-  .position {
-    min-width: 1.2em;
-    font: 500 1.375rem/1.2 var(--lmu-display);
-    color: #f1ead6;
+    padding-left: 4px;
+    font: 500 1.1875rem/1.2 var(--lmu-display);
+    color: #cbbf9f;
     font-variant-numeric: lining-nums tabular-nums;
   }
-  .moves {
-    display: grid;
+  .rank[draggable='true'] {
+    align-self: stretch;
+    cursor: grab;
   }
-  .moves button {
-    width: 28px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: none;
-    color: var(--lmu-muted);
-    font: 600 0.875rem/1 var(--lmu-font);
-    cursor: pointer;
-  }
-  .moves button:hover:not(:disabled) {
-    background: var(--lmu-raised);
-    color: var(--lmu-action);
-  }
-  .moves button:disabled {
-    opacity: 0.3;
-    cursor: default;
+  .facts {
+    display: contents;
   }
   .name,
   .next,
   .left,
   .deadline {
     display: grid;
-    gap: 4px;
+    gap: 1px;
     align-content: start;
     justify-items: start;
     min-width: 0;
   }
   h2 {
     margin: 0;
-    font: 600 1.0625rem/1.35 var(--lmu-font);
+    font: 600 1rem/1.35 var(--lmu-font);
     overflow-wrap: anywhere;
   }
   .row h2 a,
@@ -342,36 +319,34 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
-  p.support {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 10px;
+  p.support > span:not(:first-child)::before {
+    content: '· ';
+  }
+  p.support > span:not(:last-child) {
+    margin-right: 0.35em;
   }
   .row .support a {
     color: #c9d3cc;
   }
-  .tag {
-    padding: 0 6px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 4px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-  .tag.stale {
+  .stale {
     color: #dcd0ee;
-    background: #c0afd91a;
-    border-color: #c0afd955;
   }
-  .next :global(.context-trigger.with-label) {
-    min-height: 28px;
-    margin-left: -8px;
-    padding: 2px 8px;
+  .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    align-items: center;
+  }
+  .when :global(.context-trigger.with-label) {
+    min-height: 22px;
+    margin-left: -6px;
+    padding: 0 6px;
     border-color: transparent;
     background: none;
     color: #9fd6c8;
     font: 600 0.8125rem var(--lmu-font);
   }
-  .next :global(.context-trigger.with-label:hover) {
+  .when :global(.context-trigger.with-label:hover) {
     background: var(--lmu-raised);
   }
   .plain {
@@ -382,12 +357,20 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
+  .amount {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    align-items: baseline;
+    width: 100%;
+  }
   .effort {
     display: flex;
+    flex: 1 1 3rem;
     gap: 2px;
-    width: 100%;
+    max-width: 7rem;
     height: 6px;
-    margin: 2px 0;
+    align-self: center;
   }
   .effort span {
     min-width: 2px;
@@ -403,22 +386,22 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px;
   }
   .more {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    min-height: 36px;
-    padding: 4px 6px;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 36px;
+    padding: 0;
     border: 0;
+    border-radius: 6px;
     background: none;
     color: #c9d3cc;
-    font: 600 0.8125rem var(--lmu-font);
-    white-space: nowrap;
+    font: 600 1.125rem/1 var(--lmu-font);
     cursor: pointer;
   }
   .more:hover {
+    background: var(--lmu-raised);
     color: var(--lmu-action);
   }
   .chevron {
@@ -428,13 +411,36 @@
   .more[aria-expanded='true'] .chevron {
     transform: rotate(180deg);
   }
+  .moves {
+    display: flex;
+    gap: 4px;
+  }
+  .moves button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--lmu-line);
+    border-radius: 6px;
+    background: none;
+    color: #c9d3cc;
+    font: 600 1rem/1 var(--lmu-font);
+    cursor: pointer;
+  }
+  .moves button:hover:not(:disabled) {
+    background: var(--lmu-raised);
+    color: var(--lmu-action);
+  }
+  .moves button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
   .detail {
     grid-column: 2 / -1;
-    margin-top: 16px;
-    padding: 16px 0 4px;
+    margin-top: 10px;
+    padding: 12px 0 6px;
     border-top: 1px solid var(--lmu-line);
   }
-  /* Na tabela o cabeçalho já diz; no cartão o nome do campo aparece. */
+  /* Na tabela o cabeçalho já diz; na lista estreita a palavra aparece. */
   .sr-only,
   .field {
     position: absolute;
@@ -449,108 +455,95 @@
       transition: none;
     }
   }
+  .ordering.row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 5px 4px;
+  }
+  .ordering .next,
+  .ordering .facts {
+    display: none;
+  }
   /* Pela largura da lista, não da janela: vale com a barra lateral e texto grande. */
-  @container projects (max-width: 54rem) {
-    .row {
-      grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
-      gap: 10px 12px;
-      padding: 14px 0;
+  @container projects (max-width: 46rem) {
+    .row:not(.ordering) {
+      grid-template-columns: 22px minmax(0, 1fr) auto;
+      gap: 1px 8px;
+      padding: 8px 0;
     }
-    .moves {
-      display: none;
+    .rank {
+      padding-left: 0;
     }
-    .name {
+    .next,
+    .facts,
+    .detail {
       grid-column: 2 / -1;
-      padding-right: 44px;
     }
     .next {
-      grid-column: 2 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 10px;
+      align-items: center;
+    }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 14px;
+      align-items: baseline;
+    }
+    .left,
+    .deadline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 8px;
+      align-items: baseline;
+    }
+    .amount {
+      width: auto;
+      gap: 0 4px;
+      font-size: 0.8125rem;
+    }
+    .amount strong {
+      font-size: 0.8125rem;
+    }
+    .effort,
+    .distance,
+    .left > .support {
+      display: none;
     }
     .field {
       position: static;
       width: auto;
       height: auto;
       clip-path: none;
-      font-size: 0.75rem;
+      font-weight: 400;
       color: var(--lmu-muted);
     }
-    .next :global(.context-trigger.with-label) {
-      min-height: 40px;
-    }
-    .left {
-      grid-column: 2;
-    }
-    .deadline {
-      grid-column: 3;
-    }
     .tools {
-      display: contents;
+      grid-column: 3;
+      grid-row: 1;
+      align-self: start;
     }
-    .tools > :global(.context-trigger) {
-      position: absolute;
-      top: 6px;
-      right: -8px;
-      min-width: 44px;
-      min-height: 44px;
-    }
-    .more {
-      grid-column: 2 / -1;
-      justify-self: start;
-      min-height: 40px;
-      padding: 4px 0;
+    .name {
+      grid-column: 2;
+      grid-row: 1;
     }
     .detail {
       grid-column: 1 / -1;
-      margin-top: 0;
-    }
-    .ordering.row {
-      grid-template-columns: 28px minmax(0, 1fr) auto;
-      align-items: center;
-      padding: 8px 0;
-    }
-    .ordering .rank {
-      display: contents;
-    }
-    .ordering .position {
-      grid-column: 1;
-      grid-row: 1;
-    }
-    .ordering .name {
-      grid-column: 2;
-      grid-row: 1;
-      padding-right: 0;
-    }
-    .ordering .moves {
-      display: flex;
-      grid-column: 3;
-      grid-row: 1;
-      gap: 4px;
-    }
-    .ordering .moves button {
-      width: 44px;
-      height: 44px;
-      border: 1px solid var(--lmu-line);
-      font-size: 1.125rem;
-    }
-    .ordering .support,
-    .ordering .next,
-    .ordering .left,
-    .ordering .deadline,
-    .ordering .more,
-    .ordering .tools > :global(.context-trigger),
-    .ordering .detail {
-      display: none;
     }
   }
-  /* Entre o celular e a tabela, a próxima ação fica ao lado do nome. */
-  @container projects (min-width: 36rem) and (max-width: 54rem) {
-    .row:not(.ordering) .name {
-      grid-column: 2;
-      padding-right: 0;
+  @media (max-width: 760px), (pointer: coarse) {
+    .more,
+    .moves button {
+      width: 44px;
+      height: 44px;
     }
-    .row:not(.ordering) .next {
-      grid-column: 3;
-      padding-right: 44px;
+    .tools > :global(.context-trigger) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .when :global(.context-trigger.with-label) {
+      min-height: 32px;
     }
   }
 </style>

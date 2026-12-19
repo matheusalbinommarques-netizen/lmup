@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openAttention } from './attention';
 import { expectFits } from './layout-guards';
 import { names, row, seed } from './project-board';
 
@@ -9,12 +10,12 @@ const item = (page: Page, project: string) =>
   });
 const dialog = (page: Page) => page.getByRole('dialog');
 
-test('a Evolução mostra o motivo, põe no dia e respeita "Agora não"', async ({
+test('a lista de atenção mostra o motivo, põe no dia e respeita "Agora não"', async ({
   page,
 }) => {
   await seed(page);
   const order = await names(page);
-  await page.goto('/evolucao');
+  await openAttention(page);
   await expect(page.locator('[data-attention]')).toHaveCount(2);
   const room = item(page, 'Reformar o quarto');
   await expect(room).toContainText('Prazo sexta, 20 nov.; 3 h sem dia até lá');
@@ -43,7 +44,7 @@ test('a Evolução mostra o motivo, põe no dia e respeita "Agora não"', async 
   await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await later.click();
   await expect(room).toHaveCount(0);
-  await page.reload();
+  await openAttention(page);
   await expect(item(page, 'Festa da Lia')).toBeVisible();
   await expect(room).toHaveCount(0);
 
@@ -54,7 +55,7 @@ test('a Evolução mostra o motivo, põe no dia e respeita "Agora não"', async 
 
   // Passados os 7 dias, volta com o fato de agora.
   await page.clock.setFixedTime(new Date('2026-11-23T09:00:00-03:00'));
-  await page.goto('/evolucao');
+  await openAttention(page);
   await expect(room).toContainText(
     'O prazo era 20 nov; 2 atividades continuam abertas',
   );
@@ -80,7 +81,7 @@ test('espera vencida, projeto sem próxima ação e projeto parado', async ({
   await dialog(page).getByRole('button', { name: 'Marcar espera' }).click();
   await expect(dialog(page)).toHaveCount(0);
 
-  await page.goto('/evolucao');
+  await openAttention(page);
   const photos = item(page, 'Fotos da família');
   await expect(photos).toContainText('Esperando a tia; você ia conferir hoje');
   await photos
@@ -89,9 +90,12 @@ test('espera vencida, projeto sem próxima ação e projeto parado', async ({
   await expect(photos).toHaveCount(0);
 
   // Projeto novo, sem atividade: cria a próxima ação ali mesmo.
+  await page.goto('/projetos');
   await page.getByRole('button', { name: 'Novo projeto' }).click();
   await dialog(page).getByLabel('Nome do projeto').fill('Horta na varanda');
   await dialog(page).getByRole('button', { name: 'Criar projeto' }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await openAttention(page);
   const garden = item(page, 'Horta na varanda');
   await expect(garden).toContainText('Nenhuma atividade ainda');
   await garden
@@ -106,7 +110,7 @@ test('espera vencida, projeto sem próxima ação e projeto parado', async ({
 
   // Duas semanas depois, o que parou aparece com a opção de pausar.
   await page.clock.setFixedTime(new Date('2026-11-30T09:00:00-03:00'));
-  await page.reload();
+  await openAttention(page);
   await expect(photos).toContainText(
     'Criado em 16 nov., ainda sem nenhum passo',
   );

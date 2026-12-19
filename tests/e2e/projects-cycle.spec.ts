@@ -143,12 +143,15 @@ test('deixar de lado não conclui nada e tem volta', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: 'Continuar: Mandar os convites' }),
   ).toBeVisible();
-  await expect(page.getByText('0 de 2 atividades concluídas.')).toBeVisible();
+  await expect(page.getByText('0 de 2 atividades concluídas')).toBeVisible();
 });
 
 test('encerrar guarda o que resultou e o que se aprendeu', async ({ page }) => {
   await seed(page);
   await page.getByRole('link', { name: 'Fotos da família' }).click();
+  await page
+    .getByRole('button', { name: 'Pausar ou encerrar o projeto' })
+    .click();
   await page
     .getByRole('button', { name: 'Encerrar com resultado alcançado' })
     .click();

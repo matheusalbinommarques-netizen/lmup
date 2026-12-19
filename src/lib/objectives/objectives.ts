@@ -332,3 +332,38 @@ export const formatMinutes = (value: number) => {
     m = minutes % 60;
   return h ? `${h}h${m ? ` ${m}min` : ''}` : `${m} min`;
 };
+
+/**
+ * "1 avançou, 1 recuou": a última avaliação de cada objetivo em aberto feita
+ * no período. Quem não foi avaliado não entra, e nada é deduzido do esforço.
+ */
+export function changeSummary(
+  rows: Pick<Objective, 'status' | 'entries'>[],
+  today: string,
+  windowDays = WINDOW_DAYS,
+): { text: string; open: number } {
+  const from = addCalendarDays(today, 1 - windowDays);
+  const open = rows.filter((row) => ['ativo', 'pausado'].includes(row.status));
+  const latest = open.map(
+    (row) =>
+      row.entries
+        .filter(
+          (entry) =>
+            entry.assessment && entry.date >= from && entry.date <= today,
+        )
+        .sort((a, b) => b.date.localeCompare(a.date))[0]?.assessment,
+  );
+  const WORDS: [Assessment, string, string][] = [
+    ['avancou', 'avançou', 'avançaram'],
+    ['recuou', 'recuou', 'recuaram'],
+    ['igual', 'sem mudança', 'sem mudança'],
+    ['alcancado', 'alcançado', 'alcançados'],
+  ];
+  return {
+    open: open.length,
+    text: WORDS.flatMap(([value, one, many]) => {
+      const count = latest.filter((item) => item === value).length;
+      return count ? [`${count} ${count === 1 ? one : many}`] : [];
+    }).join(', '),
+  };
+}

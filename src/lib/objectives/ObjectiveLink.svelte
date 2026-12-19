@@ -114,7 +114,7 @@
               : 'Vincular a um objetivo'}</button
         >{:else if !$objectives.length}<a
           class="objective-link-create"
-          href="/evolucao">Criar objetivo em Evolução</a
+          href="/evolucao?view=objetivos">Criar objetivo</a
         >{/if}{#if serves && !compact}<button
           type="button"
           disabled={busy}

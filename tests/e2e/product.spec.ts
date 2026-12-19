@@ -127,6 +127,7 @@ test('projeto com objetivo, datas e etapas mantém a próxima missão clara', as
   await expect(
     page.getByRole('progressbar', { name: 'Etapas concluídas', exact: true }),
   ).toHaveAttribute('max', '2');
+  await expect(page.locator('.list-heading')).toContainText('1 de 2 etapas');
   await page
     .getByRole('button', { name: 'Editar projeto', exact: true })
     .click();
@@ -243,6 +244,9 @@ test('encerrar com resultado alcançado arquiva a pendente e reabrir a devolve',
     .click();
   await concludeFromDetail(page);
   await page.goto(href);
+  await page
+    .getByRole('button', { name: 'Pausar ou encerrar o projeto' })
+    .click();
   await page
     .getByRole('button', {
       name: 'Encerrar com resultado alcançado',

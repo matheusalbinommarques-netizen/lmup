@@ -48,70 +48,107 @@
   }
 </script>
 
-<section class="journey-stack" aria-label="Aplicativo e proteção local">
-  <div>
-    <h2>Aplicativo, instalação e offline</h2>
-    <p class="lmu-muted">
-      {$pwaState.ready
-        ? 'O conteúdo essencial está disponível offline neste navegador. Artes já visitadas podem ser guardadas; imagens ausentes têm alternativa em texto.'
-        : $pwaState.supported
-          ? $pwaState.message
-            ? 'O conteúdo offline ainda não pôde ser confirmado neste navegador.'
-            : 'Preparando o conteúdo essencial para uso offline. Mantenha esta janela aberta até concluir.'
-          : 'Instalação e uso offline ficam disponíveis na versão de produção, em um navegador compatível.'}
-    </p>
+<section aria-label="Aplicativo e proteção local">
+  <div class="settings-row">
+    <div>
+      <h3>Uso sem internet</h3>
+      <p>
+        {$pwaState.ready
+          ? 'O conteúdo essencial está disponível offline neste navegador. Artes já visitadas podem ser guardadas; imagens ausentes têm alternativa em texto.'
+          : $pwaState.supported
+            ? $pwaState.message
+              ? 'O conteúdo offline ainda não pôde ser confirmado neste navegador.'
+              : 'Preparando o conteúdo essencial para uso offline. Mantenha esta janela aberta até concluir.'
+            : 'Instalação e uso offline ficam disponíveis na versão de produção, em um navegador compatível.'}
+      </p>
+      {#if $pwaState.offline}<p class="journey-banner">
+          Sem conexão. Missões e notas continuam sendo salvas neste navegador
+          quando o armazenamento local está disponível.
+        </p>{/if}
+    </div>
   </div>
-  {#if $pwaState.offline}<p class="journey-banner">
-      Sem conexão. Missões e notas continuam sendo salvas neste navegador quando
-      o armazenamento local está disponível.
-    </p>{/if}{#if $pwaState.installed}<p>
-      Instalação identificada neste navegador.
-    </p>{:else if $pwaState.installable}<Button onclick={installApp}
-      >Instalar aplicativo</Button
-    >{:else}<p class="lmu-hint">
-      Quando disponível, use o menu do navegador para instalar o aplicativo ou
-      adicioná-lo à tela inicial.
-    </p>{/if}{#if $pwaState.waiting}<p>
-      Uma nova versão está pronta. {$pwaState.compatible
-        ? 'A atualização só avança quando todas as abas estiverem sem gravações e formulários abertos.'
-        : 'Esta versão requer uma transição de dados. Exporte um backup e feche as abas do aplicativo antes de abrir a nova versão.'}
-    </p>
-    <Button
-      disabled={!$pwaState.compatible}
-      loading={$pwaState.checking}
-      onclick={applyUpdate}>Atualizar aplicativo</Button
-    >{/if}{#if $pwaState.supported}<Button
-      variant="secondary"
-      loading={$pwaState.checking}
-      onclick={checkUpdate}>Verificar atualização</Button
-    >{/if}{#if $pwaState.message}<p class="journey-banner">
-      {$pwaState.message}
-    </p>{/if}{#if storage}<p class="lmu-hint">
-      Armazenamento protegido contra limpeza automática: {storage.persisted
-        ? 'sim'
-        : 'não'}.{#if storage.usage != null}
-        &nbsp;Uso aproximado neste endereço: {mib(storage.usage)}.{/if}
-    </p>
-    {#if !storage.persisted}<Button
-        variant="secondary"
-        disabled={busy}
-        onclick={persist}>Solicitar proteção dos dados locais</Button
-      >{/if}{/if}{#if message}<p role="status">{message}</p>{/if}
-  <details>
+  <div class="settings-row">
+    <div>
+      <h3>Instalação</h3>
+      <p>
+        {$pwaState.installed
+          ? 'Instalação identificada neste navegador.'
+          : $pwaState.installable
+            ? 'Abre em janela própria, com ícone.'
+            : 'Quando disponível, use o menu do navegador para instalar o aplicativo ou adicioná-lo à tela inicial.'}
+      </p>
+    </div>
+    {#if !$pwaState.installed && $pwaState.installable}<Button
+        size="s"
+        onclick={installApp}>Instalar aplicativo</Button
+      >{/if}
+  </div>
+  <div class="settings-row">
+    <div>
+      <h3>Atualização</h3>
+      <p>
+        {#if $pwaState.waiting}Uma nova versão está pronta. {$pwaState.compatible
+            ? 'A atualização só avança quando todas as abas estiverem sem gravações e formulários abertos.'
+            : 'Esta versão requer uma transição de dados. Exporte um backup e feche as abas do aplicativo antes de abrir a nova versão.'}{:else}A
+          primeira abertura e uma versão nova precisam de conexão.{/if}
+      </p>
+      {#if $pwaState.message}<p class="journey-banner">
+          {$pwaState.message}
+        </p>{/if}
+    </div>
+    {#if $pwaState.waiting || $pwaState.supported}<div class="buttons">
+        {#if $pwaState.waiting}<Button
+            size="s"
+            disabled={!$pwaState.compatible}
+            loading={$pwaState.checking}
+            onclick={applyUpdate}>Atualizar aplicativo</Button
+          >{/if}{#if $pwaState.supported}<Button
+            size="s"
+            variant="secondary"
+            loading={$pwaState.checking}
+            onclick={checkUpdate}>Verificar atualização</Button
+          >{/if}
+      </div>{/if}
+  </div>
+  {#if storage}<div class="settings-row">
+      <div>
+        <h3>Proteção contra limpeza do navegador</h3>
+        <p>
+          {storage.persisted
+            ? 'Concedida: o navegador não apaga estes dados sozinho.'
+            : 'Não concedida: o navegador pode apagar estes dados se faltar espaço.'}
+          {storage.usage != null
+            ? `Uso aproximado neste endereço: ${mib(storage.usage)}.`
+            : ''}
+          Não é sincronização nem backup.
+        </p>
+        {#if message}<p role="status">{message}</p>{/if}
+      </div>
+      {#if !storage.persisted}<Button
+          size="s"
+          variant="secondary"
+          disabled={busy}
+          onclick={persist}>Solicitar proteção dos dados locais</Button
+        >{/if}
+    </div>{:else if message}<p role="status">{message}</p>{/if}
+  <details class="lmu-fold">
     <summary>Sobre esta versão</summary>
-    <p class="lmu-hint">
+    <p>
       Beta local · Revisão em uso: <code style="overflow-wrap: anywhere"
         >{$pwaState.activeVersion || 'não confirmada neste acesso'}</code
       >
     </p>
-    <p class="lmu-hint">
+    <p>
       Esta identificação corresponde à versão que está rodando nesta janela.
       Use-a ao relatar um problema.
     </p>
   </details>
-  <p class="lmu-hint">
-    Offline e instalação não são sincronização nem backup. Apagar os dados do
-    site remove a jornada e suas recuperações locais. O primeiro acesso e a
-    preparação de uma nova versão precisam de conexão.
-  </p>
 </section>
+
+<style>
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+</style>
