@@ -59,6 +59,8 @@
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Card from '$lib/ui/Card.svelte';
   import Icon from '$lib/ui/Icon.svelte';
+  import ListHeading from './ListHeading.svelte';
+  import SidePanel from '$lib/ui/SidePanel.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   let { id }: { id: number | null } = $props();
   let data = $state.raw<JourneySnapshot>();
@@ -102,7 +104,7 @@
   const done = $derived(finite.filter(isActivityDone).length);
   const groups = $derived([
     ...(project?.stages ?? []),
-    { id: '', title: 'Sem etapa' },
+    { id: '', title: project?.stages?.length ? 'Sem etapa' : 'Missões' },
   ]);
   const progress = $derived(
     project
@@ -187,14 +189,18 @@
   const openProject = $derived(
     !!project && !['arquivado', 'concluido'].includes(project.status),
   );
-  const whenText = (task: Task) =>
-    onToday(task)
-      ? 'no dia de hoje'
-      : task.plannedDate
-        ? `em ${formatCalendar(task.plannedDate)}`
-        : task.someday
-          ? 'em Algum dia'
-          : 'sem dia';
+  /** Só quando o projeto não está em andamento. */
+  const situation = $derived(
+    project?.status === 'concluido'
+      ? 'concluído'
+      : isDropped(project)
+        ? 'deixado de lado'
+        : project?.status === 'arquivado'
+          ? 'arquivado'
+          : project?.status === 'pausado'
+            ? 'pausado'
+            : '',
+  );
   function placed(text: string, id: string) {
     error = '';
     notice = text;
@@ -255,10 +261,13 @@
   const plural = (count: number, one: string, many: string) =>
     `${count} ${count === 1 ? one : many}`;
   const progressText = $derived(
-    `${done} de ${plural(finite.length, 'atividade concluída', 'atividades concluídas')}.` +
-      (continuous.length
-        ? ` ${plural(continuous.length, 'rotina contribui', 'rotinas contribuem')} de forma contínua, sem contar aqui nem bloquear a conclusão.`
-        : ''),
+    `${done} de ${plural(finite.length, 'atividade concluída', 'atividades concluídas')}`,
+  );
+  // A barra conta etapas quando elas existem: o texto diz o mesmo número.
+  const stageText = $derived(
+    project?.stages?.length
+      ? `${progress.value} de ${plural(progress.max, 'etapa', 'etapas')}`
+      : '',
   );
   const closedText = $derived.by(() => {
     if (isDropped(project))
@@ -380,267 +389,285 @@
 {#if !data}<p>Abrindo projeto…</p>{:else if !project}<Card
     ><h1>Projeto não encontrado</h1>
     <p class="lmu-muted">Ele não está disponível neste navegador.</p></Card
-  >{:else}<header class="journey-heading">
-    <div>
-      <p class="lmu-eyebrow">
-        {project.status === 'concluido'
-          ? 'Projeto concluído'
-          : project.status === 'arquivado'
-            ? isDropped(project)
-              ? 'Deixado de lado'
-              : 'Projeto arquivado'
-            : project.status === 'pausado'
-              ? 'Projeto pausado'
-              : 'Projeto em andamento'}
-      </p>
-      <h1>{project.name}</h1>
-      <p>{formatCalendar(project.targetDate)}</p>
-      {#if project.id !== undefined}<ObjectiveLink
-          kind="project"
-          target={project.id}
-        />{/if}
-    </div>
-    <Button
+  >{:else}{#snippet summary()}{#if situation}<span
+        ><strong>{situation}</strong></span
+      >{/if}<span>{progressText}</span>{#if stageText}<span>{stageText}</span
+      >{/if}{#if project.targetDate}<span
+        >até <span>{formatCalendar(project.targetDate)}</span></span
+      >{:else}<span>sem prazo</span>{/if}{/snippet}
+  {#snippet endings()}{#if canClose}<Button
+        variant="quiet"
+        disabled={busy}
+        onclick={openClosure}>Encerrar com resultado alcançado</Button
+      >{/if}<Button
+      variant="quiet"
+      disabled={busy}
+      onclick={() => (dropping = project)}>Deixar de lado</Button
+    >{/snippet}
+  {#snippet headActions()}{#if project.status === 'arquivado'}<Button
+        size="s"
+        variant="secondary"
+        disabled={busy}
+        onclick={() => status('em_andamento')}
+        >{isDropped(project) ? 'Retomar projeto' : 'Restaurar projeto'}</Button
+      >{:else if project.rewardGranted || project.status === 'concluido'}<Button
+        size="s"
+        variant="secondary"
+        disabled={busy}
+        onclick={() => status('em_andamento')}
+        >{$gameLayer === 'desligada' || !project.rewardGranted
+          ? 'Reabrir projeto'
+          : 'Reabrir e estornar bônus'}</Button
+      >{:else}{#if finite.length && done === finite.length && progress.value === progress.max}<Button
+          size="s"
+          disabled={busy}
+          onclick={() => status('concluido')}>Concluir projeto</Button
+        >{/if}{#if project.status === 'pausado'}<Button
+          size="s"
+          disabled={busy}
+          onclick={resume}>Retomar projeto</Button
+        ><ContextMenu label="Encerrar o projeto" text="Encerrar ▾"
+          >{@render endings()}</ContextMenu
+        >{:else}<ContextMenu
+          label="Pausar ou encerrar o projeto"
+          text="Pausar ou encerrar ▾"
+          ><Button
+            variant="quiet"
+            disabled={busy}
+            onclick={() => (pausing = project)}>Pausar projeto</Button
+          >{@render endings()}</ContextMenu
+        >{/if}{/if}<Button
+      size="s"
       variant="secondary"
       onclick={() => {
         edit = true;
       }}>Editar projeto</Button
-    >
-  </header>
-  <Card class="journey-stack"
-    ><h2>O que quero alcançar</h2>
-    <p style="white-space:pre-wrap">
-      {project.vision ||
-        'Acrescente um objetivo para reconhecer sua próxima conquista.'}
-    </p>
-    <p class="lmu-muted">
-      {progressText}
-    </p>
-    <progress
-      value={progress.value}
-      max={progress.max}
-      aria-label={progress.label}
-    ></progress>{#if project.stages?.length}<p
-        class="lmu-muted progress-caption"
-      >
-        Na barra: {progress.value} de {progress.max} etapas completas.
-      </p>{/if}{#if openProject && row?.effort.total}<div
-        class="project-effort"
-      >
-        <div class="project-effort-head">
-          <p>Falta fazer <strong>{effortLabel(row)}</strong></p>
-          {#if project.status !== 'pausado'}<ProjectFit fit={row.fit} />{/if}
-        </div>
-        <ProjectAccount
-          {row}
-          {today}
-          progress={false}
-          fits={project.status !== 'pausado'}
-        />
-        <p class="lmu-hint">Rotinas ficam fora desta conta.</p>
-      </div>{/if}{#if next}<a
-        class="lmu-button lmu-button--primary"
-        href={`/missao/${next.id}`}
-        >Continuar: {next.title}<Icon name="arrow" size={18} /></a
-      >{/if}{#if nextFinite?.id !== undefined && !['arquivado', 'concluido'].includes(project.status)}<div
-        class="project-next-plan"
-      >
-        <span class="lmu-hint"
-          >{data.plannedToday.some((row) => row.taskId === nextFinite.id)
-            ? 'Já está no dia de hoje.'
-            : nextFinite.plannedDate
-              ? `Planejada para ${formatCalendar(nextFinite.plannedDate)}.`
-              : 'Ainda sem dia.'}</span
-        ><PlaceTask
-          taskId={nextFinite.id}
-          title={nextFinite.title}
-          tasks={data.tasks}
-          today={dateKey()}
-          when={data.plannedToday.some((row) => row.taskId === nextFinite.id)
-            ? 'today'
-            : null}
-          onplaced={placed}
-          onfail={placeFailed}
-        />
-      </div>{/if}
-    {#if openProject && project.stages?.length}<p class="lmu-hint">
-        Etapas vazias mantêm o projeto em aberto. Você pode associar missões ou
-        remover etapas sem uso.
-      </p>{/if}
-    <div class="journey-actions project-actions">
-      {#if project.status === 'arquivado'}<Button
-          variant="secondary"
-          disabled={busy}
-          onclick={() => status('em_andamento')}
-          >{isDropped(project)
-            ? 'Retomar projeto'
-            : 'Restaurar projeto'}</Button
-        >{:else if project.rewardGranted || project.status === 'concluido'}<Button
-          variant="secondary"
-          disabled={busy}
-          onclick={() => status('em_andamento')}
-          >{$gameLayer === 'desligada' || !project.rewardGranted
-            ? 'Reabrir projeto'
-            : 'Reabrir e estornar bônus'}</Button
-        >{:else}<Button
-          variant="secondary"
-          disabled={busy}
-          onclick={() =>
-            project.status === 'pausado' ? resume() : (pausing = project)}
-          >{project.status === 'pausado'
-            ? 'Retomar projeto'
-            : 'Pausar projeto'}</Button
-        >{#if finite.length && done === finite.length && progress.value === progress.max}<Button
-            disabled={busy}
-            onclick={() => status('concluido')}>Concluir projeto</Button
-          >{/if}{#if canClose}<Button
-            variant="secondary"
-            disabled={busy}
-            onclick={openClosure}>Encerrar com resultado alcançado</Button
-          >{/if}<Button
-          variant="quiet"
-          disabled={busy}
-          onclick={() => (dropping = project)}>Deixar de lado</Button
-        >{/if}
-    </div>
-    {#if project.status === 'pausado'}<label class="resume-on lmu-field"
-        >Lembrar de retomar em<input
-          type="date"
-          value={project.pause?.resumeOn ?? ''}
-          disabled={busy}
-          onchange={(event) => remind(event.currentTarget.value)}
-        /></label
-      >{/if}
-    {#if project.status === 'concluido' || isDropped(project)}<ProjectOutcome
-        {project}
-        {objective}
-      />{/if}
-    {#if closedText}<p class="lmu-hint">{closedText}</p>{/if}
-    {#if bonusEvent}<p class="journey-status" data-game="xp">
-        Recibo do projeto: +{bonusEvent.reward.xp} XP · +{bonusEvent.reward
-          .gold} Ouro · +{bonusEvent.reward.food} Comida.
-      </p>{/if}
-    {#if bonus}<p class="lmu-hint" data-game="xp">
-        {project.rewardGranted
-          ? 'Bônus já registrado.'
-          : 'Prévia do próximo bônus:'}
-        {#if !project.rewardGranted}+{bonus.xp} XP · +{bonus.gold} Ouro · +{bonus.food}
-          Comida.{/if} Base de 10% do XP das atividades, acrescida do equipamento
-        de projeto. Rotinas ficam fora, pois já rendem a cada vez. Dividir em mais
-        tarefas não aumenta esse percentual.
-      </p>{/if}{#if project.rewardGranted}<p class="lmu-hint" data-game="xp">
-        Reabrir estorna somente o bônus do projeto; o que dele já foi gasto vira
-        débito, compensado pelos próximos ganhos. Recompensas das missões e suas
-        notas são preservadas.
-      </p>{/if}</Card
-  >
+    >{/snippet}
+  <ListHeading title={project.name} sub={summary} actions={headActions} />
+  <progress
+    class="advance"
+    value={progress.value}
+    max={progress.max}
+    aria-label={progress.label}
+    title={`${progress.label}: ${progress.value} de ${progress.max}`}
+  ></progress>
   {#snippet mission(task: Task)}{@const repeats =
-      isContinuousContribution(task)}{@const doneTask = isActivityDone(task)}
-    <li class="journey-task compact" class:done={doneTask && !repeats}>
-      <div class="project-task-text">
+      isContinuousContribution(task)}{@const doneTask =
+      isActivityDone(task)}{@const finished =
+      doneTask && !repeats}{@const isNext = openProject && task.id === next?.id}
+    <li class="item" class:done={finished} class:next={isNext}>
+      <span class="mark" aria-hidden="true"
+        >{#if finished}<Icon name="check" size={15} />{:else}·{/if}</span
+      >
+      <div class="copy">
         <a href={`/missao/${task.id}`}>{task.title}</a>
-        <p class="journey-task-meta">
-          {#if task.reviewEnabled}{task.completed
-              ? 'Concluída uma vez'
-              : 'Próximo passo disponível'} · revisão recorrente{:else if repeats}Rotina,
-            contribui sem bloquear a conclusão{:else if doneTask}Concluída{:else}{hasDuration(
-              task,
-            )
-              ? minutesLabel(task.estimatedMinutes!)
-              : 'sem duração, conta 15 min'} · {whenText(task)}{task.id ===
-            nextFinite?.id
-              ? ' · próximo passo'
-              : ''}{/if}
-        </p>
-        {#if isWaiting(task)}<p class="journey-task-meta waits">
-            {waitingText(task.waiting!, today)}<button
+        {#if isNext}<small class="now">próxima ação</small>{/if}
+        {#if task.reviewEnabled}<small
+            >{task.completed ? 'concluída uma vez' : 'próximo passo disponível'}
+            · revisão recorrente</small
+          >{:else if repeats}<small
+            >rotina, contribui sem bloquear a conclusão</small
+          >{:else if doneTask}<small>concluída</small
+          >{:else if task.someday && !task.plannedDate && !onToday(task)}<small
+            >em Algum dia</small
+          >{/if}
+        {#if isWaiting(task)}<span class="waits"
+            >{waitingText(task.waiting!, today)}<button
               type="button"
               disabled={busy}
               onclick={() => arrived(task)}>Já chegou</button
-            >
-          </p>{/if}
+            ></span
+          >{/if}
       </div>
-      {#if openProject && !repeats && !doneTask && !task.reviewEnabled}<div
-          class="project-task-plan"
-        >
-          {#if task.id !== nextFinite?.id}<PlaceTask
+      {#if !repeats && !doneTask && !task.reviewEnabled}<span class="time"
+          >{#if hasDuration(task)}{minutesLabel(
+              task.estimatedMinutes!,
+            )}{:else}<span title="Sem duração: conta 15 min">15 min*</span
+            >{/if}</span
+        >{/if}
+      {#if openProject && !doneTask}<div class="plan">
+          {#if !repeats && !task.reviewEnabled}<PlaceTask
+              compact
               taskId={task.id!}
               title={task.title}
               tasks={data?.tasks ?? []}
-              today={dateKey()}
+              {today}
               when={onToday(task) ? 'today' : null}
               onplaced={placed}
               onfail={placeFailed}
-            />{/if}<ContextMenu label={`Mais ações para ${task.title}`}
-            ><a href={`/missao/${task.id}`}>Abrir missão</a><Button
-              variant="quiet"
-              onclick={() => (waitingTask = task)}
-              >{isWaiting(task) ? 'Mudar a espera…' : 'Esperando por…'}</Button
-            ></ContextMenu
-          >
+            />{/if}{#if isNext}<a
+              class="lmu-button lmu-button--primary lmu-button--s"
+              href={`/missao/${task.id}`}
+              aria-label={`Continuar: ${task.title}`}>Continuar</a
+            >{/if}{#if !repeats && !task.reviewEnabled}<ContextMenu
+              label={`Mais ações para ${task.title}`}
+              ><a href={`/missao/${task.id}`}>Abrir missão</a><Button
+                variant="quiet"
+                onclick={() => (waitingTask = task)}
+                >{isWaiting(task)
+                  ? 'Mudar a espera…'
+                  : 'Esperando por…'}</Button
+              ></ContextMenu
+            >{/if}
         </div>{/if}
     </li>{/snippet}
-  <div class="journey-section-heading">
-    <h2>Etapas e missões</h2>
-    {#if project.status !== 'arquivado'}<Button
-        variant="secondary"
-        onclick={() => {
-          stageId = '';
-          create = true;
-        }}>Nova missão</Button
-      >{/if}
-  </div>
-  {#each groups as group (group.id)}{@const rows = tasks.filter(
-      (task) => (task.projectStageId ?? '') === group.id,
-    )}{@const stageFinite = finiteActivities(rows)}{@const folded =
-      foldable(rows)}{#if group.id || rows.length}<Card class="project-stage"
-        ><div class="journey-section-heading">
-          <h3>{group.title}</h3>
-          <span class="lmu-hint"
-            >{rows.length && !stageFinite.length
-              ? 'só rotina'
-              : `${stageFinite.filter(isActivityDone).length}/${stageFinite.length}`}</span
+  <div class="columns">
+    <div class="stages">
+      {#if project.status === 'concluido' || isDropped(project) || closedText}<div
+          class="kept"
+        >
+          {#if closedText}<p>{closedText}</p>{/if}
+          {#if project.status === 'concluido' || isDropped(project)}<ProjectOutcome
+              {project}
+              {objective}
+            />{/if}
+        </div>{/if}
+      {#each groups as group (group.id)}{@const rows = tasks.filter(
+          (task) => (task.projectStageId ?? '') === group.id,
+        )}{@const stageFinite = finiteActivities(rows)}{@const folded =
+          foldable(
+            rows,
+          )}{#if group.id || rows.length || !project.stages?.length}<section
+            class="stage"
           >
-        </div>
-        {#each marks.filter((mark) => mark.stageId === group.id) as mark (mark.stageId)}<p
-            class="stage-mark"
-          >
-            {milestoneText(mark, today)}{mark.done ? ' · pronto' : ''}
-          </p>{/each}
-        <ul class="lmu-list">
-          {#each rows.filter((task) => !folded.includes(task)) as task (task.id)}{@render mission(
-              task,
-            )}{/each}
-        </ul>
-        {#if folded.length}<details class="stage-done">
-            <summary
-              >{countLabel(folded.length, 'concluída', 'concluídas')}</summary
-            >
-            <ul class="lmu-list">
-              {#each folded as task (task.id)}{@render mission(task)}{/each}
-            </ul>
-          </details>{/if}
-        {#if project.status !== 'arquivado'}<Button
+            <div class="stage-head">
+              <h2>{group.title}</h2>
+              <span class="count"
+                >{rows.length && !stageFinite.length
+                  ? 'só rotina'
+                  : `${stageFinite.filter(isActivityDone).length} de ${stageFinite.length}`}</span
+              >
+              {#each marks.filter((mark) => mark.stageId === group.id) as mark (mark.stageId)}<span
+                  class="stage-mark"
+                  >{milestoneText(mark, today)}{mark.done
+                    ? ' · pronto'
+                    : ''}</span
+                >{/each}
+              {#if project.status !== 'arquivado'}<Button
+                  class="add"
+                  size="s"
+                  variant="quiet"
+                  aria-label={group.id
+                    ? `Nova missão em ${group.title}`
+                    : undefined}
+                  onclick={() => {
+                    stageId = group.id;
+                    create = true;
+                  }}>Nova missão</Button
+                >{/if}
+            </div>
+            {#if rows.length}<ul>
+                {#each rows.filter((task) => !folded.includes(task)) as task (task.id)}{@render mission(
+                    task,
+                  )}{/each}
+              </ul>{:else}<p class="empty">
+                {group.id && openProject
+                  ? 'Nenhuma missão ainda. Etapa vazia mantém o projeto em aberto.'
+                  : 'Nenhuma missão ainda.'}
+              </p>{/if}
+            {#if folded.length}<details class="stage-done lmu-fold">
+                <summary
+                  >{countLabel(
+                    folded.length,
+                    'concluída',
+                    'concluídas',
+                  )}</summary
+                >
+                <ul>
+                  {#each folded as task (task.id)}{@render mission(task)}{/each}
+                </ul>
+              </details>{/if}
+          </section>{/if}{/each}
+      {#if project.status !== 'arquivado'}<div class="more">
+          <Button
+            size="s"
             variant="quiet"
             onclick={() => {
-              stageId = group.id;
-              create = true;
-            }}>Adicionar missão nesta etapa</Button
-          >{/if}</Card
-      >{/if}{/each}{#if project.status !== 'arquivado'}<div
-      class="journey-actions"
-    >
-      <Button
-        variant="secondary"
-        onclick={() => {
-          taskId = '';
-          stageId = '';
-          associate = true;
-        }}>Associar missão existente</Button
-      ><a class="journey-link" href={`/missoes?projectId=${project.id}`}
-        >Ver todas no quadro de missões</a
+              taskId = '';
+              stageId = '';
+              associate = true;
+            }}>Associar missão existente</Button
+          ><Button
+            size="s"
+            variant="quiet"
+            onclick={() => {
+              edit = true;
+            }}>Nova etapa</Button
+          ><a href={`/missoes?projectId=${project.id}`}>Ver em Missões</a>
+        </div>{/if}
+    </div>
+    <aside aria-label="Sobre o projeto">
+      {#if openProject && row?.effort.total}<SidePanel
+          title={project.targetDate && project.status !== 'pausado'
+            ? 'Cabe até o prazo?'
+            : 'O que falta'}
+        >
+          {#if project.status !== 'pausado'}<ProjectFit fit={row.fit} />{/if}
+          <p>Falta fazer <strong>{effortLabel(row)}</strong></p>
+          <details class="account lmu-fold">
+            <summary>Ver a conta</summary>
+            <ProjectAccount
+              {row}
+              {today}
+              progress={false}
+              fits={project.status !== 'pausado'}
+            />
+            <p class="lmu-hint">Rotinas ficam fora desta conta.</p>
+          </details>
+        </SidePanel>{/if}
+      {#if project.status === 'pausado'}<SidePanel title="Retomar"
+          ><label class="resume-on"
+            >Lembrar de retomar em<input
+              type="date"
+              value={project.pause?.resumeOn ?? ''}
+              disabled={busy}
+              onchange={(event) => remind(event.currentTarget.value)}
+            /></label
+          ></SidePanel
+        >{/if}
+      <SidePanel title="O que quero alcançar"
+        ><p class="vision" class:quiet={!project.vision}>
+          {project.vision ||
+            'Acrescente um objetivo para reconhecer sua próxima conquista.'}
+        </p></SidePanel
       >
-    </div>{/if}<ProjectForm bind:open={edit} {project} /><ProjectPause
+      {#if project.id !== undefined}<SidePanel title="Objetivo"
+          ><ObjectiveLink kind="project" target={project.id} /></SidePanel
+        >{/if}
+      {#if bonusEvent || bonus || project.rewardGranted}<div data-game="xp">
+          <SidePanel title="Bônus do projeto">
+            {#if bonusEvent}<p>
+                Recibo: +{bonusEvent.reward.xp} XP<span data-game="loot">
+                  · +{bonusEvent.reward.gold} Ouro · +{bonusEvent.reward.food}
+                  Comida</span
+                >.
+              </p>{:else if bonus && !project.rewardGranted}<p>
+                Ao concluir: +{bonus.xp} XP<span data-game="loot">
+                  · +{bonus.gold} Ouro · +{bonus.food} Comida</span
+                >.
+              </p>{/if}
+            <details class="account lmu-fold">
+              <summary>Como é calculado</summary>
+              <p class="lmu-hint">
+                Base de 10% do XP das atividades, acrescida do equipamento de
+                projeto. Rotinas ficam fora, pois já rendem a cada vez. Dividir
+                em mais tarefas não aumenta esse percentual.
+              </p>
+              {#if project.rewardGranted}<p class="lmu-hint">
+                  Reabrir estorna somente o bônus do projeto; o que dele já foi
+                  gasto vira débito, compensado pelos próximos ganhos.
+                  Recompensas das missões e suas notas são preservadas.
+                </p>{/if}
+            </details>
+          </SidePanel>
+        </div>{/if}
+      {#if continuous.length}<p class="lmu-hint">
+          {plural(continuous.length, 'rotina contribui', 'rotinas contribuem')} de
+          forma contínua, sem contar no progresso nem bloquear a conclusão.
+        </p>{/if}
+    </aside>
+  </div>
+  <ProjectForm bind:open={edit} {project} /><ProjectPause
     bind:project={pausing}
     {today}
     ondone={changed}
@@ -767,62 +794,176 @@
   >{/if}
 
 <style>
-  .project-effort {
-    display: grid;
-    gap: 14px;
-    padding: 14px 0;
-    border-block: 1px solid var(--lmu-line);
+  .advance {
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin: -4px 0 8px;
+    border: 0;
+    border-radius: 3px;
+    background: var(--lmu-raised);
+    appearance: none;
   }
-  .project-effort-head {
+  .advance::-webkit-progress-bar {
+    border-radius: 3px;
+    background: var(--lmu-raised);
+  }
+  .advance::-webkit-progress-value {
+    border-radius: 3px;
+    background: var(--lmu-positive);
+  }
+  .advance::-moz-progress-bar {
+    border-radius: 3px;
+    background: var(--lmu-positive);
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    gap: 16px 28px;
+    align-items: start;
+  }
+  .stages,
+  aside {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-width: 0;
+  }
+  .kept {
+    display: grid;
+    gap: 6px;
+    padding: 10px 14px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+    background: var(--lmu-surface);
+  }
+  .kept > p {
+    margin: 0;
+    font-size: 0.9375rem;
+  }
+  .stage-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 20px;
-    align-items: baseline;
+    align-items: center;
+    gap: 2px 10px;
+    min-height: 37px;
+    border-bottom: 1px solid var(--lmu-line);
   }
-  .project-effort-head p {
+  .stage-head h2 {
     margin: 0;
+    font: 600 0.9375rem var(--lmu-font);
+    color: var(--lmu-text);
+    overflow-wrap: anywhere;
   }
-  .project-effort-head strong {
-    font-size: 1.25rem;
+  .stage-head :global(.add) {
+    margin-left: auto;
+  }
+  .count {
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
     font-variant-numeric: tabular-nums;
   }
-  /* Lista densa: título e situação à esquerda, o dia à direita. */
-  .journey-task.compact {
+  .stage-mark {
+    font-size: 0.8125rem;
+    color: #e7d3a4;
+    overflow-wrap: anywhere;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .item {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto auto;
+    gap: 0 10px;
+    align-items: center;
+    min-height: 45px;
+    padding: 3px 0 3px 4px;
+    border-bottom: 1px solid var(--lmu-raised);
+  }
+  .item:hover {
+    background: #0c1a1d;
+  }
+  .item.next {
+    background: #132528;
+    box-shadow: inset 3px 0 var(--lmu-action);
+    padding-left: 10px;
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    color: var(--lmu-muted);
+  }
+  .done .mark {
+    color: var(--lmu-positive);
+  }
+  .copy {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 16px;
-    padding: 8px 0;
+    gap: 0 10px;
+    align-items: baseline;
+    min-width: 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
-  @media (max-width: 480px) {
-    .project-actions :global(.lmu-button) {
-      flex: 1 1 100%;
-    }
+  .copy > a {
+    color: var(--lmu-text);
+    text-decoration: none;
   }
-  .project-task-plan {
+  .copy > a:hover {
+    color: var(--lmu-action);
+    text-decoration: underline;
+  }
+  .next .copy > a {
+    font-weight: 600;
+  }
+  .done .copy > a {
+    color: var(--lmu-muted);
+  }
+  small,
+  .time {
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+  }
+  small.now {
+    color: #e7d3a4;
+    font-weight: 600;
+  }
+  .time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .plan {
     display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     align-items: center;
-    gap: 4px;
+    justify-content: flex-end;
+    grid-column: 4;
+  }
+  .empty {
+    margin: 0;
+    padding: 10px 4px;
+    font-size: 0.875rem;
+    color: var(--lmu-muted);
   }
   .stage-done summary {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 40px;
+    padding-left: 4px;
+    font-size: 0.875rem;
     color: #e1be7c;
     cursor: pointer;
   }
-  .stage-mark {
-    margin: 0 0 4px;
-    font-size: 0.875rem;
-    color: #e7d3a4;
-    overflow-wrap: anywhere;
-  }
   .waits {
     display: flex;
+    flex: 1 1 100%;
     flex-wrap: wrap;
     align-items: center;
     gap: 0 12px;
+    font-size: 0.8125rem;
     color: #dcd0ee;
   }
   .waits button {
@@ -837,49 +978,85 @@
   .waits button:hover {
     text-decoration: underline;
   }
-  .resume-on {
+  .more {
     display: flex;
     flex-wrap: wrap;
+    gap: 2px 8px;
     align-items: center;
-    gap: 8px 12px;
-    font-size: 0.9375rem;
+  }
+  .more a {
+    padding: 0 12px;
+    font-size: 0.875rem;
+    color: #d6e2db;
+  }
+  .vision {
+    white-space: pre-wrap;
+  }
+  .quiet {
+    color: var(--lmu-muted);
+  }
+  .account summary {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    font-size: 0.875rem;
+    color: #d6e2db;
+    cursor: pointer;
+  }
+  .account[open] {
+    display: grid;
+    gap: 8px;
+  }
+  .resume-on {
+    display: grid;
+    gap: 6px;
+    font-size: 0.875rem;
   }
   .resume-on input {
+    width: 100%;
     max-width: 12rem;
+    min-height: 40px;
+    padding: 4px 10px;
+    color: var(--lmu-text);
+    background: var(--lmu-bg);
+    border: 1px solid var(--lmu-border);
+    border-radius: 6px;
+    font: inherit;
   }
-  @media (pointer: coarse) {
-    .waits button {
+  @media (max-width: 1100px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    aside {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    }
+  }
+  @media (max-width: 760px) {
+    .item {
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      padding-block: 6px;
+    }
+    .plan {
+      grid-column: 2 / -1;
+      justify-content: flex-start;
+    }
+    .more a {
+      display: inline-flex;
+      align-items: center;
       min-height: 44px;
     }
   }
-  .project-task-text {
-    flex: 1 1 16rem;
-    min-width: 0;
-  }
-  .compact a {
-    min-height: 0;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .compact a:hover {
-    text-decoration: underline;
-  }
-  .compact .journey-task-meta {
-    margin: 2px 0 0;
-  }
-  .compact.done a {
-    color: var(--lmu-muted);
-    font-weight: 400;
-  }
-  .progress-caption {
-    margin: 4px 0 0;
-    font-size: 0.82rem;
-  }
-  .project-next-plan {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
+  @media (max-width: 760px), (pointer: coarse) {
+    .waits button,
+    .account summary,
+    .stage-done summary,
+    .resume-on input {
+      min-height: 44px;
+    }
+    .item :global(.context-trigger) {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
   .project-closure-links {
     border: 1px solid var(--lmu-line);

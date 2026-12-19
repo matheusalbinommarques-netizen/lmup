@@ -1,6 +1,8 @@
 <script lang="ts">
+  // Roda da Vida (lista densa desde o 6D-4): o desenho da avaliação e, ao lado,
+  // uma linha por parte da vida com a nota, os dias com ação e o foco.
   import { countLabel } from '$lib/plural';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
   import { dateKey } from '$services/rewardService';
   import {
@@ -14,6 +16,8 @@
   import { DOMAINS, type DomainKey } from '$lib/content/domains';
   import Dialog from '$lib/ui/Dialog.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import ContextMenu from '$lib/ui/ContextMenu.svelte';
+  import ListHeading from './ListHeading.svelte';
   import QuickCreate from './QuickCreate.svelte';
 
   let data = $state.raw<JourneySnapshot>();
@@ -145,37 +149,44 @@
     createOpen = true;
   }
   const trend = (row: DomainView) => row.activeDays - row.previousActiveDays;
+  /** Parte da vida com a escolha de áreas aberta. */
+  let linking = $state<DomainKey | ''>('');
+  /** Abre e leva o foco à escolha; ao fechar, devolve ao ⋯ da linha. */
+  async function toggleLinks(key: DomainKey) {
+    linking = linking === key ? '' : key;
+    await tick();
+    document
+      .querySelector<HTMLElement>(
+        linking
+          ? `#areas-${key} :is(select, button)`
+          : `[data-domain="${key}"] .context-trigger`,
+      )
+      ?.focus();
+  }
 </script>
 
 <svelte:head><title>Roda da Vida · Level Me Up</title></svelte:head>
-<section class="life-wheel" aria-labelledby="wheel-title">
-  <header class="wheel-heading">
-    <div>
-      <h1 id="wheel-title">Roda da Vida</h1>
-      <p>
-        Como você se sente em cada área e onde está agindo. Nada aqui é
-        obrigatório e o app não diz o que você deveria fazer.
-      </p>
-    </div>
-    <Button size="m" onclick={openCheckin}
-      >{lastCheckin ? 'Avaliar de novo' : 'Fazer uma avaliação'}</Button
-    >
-  </header>
+{#snippet summary()}<span
+    >{lastCheckin
+      ? `avaliada em ${date(lastCheckin)}`
+      : 'ainda sem avaliação'}</span
+  ><span>Nada aqui é obrigatório.</span>{/snippet}
+{#snippet actions()}<Button
+    size="s"
+    variant={lastCheckin ? 'secondary' : 'primary'}
+    onclick={openCheckin}
+    >{lastCheckin ? 'Avaliar de novo' : 'Fazer uma avaliação'}</Button
+  >{/snippet}
+<section class="life-wheel" aria-label="Roda da Vida">
+  <ListHeading title="Roda da Vida" sub={summary} {actions} />
   {#if error}<p class="journey-error" role="alert">{error}</p>{/if}
   {#if notice}<p class="lmu-hint" role="status">{notice}</p>{/if}
   {#if !data}<p role="status">Abrindo…</p>{:else}
     <div class="wheel-charts">
       <figure class="wheel-card">
-        <figcaption>
-          <strong>Como você se sente</strong>
-          <span
-            >{lastCheckin
-              ? `Sua avaliação de 0 a 10 · última em ${date(lastCheckin)}`
-              : 'Ainda sem avaliação. Avalie só as áreas que quiser.'}</span
-          >
-        </figcaption>
+        <figcaption>Como você se sente, de 0 a 10</figcaption>
         <svg
-          viewBox={`-105 -10 ${SIZE + 210} ${SIZE + 20}`}
+          viewBox={`-130 -4 ${SIZE + 282} ${SIZE + 8}`}
           role="img"
           aria-label="Radar da sua avaliação por área da vida"
         >
@@ -218,153 +229,168 @@
         <p class="wheel-note">● em foco. Avaliação pessoal, não diagnóstico.</p>
       </figure>
 
-      <figure class="wheel-card">
-        <figcaption>
-          <strong>Onde você agiu</strong>
-          <span>Dias com alguma conclusão nos últimos 30 dias</span>
-        </figcaption>
-        <ul
-          class="activity"
-          aria-label="Dias com ação por área nos últimos 30 dias"
-        >
-          {#each rows as row (row.key)}<li
-              title={`${row.label}: ${row.activeDays} de 30 dias; antes: ${row.previousActiveDays}`}
+      <section class="domains" aria-labelledby="domains-title">
+        <h2 id="domains-title" class="visually-hidden">Suas partes da vida</h2>
+        <div class="columns" aria-hidden="true">
+          <span>Parte da vida</span><span>Como você se sente</span><span
+            >Dias com ação, 30 dias</span
+          ><span></span><span></span>
+        </div>
+        <ul>
+          {#each ordered as row (row.key)}{@const stalled = row.pending.filter(
+              (task) => task.stalled,
+            ).length}
+            <li
+              class="domain-card"
+              class:in-focus={!!row.focus}
+              data-domain={row.key}
+              aria-label={row.label}
             >
-              <span class="activity-label" class:focus={!!row.focus}
-                >{row.label}</span
-              >
-              <span class="activity-track"
-                ><span style={`width:${(row.activeDays / 30) * 100}%`}
-                ></span></span
-              >
-              <span class="activity-value"
-                >{row.areas.length
-                  ? row.activeDays
-                  : '—'}{#if row.areas.length && trend(row)}<small
-                    >{trend(row) > 0 ? ' +' : ' −'}{Math.abs(trend(row))}</small
-                  >{/if}</span
-              >
-            </li>{/each}
-        </ul>
-        <p class="wheel-note">
-          +/− = comparado aos 30 dias anteriores. — = nenhuma área ligada. Só
-          conta o que passa pelo app: ausência de registro não quer dizer
-          ausência de esforço.
-        </p>
-      </figure>
-    </div>
-
-    <h2 class="wheel-subtitle">Suas áreas da vida</h2>
-    <ul class="domain-list">
-      {#each ordered as row (row.key)}
-        <li
-          class="domain-card"
-          class:in-focus={!!row.focus}
-          aria-label={row.label}
-        >
-          <div class="domain-head">
-            <strong>{row.label}</strong>
-            <span
-              >{row.rating === null
-                ? 'Sem avaliação'
-                : `${row.rating}/10${row.previousRating !== null ? ` (antes ${row.previousRating})` : ''}`}</span
-            >
-            <label class="focus-toggle"
-              ><input
-                type="checkbox"
-                checked={!!row.focus}
-                disabled={busy}
-                onchange={(event) => {
-                  const on = event.currentTarget.checked;
-                  void run(
-                    () => setFocus(row.key, on),
-                    on
-                      ? `${row.label} está em foco.`
-                      : `${row.label} saiu do foco.`,
-                  );
-                }}
-              />Em foco</label
-            >
-          </div>
-          {#if row.focus}
-            <label class="intention"
-              >O que eu quero melhorar aqui
-              <input
-                type="text"
-                maxlength="200"
-                placeholder="O que você quer que mude nesta área"
-                value={intentions[row.key] ?? row.focus.intention ?? ''}
-                oninput={(event) =>
-                  (intentions[row.key] = event.currentTarget.value)}
-                onchange={(event) =>
-                  run(
-                    () => setIntention(row.key, event.currentTarget.value),
-                    'Intenção salva.',
-                  )}
-              /></label
-            >
-          {/if}
-          <p class="domain-meta">
-            {row.areas.length
-              ? `Áreas: ${row.areas.map((area) => area.nome).join(', ')}`
-              : 'Nenhuma área ligada a esta parte da vida.'}
-            {row.areas.length
-              ? ` · ${countLabel(row.activeDays, 'dia', 'dias')} com ação nos últimos 30`
-              : ''}
-          </p>
-          {#if row.routines.length}<p class="domain-meta">
-              Rotinas: {row.routines.join(', ')}
-            </p>{/if}
-          {#if row.pending.length}<p class="domain-meta">
-              Pendentes: {row.pending.length}{row.pending.some(
-                (task) => task.stalled,
-              )
-                ? ` · ${countLabel(row.pending.filter((task) => task.stalled).length, 'parada', 'paradas')} há 14 dias ou mais`
-                : ''} · próxima:
-              <a href={'/missao/' + row.pending[0].id}>{row.pending[0].title}</a
-              >
-            </p>{/if}
-          <div class="domain-actions">
-            {#if row.areas.length}<Button
-                variant="secondary"
-                size="s"
-                onclick={() => newMission(row)}>Nova missão aqui</Button
-              >{/if}
-            {#if unlinkedAreas.length}<label class="link-area"
-                ><span class="visually-hidden"
-                  >Ligar uma área a {row.label}</span
-                ><select
+              <h3>{row.label}</h3>
+              <p class="measure">
+                <span class="visually-hidden">Como você se sente:</span>
+                {#if row.rating === null}<span class="muted">Sem avaliação</span
+                  >{:else}<strong>{row.rating}/10</strong
+                  >{#if row.previousRating !== null}<span class="muted"
+                      >antes {row.previousRating}</span
+                    >{/if}{/if}
+              </p>
+              <p class="measure">
+                {#if row.areas.length}<span class="track" aria-hidden="true"
+                    ><span style={`width:${(row.activeDays / 30) * 100}%`}
+                    ></span></span
+                  ><span
+                    ><strong>{countLabel(row.activeDays, 'dia', 'dias')}</strong
+                    ><span class="field">&nbsp;com ação nos últimos 30</span
+                    >{#if trend(row)}<span
+                        class="muted"
+                        title="Comparado aos 30 dias anteriores"
+                        >{trend(row) > 0 ? ' +' : ' −'}{Math.abs(
+                          trend(row),
+                        )}</span
+                      >{/if}</span
+                  >{:else}<button
+                    type="button"
+                    class="link-open"
+                    aria-label={`Ligar uma área sua a ${row.label}`}
+                    onclick={() => toggleLinks(row.key)}>Ligar uma área…</button
+                  >{/if}
+              </p>
+              <label class="focus-toggle"
+                ><input
+                  type="checkbox"
+                  checked={!!row.focus}
                   disabled={busy}
                   onchange={(event) => {
-                    const id = event.currentTarget.value;
-                    event.currentTarget.value = '';
-                    if (id !== '')
-                      void run(
-                        () => setAreaDomain(Number(id), row.key),
-                        'Área ligada.',
-                      );
+                    const on = event.currentTarget.checked;
+                    void run(
+                      () => setFocus(row.key, on),
+                      on
+                        ? `${row.label} está em foco.`
+                        : `${row.label} saiu do foco.`,
+                    );
                   }}
-                  ><option value="">Ligar uma área…</option>
-                  {#each unlinkedAreas as area (area.id)}<option value={area.id}
-                      >{area.nome}</option
-                    >{/each}</select
-                ></label
-              >{/if}
-            {#each row.areas as area (area.id)}<button
-                type="button"
-                class="unlink"
-                disabled={busy}
-                aria-label={`Desligar ${area.nome} de ${row.label}`}
-                onclick={() =>
-                  run(
-                    () => setAreaDomain(area.id, null),
-                    `${area.nome} desligada de ${row.label}.`,
-                  )}>{area.nome} ✕</button
-              >{/each}
-          </div>
-        </li>
-      {/each}
-    </ul>
+                />Em foco</label
+              >
+              <ContextMenu label={`Mais ações para ${row.label}`}
+                >{#if row.areas.length}<Button
+                    variant="quiet"
+                    onclick={() => newMission(row)}>Nova missão aqui</Button
+                  >{/if}<Button
+                  variant="quiet"
+                  onclick={() => toggleLinks(row.key)}
+                  >{linking === row.key
+                    ? 'Fechar as áreas'
+                    : 'Ligar ou desligar áreas…'}</Button
+                ></ContextMenu
+              >
+              {#if row.areas.length}<p class="domain-meta">
+                  <span>{row.areas.map((area) => area.nome).join(', ')}</span
+                  >{#if row.routines.length}<span
+                      >rotinas: {row.routines.join(', ')}</span
+                    >{/if}{#if row.pending.length}<span
+                      >{countLabel(
+                        row.pending.length,
+                        'pendente',
+                        'pendentes',
+                      )}{stalled
+                        ? `, ${countLabel(stalled, 'parada', 'paradas')} há 14 dias ou mais`
+                        : ''}; próxima:
+                      <a href={'/missao/' + row.pending[0].id}
+                        >{row.pending[0].title}</a
+                      ></span
+                    >{/if}
+                </p>{/if}
+              {#if row.focus}
+                <label class="intention"
+                  ><span>O que eu quero melhorar aqui</span>
+                  <input
+                    type="text"
+                    maxlength="200"
+                    placeholder="O que você quer que mude nesta área"
+                    value={intentions[row.key] ?? row.focus.intention ?? ''}
+                    oninput={(event) =>
+                      (intentions[row.key] = event.currentTarget.value)}
+                    onchange={(event) =>
+                      run(
+                        () => setIntention(row.key, event.currentTarget.value),
+                        'Intenção salva.',
+                      )}
+                  /></label
+                >
+              {/if}
+              {#if linking === row.key}<div
+                  class="domain-actions"
+                  id={`areas-${row.key}`}
+                >
+                  {#if unlinkedAreas.length}<label class="link-area"
+                      ><span class="visually-hidden"
+                        >Ligar uma área a {row.label}</span
+                      ><select
+                        disabled={busy}
+                        onchange={(event) => {
+                          const id = event.currentTarget.value;
+                          event.currentTarget.value = '';
+                          if (id !== '')
+                            void run(
+                              () => setAreaDomain(Number(id), row.key),
+                              'Área ligada.',
+                            );
+                        }}
+                        ><option value="">Ligar uma área…</option>
+                        {#each unlinkedAreas as area (area.id)}<option
+                            value={area.id}>{area.nome}</option
+                          >{/each}</select
+                      ></label
+                    >{:else}<span class="muted"
+                      >Todas as suas áreas já estão ligadas.</span
+                    >{/if}
+                  {#each row.areas as area (area.id)}<button
+                      type="button"
+                      class="unlink"
+                      disabled={busy}
+                      aria-label={`Desligar ${area.nome} de ${row.label}`}
+                      onclick={() =>
+                        run(
+                          () => setAreaDomain(area.id, null),
+                          `${area.nome} desligada de ${row.label}.`,
+                        )}>{area.nome} ✕</button
+                    >{/each}
+                  <Button
+                    size="s"
+                    variant="quiet"
+                    onclick={() => toggleLinks(row.key)}>Fechar</Button
+                  >
+                </div>{/if}
+            </li>
+          {/each}
+        </ul>
+        <p class="wheel-note">
+          +/− compara com os 30 dias anteriores. Só conta o que passa pelo app:
+          ausência de registro não quer dizer ausência de esforço.
+        </p>
+      </section>
+    </div>
     <QuickCreate
       bind:open={createOpen}
       snapshot={data}
@@ -417,62 +443,43 @@
   .life-wheel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 10px;
     max-width: 1180px;
-    margin: 0 auto;
-    color: #ece4d0;
+    padding-bottom: 40px;
+    color: var(--lmu-text);
   }
-  .wheel-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .wheel-heading > div {
-    min-width: 0;
-  }
-  .wheel-heading h1 {
-    overflow-wrap: anywhere;
-    margin: 0;
-    font: 500 2.2rem var(--lmu-display, serif);
-  }
-  .wheel-heading p {
-    margin: 4px 0 0;
-    color: #c3cabd;
-    max-width: 60ch;
+  .life-wheel > :global(.list-heading) {
+    margin-bottom: 0;
   }
   .wheel-charts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-    gap: 16px;
+    grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+    gap: 12px 24px;
+    align-items: start;
   }
   .wheel-card {
     margin: 0;
-    padding: 16px;
-    border: 1px solid #5f6f6a66;
-    border-radius: 10px;
-    background: #061115f0;
+    padding: 10px 12px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+    background: var(--lmu-surface);
     display: grid;
-    gap: 10px;
-    align-content: start;
+    gap: 6px;
   }
   figcaption {
-    display: grid;
-    gap: 2px;
+    font: 600 1rem var(--lmu-font);
+    color: #f1ead6;
   }
-  figcaption strong {
-    font: 600 1.175rem var(--lmu-font);
-  }
-  figcaption span,
-  .wheel-note {
-    font-size: 0.82rem;
-    color: #c3cabd;
+  .wheel-note,
+  .muted {
     margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--lmu-muted);
   }
   svg {
     width: 100%;
-    max-width: 460px;
+    max-width: 420px;
     justify-self: center;
     overflow: visible;
   }
@@ -495,138 +502,160 @@
   }
   .label {
     fill: #c3cabd;
-    font-size: 15px;
+    font-size: 19px;
   }
   .label.focus {
     fill: #ece4d0;
     font-weight: 700;
   }
-  .activity {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 8px;
-  }
-  .activity li {
-    display: grid;
-    grid-template-columns: minmax(110px, 160px) 1fr 48px;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.85rem;
-  }
-  .activity-label.focus {
-    font-weight: 700;
-  }
-  .activity-track {
-    height: 10px;
-    border-radius: 0 4px 4px 0;
-    background: #0b1a1c;
-    overflow: hidden;
-  }
-  .activity-track span {
-    display: block;
-    height: 100%;
-    background: #7bc4b1;
-    border-radius: 0 4px 4px 0;
-  }
-  .activity-value {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  .activity-value small {
-    font-size: 0.75rem;
-    color: #c3cabd;
-  }
-  .wheel-subtitle {
-    margin: 8px 0 0;
-    font: 500 1.55rem var(--lmu-display, serif);
-  }
-  .domain-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-    gap: 12px;
-  }
-  .domain-card {
+  .domains {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
-    align-content: start;
-    padding: 12px;
-    border: 1px solid #5f6f6a66;
-    border-radius: 8px;
-    background: #0c1b1e;
+    min-width: 0;
+    container: domains / inline-size;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .columns,
+  .domain-card {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.3fr)
+      auto 36px;
+    gap: 0 14px;
+    align-items: center;
+  }
+  .columns {
+    grid-template-columns:
+      minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.3fr)
+      5rem 36px;
+    margin-bottom: -8px;
+    padding: 0 4px 5px;
+    border-bottom: 1px solid var(--lmu-line);
+    font-size: 0.75rem;
+    color: var(--lmu-muted);
+  }
+  .domain-card {
+    padding: 4px;
+    border-bottom: 1px solid var(--lmu-raised);
+  }
+  .domain-card:hover {
+    background: #0c1a1d;
   }
   .domain-card.in-focus {
-    border-color: #e8ad5799;
+    background: #132528;
+    box-shadow: inset 3px 0 var(--lmu-action);
+    padding-left: 12px;
   }
-  .domain-head {
+  h3 {
+    margin: 0;
+    min-width: 0;
+    font: 600 1rem/1.35 var(--lmu-font);
+    overflow-wrap: anywhere;
+  }
+  .measure {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px 12px;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
   }
-  .domain-head strong {
-    font: 600 1rem var(--lmu-font);
+  .track {
+    flex: 0 1 6rem;
+    min-width: 2rem;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--lmu-raised);
+    overflow: hidden;
   }
-  .domain-head span {
-    font-size: 0.82rem;
-    color: #c3cabd;
+  .track span {
+    display: block;
+    height: 100%;
+    background: var(--lmu-positive);
   }
   .focus-toggle {
-    margin-left: auto;
     display: inline-flex;
     gap: 6px;
     align-items: center;
-    font-size: 0.85rem;
+    min-height: 32px;
+    font-size: 0.8125rem;
+    cursor: pointer;
   }
-  .intention {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    font-size: 0.82rem;
-    color: #c3cabd;
+  .domain-meta {
+    grid-column: 1 / 5;
+    margin: -2px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--lmu-muted);
+    overflow-wrap: anywhere;
+  }
+  .domain-meta > span:not(:first-child)::before {
+    content: '· ';
+  }
+  .domain-meta > span:not(:last-child) {
+    margin-right: 0.35em;
+  }
+  .domain-meta a {
+    color: #d6e2db;
+    text-decoration: underline;
+  }
+  .intention,
+  .domain-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px 0 4px;
+    font-size: 0.8125rem;
+    color: #c9d3cc;
+  }
+  .intention input {
+    flex: 1 1 14rem;
+    min-width: 0;
   }
   .intention input,
   .link-area select,
   .checkin select,
   .checkin input {
-    min-height: 36px;
+    min-height: 34px;
     padding: 4px 8px;
     border: 1px solid #6f7f79;
     border-radius: 6px;
     background: #071114;
     color: #ece4d0;
   }
-  .domain-meta {
-    margin: 0;
-    font-size: 0.82rem;
-    color: #c3cabd;
-  }
-  .domain-meta a {
-    color: #d6e2db;
-    text-decoration: underline;
-  }
-  .domain-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
-  .domain-actions > :global(*) {
+  .domain-actions > :global(*),
+  .link-area select {
     min-width: 0;
     max-width: 100%;
   }
+  .link-open {
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #c9d3cc;
+    font: 0.8125rem var(--lmu-font);
+    text-decoration: underline;
+    cursor: pointer;
+  }
   .unlink {
+    min-height: 30px;
     border: 1px solid #5f6f6a66;
     border-radius: 999px;
     background: transparent;
     color: #c3cabd;
     padding: 2px 10px;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     cursor: pointer;
   }
   .checkin {
@@ -639,32 +668,86 @@
     gap: 8px;
     align-items: center;
   }
-  .visually-hidden {
+  .visually-hidden,
+  .field {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  @media (max-width: 600px) {
-    /* The radar scales down with the screen; keep labels at >= 12px. */
-    .label {
-      font-size: 17px;
+  @container domains (max-width: 36rem) {
+    .columns {
+      display: none;
     }
-    .checkin-row {
-      grid-template-columns: 1fr 88px;
+    .domains ul {
+      border-top: 1px solid var(--lmu-line);
     }
-    .checkin-row input {
-      grid-column: 1 / -1;
+    .domain-card {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 12px;
+      padding: 6px 0;
     }
-    .activity li {
-      grid-template-columns: 100px 1fr 44px;
+    .domain-card.in-focus {
+      padding-left: 10px;
+    }
+    /* Primeira linha: nome, foco e ⋯; as medidas vêm juntas na segunda. */
+    h3 {
+      flex: 1 1 calc(100% - 11rem);
+    }
+    .measure,
+    .domain-meta,
+    .intention,
+    .domain-actions {
+      order: 1;
+    }
+    .measure {
+      min-height: 26px;
+      font-size: 0.875rem;
+    }
+    .domain-meta,
+    .intention,
+    .domain-actions {
+      flex: 1 0 100%;
+      margin: 0;
+    }
+    .track {
+      display: none;
+    }
+    .field {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+  }
+  @media (max-width: 1000px) {
+    .wheel-charts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 760px), (pointer: coarse) {
+    .focus-toggle,
+    .link-open,
+    .unlink,
+    .domain-card :global(.context-trigger) {
+      min-width: 44px;
+      min-height: 44px;
     }
     .intention input,
     .link-area select,
     .checkin select,
     .checkin input {
       min-height: 44px;
+    }
+  }
+  @media (max-width: 600px) {
+    .checkin-row {
+      grid-template-columns: 1fr 88px;
+    }
+    .checkin-row input {
+      grid-column: 1 / -1;
     }
   }
 </style>

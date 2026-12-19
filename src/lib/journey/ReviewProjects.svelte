@@ -1,6 +1,6 @@
 <script lang="ts">
   // Projetos na revisão (Fase 5, lote 5B): o que andou na semana revisada e,
-  // com os mesmos motivos e ações da Evolução, o que merece atenção.
+  // com os mesmos motivos e ações do Hoje, o que merece atenção.
   import type { JourneySnapshot } from '$services/journeyQuery';
   import type { DayPlan } from '$services/dayLoads';
   import { projectsWeek, projectWeekText } from '$services/reviewDirection';

@@ -7,8 +7,8 @@
   import { sentence } from '$services/capture';
   import Button from '$lib/ui/Button.svelte';
 
-  // Cartão da revisão semanal na Evolução (design E3): disponível, em dia
-  // ou nunca feita. Não conta dias de atraso nem acumula semanas.
+  // Linha da revisão semanal na Evolução (6D-4; era o cartão E3): disponível,
+  // em dia ou nunca feita. Não conta dias de atraso nem acumula semanas.
   let { state: review, today }: { state?: WeeklyReviewState; today: string } =
     $props();
   const status = $derived(reviewStatus(review, today));
@@ -45,7 +45,7 @@
   class:never={status.kind === 'never'}
   aria-labelledby="weekly-review-title"
 >
-  <h2 id="weekly-review-title">Revisão semanal</h2>
+  <h3 id="weekly-review-title">Revisão semanal</h3>
   {#if status.kind === 'done'}
     <p>
       <span class="check" aria-hidden="true">✓</span>
@@ -54,7 +54,10 @@
       )}
       {sentence(`Próxima: a partir de ${day(status.nextFrom, true)}`)}
     </p>
-    <a class="quiet" href="/revisao-semanal">Fazer agora</a>
+    <a
+      class="lmu-button lmu-button--secondary lmu-button--s"
+      href="/revisao-semanal">Fazer agora</a
+    >
   {:else if status.kind === 'available'}
     <p>
       {status.availableSince === today
@@ -62,8 +65,9 @@
         : sentence(`Disponível desde ${day(status.availableSince, true)}`)}
       {sentence(`Última: ${day(localDay(status.last!.doneAt!), true)}`)}
     </p>
-    <a class="lmu-button lmu-button--primary" href="/revisao-semanal"
-      >Fazer a revisão</a
+    <a
+      class="lmu-button lmu-button--primary lmu-button--s"
+      href="/revisao-semanal">Fazer a revisão</a
     >
     <span class="hint">Cerca de 5 min · 3 passos · pode pular qualquer um</span>
   {:else}
@@ -72,11 +76,13 @@
       próxima. Tudo opcional.
     </p>
     <span class="row">
-      <a class="lmu-button lmu-button--secondary" href="/revisao-semanal"
-        >Experimentar agora</a
+      <a
+        class="lmu-button lmu-button--secondary lmu-button--s"
+        href="/revisao-semanal">Experimentar agora</a
       >
       {#if !review?.sundays}<Button
           variant="quiet"
+          size="s"
           disabled={busy}
           onclick={() => toggleSundays(true)}>Pôr no Dia aos domingos</Button
         >{/if}
@@ -101,47 +107,34 @@
 
 <style>
   .review-card {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-    padding: 18px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 10px;
-    background: var(--lmu-surface);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--lmu-raised);
   }
   .review-card.available {
-    border-color: var(--lmu-border);
-    background: #15272a;
+    background: #132528;
+    box-shadow: inset 3px 0 var(--lmu-action);
+    padding-left: 12px;
   }
-  .review-card.never {
-    border-style: dashed;
-    background: none;
-  }
-  h2 {
+  h3 {
     margin: 0;
-    font-family: 'LMUP Cormorant', Georgia, serif;
-    font-weight: 500;
-    font-size: 1.5rem;
+    font: 600 1rem/1.4 var(--lmu-font);
   }
   p {
+    flex: 1 1 16rem;
     margin: 0;
     font-size: 0.875rem;
+    color: #c9d3cc;
   }
   .check {
     color: var(--lmu-positive);
     font-weight: 700;
   }
-  a {
-    justify-self: start;
-  }
-  .quiet {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-weight: 600;
-  }
   .hint {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--lmu-muted);
   }
   .row {
@@ -152,14 +145,13 @@
   }
   .sundays {
     display: flex;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 8px;
   }
-  .review-card > :global(.lmu-button--quiet) {
-    justify-self: start;
-  }
   .error {
+    flex-basis: 100%;
     color: var(--lmu-danger);
   }
 </style>

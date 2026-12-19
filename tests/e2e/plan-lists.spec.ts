@@ -56,7 +56,7 @@ test('Missões agrupa por dia, área e projeto e leva uma sem dia para hoje', as
 test('Rotinas pausa e reativa pelo ⋯, e vincula a um objetivo sem perder o foco', async ({
   page,
 }) => {
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   await page.getByLabel('Nome do objetivo').fill('Ter mais disposição');
   await page.getByRole('button', { name: 'Criar objetivo' }).click();
   await expect(page.locator('article.objective')).toBeVisible();

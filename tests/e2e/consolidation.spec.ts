@@ -53,7 +53,7 @@ test('com texto a 200% em 320 px, as telas não passam da largura', async ({
 test('Novo objetivo e Nova rotina recebem o foco e o devolvem ao cancelar', async ({
   page,
 }) => {
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   const name = page.getByLabel('Nome do objetivo');
   await expect(name).toBeVisible();
   // Formulário que já estava na página não rouba o foco de quem chega.
@@ -61,7 +61,7 @@ test('Novo objetivo e Nova rotina recebem o foco e o devolvem ao cancelar', asyn
   await name.fill('Organizar a casa');
   await page.getByRole('button', { name: 'Criar objetivo' }).click();
   await expect(page).toHaveURL(/\?objetivo=/);
-  await page.goto('/evolucao');
+  await page.goto('/evolucao?view=objetivos');
   const newObjective = page.getByRole('button', { name: 'Novo objetivo' });
   await newObjective.focus();
   await page.keyboard.press('Enter');

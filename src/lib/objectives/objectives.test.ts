@@ -6,12 +6,14 @@ import type {
   Routine,
 } from '$services/productivityTypes';
 import {
+  changeSummary,
   createObjective,
   linkProject,
   linkRoutine,
   linkTask,
   linkableTask,
   objectiveView,
+  type Assessment,
   type Objective,
 } from './objectives';
 
@@ -301,5 +303,52 @@ describe('prévia de objetivos', () => {
       today,
     );
     expect(view.effort).toMatchObject({ completions: 0, minutes: 0, days: 0 });
+  });
+});
+
+describe('resumo do que mudou', () => {
+  const entry = (date: string, assessment: Assessment | null) => ({
+    id: `${date}-${assessment}`,
+    date,
+    assessment,
+    value: null,
+    note: '',
+    adjustment: '',
+    createdAt: date,
+  });
+  const row = (
+    status: Objective['status'],
+    ...entries: ReturnType<typeof entry>[]
+  ) => ({ status, entries }) as Pick<Objective, 'status' | 'entries'>;
+
+  it('usa só a última avaliação de cada objetivo em aberto, no período', () => {
+    expect(
+      changeSummary(
+        [
+          row(
+            'ativo',
+            entry('2026-11-20', 'recuou'),
+            entry('2026-12-01', 'avancou'),
+          ),
+          row('pausado', entry('2026-12-02', 'avancou')),
+          row('ativo', entry('2026-12-03', 'recuou')),
+          // Só anotação não é avaliação.
+          row('ativo', entry('2026-12-04', null)),
+          // Fora dos 30 dias, no futuro ou encerrado: não entra.
+          row('ativo', entry('2026-11-07', 'recuou')),
+          row('ativo', entry('2026-12-08', 'recuou')),
+          row('encerrado', entry('2026-12-05', 'recuou')),
+        ],
+        today,
+      ),
+    ).toEqual({ text: '2 avançaram, 1 recuou', open: 6 });
+  });
+
+  it('o primeiro dia dos 30 conta, e sem avaliação não há texto', () => {
+    expect(
+      changeSummary([row('ativo', entry('2026-11-08', 'igual'))], today).text,
+    ).toBe('1 sem mudança');
+    expect(changeSummary([row('ativo')], today)).toEqual({ text: '', open: 1 });
+    expect(changeSummary([], today)).toEqual({ text: '', open: 0 });
   });
 });

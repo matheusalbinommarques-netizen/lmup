@@ -2,7 +2,6 @@
   // Ir de um projeto a outro sem voltar à lista, na ordem da pessoa.
   import type { BoardProject } from '$services/projectBoard';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
-  import Icon from '$lib/ui/Icon.svelte';
   let { id, active }: { id: number | null; active: BoardProject[] } = $props();
   const at = $derived(active.findIndex((row) => row.id === id));
   const before = $derived(at > 0 ? active[at - 1] : null);
@@ -12,8 +11,7 @@
 </script>
 
 <nav class="project-switch" aria-label="Projetos">
-  <a class="journey-link" href="/projetos"
-    ><Icon name="back" size={18} />Voltar para projetos</a
+  <a class="back" href="/projetos"><span aria-hidden="true">‹</span> Projetos</a
   >
   {#if active.length > (at < 0 ? 0 : 1)}<div class="steps">
       {#if before}<a
@@ -47,7 +45,14 @@
     flex-wrap: wrap;
     gap: 4px 16px;
     align-items: center;
-    justify-content: space-between;
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    font-size: 0.8125rem;
+    color: var(--lmu-link, #d6e2db);
   }
   .steps {
     display: flex;
@@ -57,8 +62,8 @@
   .step {
     display: inline-grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 32px;
+    height: 32px;
     border-radius: 6px;
     color: #d6e2db;
     font-size: 1.125rem;

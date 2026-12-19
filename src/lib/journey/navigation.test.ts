@@ -3,6 +3,7 @@ import {
   activeDestination,
   captureHidden,
   destinationGroups,
+  evolutionTab,
   journeyTab,
 } from './navigation';
 
@@ -51,6 +52,19 @@ describe('navegação em Fazer, Planejar e Acompanhar', () => {
     ['/missoesx', null],
   ])('%s marca %s', (path, expected) => {
     expect(activeDestination(url(path))).toBe(expected);
+  });
+
+  it.each([
+    ['/evolucao', '/evolucao'],
+    ['/roda', '/roda'],
+    ['/indicadores', '/indicadores'],
+    ['/evolucao?view=objetivos', null],
+    ['/evolucao?objetivo=a', null],
+    ['/revisao-semanal', null],
+    ['/progresso', null],
+    ['/', null],
+  ])('%s abre na aba %s da Evolução', (path, expected) => {
+    expect(evolutionTab(url(path))).toBe(expected);
   });
 
   it.each([

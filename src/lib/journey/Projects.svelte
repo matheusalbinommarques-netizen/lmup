@@ -1,6 +1,7 @@
 <script lang="ts">
-  // Projetos (Fase 4, lote 4A): a central para comparar e decidir. A ordem é da
-  // pessoa; prazo, esforço, tempo e progresso aparecem separados.
+  // Projetos (Fase 4, lote 4A; lista densa desde o 6D-4): a central para
+  // comparar e decidir. A ordem é da pessoa; prazo, esforço, tempo e progresso
+  // aparecem separados.
   import { onMount, tick } from 'svelte';
   import { guardUpdates } from './guardUpdates';
   import { journeyQuery, type JourneySnapshot } from '$services/journeyQuery';
@@ -13,7 +14,7 @@
   } from '$services/projectService';
   import { finiteActivities, isActivityDone } from '$services/projectRules';
   import { dateKey } from '$services/rewardService';
-  import { dayLabel, sentence } from '$services/capture';
+  import { dayLabel, minutesLabel, sentence } from '$services/capture';
   import { replanTask } from '$services/replan';
   import { objectives } from '$lib/objectives/store';
   import { boardOf, watchPlans } from './projectBoardData';
@@ -25,6 +26,7 @@
     setResumeOn,
     undoProjectChange,
   } from '$services/projectCycle';
+  import ListHeading from './ListHeading.svelte';
   import ProjectDrop from './ProjectDrop.svelte';
   import ProjectForm from './ProjectForm.svelte';
   import ProjectOverview from './ProjectOverview.svelte';
@@ -267,13 +269,22 @@
   >{/snippet}
 
 <svelte:head><title>Projetos · Level Me Up</title></svelte:head>
+{#snippet summary()}{#if board}<span
+      >{plural(board.active.length, 'ativo', 'ativos')}</span
+    >{#if board.summary.effort.total}<span
+        >falta fazer {minutesLabel(board.summary.effort.total)}</span
+      >{/if}{#if board.summary.effort.undated}<span
+        >{minutesLabel(board.summary.effort.undated)} sem dia</span
+      >{/if}{/if}{/snippet}
+{#snippet headActions()}<Button size="m" onclick={() => edit()}
+    ><Icon name="plus" size={18} />Novo projeto</Button
+  >{/snippet}
 <div class="projects">
-  <header class="head">
-    <h1>Projetos</h1>
-    <Button onclick={() => edit()}
-      ><Icon name="plus" size={18} />Novo projeto</Button
-    >
-  </header>
+  <ListHeading
+    title="Projetos"
+    sub={board?.active.length ? summary : undefined}
+    actions={headActions}
+  />
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   {#if !data || !board}<p>Abrindo seus projetos…</p>
   {:else if !data.projects.length}
@@ -363,12 +374,12 @@
     </div>
 
     {#if view === 'active'}
-      {#if active.length}<div class="columns" aria-hidden="true">
-          <span>Ordem</span><span>Projeto</span><span>Próxima ação</span><span
+      {#if active.length}<div class="columns" class:ordering aria-hidden="true">
+          <span></span><span>Projeto</span><span>Próxima ação</span><span
             >Falta fazer <span class="keys"
               ><i class="dated"></i>com dia <i></i>sem dia</span
             ></span
-          ><span>Prazo e tempo livre</span><span></span>
+          ><span>Prazo</span><span></span>
         </div>
         <ol class="rows" bind:this={list}>
           {#each active as row (row.id)}<ProjectRow
@@ -518,25 +529,17 @@
 
 <style>
   .projects {
-    --project-grid: 64px minmax(0, 1.35fr) minmax(0, 1.25fr) minmax(0, 0.95fr)
-      minmax(0, 1.15fr) 138px;
+    --project-grid: 26px minmax(0, 1.5fr) minmax(0, 1.35fr) minmax(0, 0.85fr)
+      minmax(0, 1.05fr) 72px;
     display: grid;
-    gap: 16px;
+    gap: 10px;
     container: projects / inline-size;
     max-width: 1240px;
-    padding: 12px 16px 48px;
+    padding: 0 0 40px;
     color: var(--lmu-text);
   }
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  h1 {
-    margin: 0;
-    font: 500 2.5rem/1.1 var(--lmu-display);
-    color: #fff1d6;
+  .projects > :global(.list-heading) {
+    margin-bottom: 0;
   }
   .first {
     display: flex;
@@ -562,7 +565,6 @@
     flex-wrap: wrap;
     gap: 8px 16px;
     align-items: center;
-    margin-top: 4px;
   }
   .tabs {
     display: flex;
@@ -570,8 +572,8 @@
   }
   .tabs button,
   .order-toggle {
-    min-height: 40px;
-    padding: 6px 12px;
+    min-height: 36px;
+    padding: 4px 10px;
     border: 0;
     border-bottom: 2px solid transparent;
     background: none;
@@ -594,13 +596,15 @@
     color: var(--lmu-action);
   }
   .order-toggle {
-    display: none;
-    margin-left: auto;
     font-size: 0.875rem;
   }
   .search {
-    flex: 0 1 260px;
+    flex: 0 1 240px;
     margin-left: auto;
+  }
+  .search :global(input) {
+    min-height: 36px;
+    padding-block: 4px;
   }
   .search :global(label) {
     position: absolute;
@@ -626,7 +630,7 @@
     flex-wrap: wrap;
     gap: 4px 8px;
     align-items: center;
-    padding: 8px 14px;
+    padding: 2px 10px;
     border: 1px solid var(--lmu-line);
     border-radius: 8px;
   }
@@ -656,11 +660,14 @@
     display: grid;
     grid-template-columns: var(--project-grid);
     align-items: end;
-    gap: 0 20px;
-    padding: 0 8px 8px;
+    gap: 0 18px;
+    padding: 0 4px 5px;
     border-bottom: 1px solid var(--lmu-line);
     font-size: 0.75rem;
     color: var(--lmu-muted);
+  }
+  .columns.ordering {
+    display: none;
   }
   .keys {
     white-space: nowrap;
@@ -679,7 +686,7 @@
   .rows,
   .simple {
     list-style: none;
-    margin: -16px 0 0;
+    margin: -10px 0 0;
     padding: 0;
   }
   .simple {
@@ -692,12 +699,12 @@
     gap: 8px 16px;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 8px;
+    padding: 8px 4px;
     border-bottom: 1px solid var(--lmu-raised);
   }
   .simple h2 {
     margin: 0;
-    font: 600 1.0625rem/1.35 var(--lmu-font);
+    font: 600 1rem/1.35 var(--lmu-font);
     overflow-wrap: anywhere;
   }
   .simple a {
@@ -712,7 +719,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px 14px;
-    margin: 4px 0 0;
+    margin: 2px 0 0;
     font-size: 0.8125rem;
     color: var(--lmu-muted);
     font-variant-numeric: tabular-nums;
@@ -727,16 +734,13 @@
     padding: 24px 8px;
     color: var(--lmu-muted);
   }
-  /* Em telas menores, um cartão curto por projeto, na mesma ordem de leitura. */
   @media (max-width: 900px) {
     .projects {
-      padding: 8px 0 32px;
+      padding: 4px 0 32px;
     }
   }
-  @container projects (max-width: 54rem) {
-    h1 {
-      font-size: 2rem;
-    }
+  /* Na lista estreita cada projeto traz os próprios rótulos. */
+  @container projects (max-width: 46rem) {
     .columns {
       display: none;
     }
@@ -744,15 +748,14 @@
       margin: 0;
       border-top: 1px solid var(--lmu-line);
     }
-    .order-toggle {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      padding: 6px 0;
+    .bar {
+      gap: 4px 12px;
     }
     .tabs button {
-      min-height: 44px;
       padding: 6px 8px;
+    }
+    .order-toggle {
+      padding: 6px 0;
     }
     .search {
       flex: 1 1 10rem;
@@ -760,6 +763,13 @@
     }
     .first {
       align-items: flex-start;
+    }
+  }
+  @media (max-width: 760px), (pointer: coarse) {
+    .tabs button,
+    .order-toggle,
+    .search :global(input) {
+      min-height: 44px;
     }
   }
 </style>

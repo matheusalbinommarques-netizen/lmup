@@ -205,7 +205,7 @@
   .week {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+    gap: 4px;
   }
   .week li {
     display: grid;
@@ -215,11 +215,11 @@
   }
   input:not([type='radio']),
   select {
-    min-height: var(--lmu-control, 2.5rem);
+    min-height: 34px;
     min-width: 0;
     padding: 0 10px;
     border: 1px solid var(--lmu-control-line);
-    border-radius: 8px;
+    border-radius: 6px;
     background: var(--lmu-bg);
     color: var(--lmu-text);
     font: inherit;
@@ -282,7 +282,7 @@
   }
   .exceptions h3 {
     margin: 0 0 4px;
-    font: 600 1rem var(--lmu-font);
+    font: 600 0.9375rem var(--lmu-font);
   }
   .exceptions li {
     display: flex;
@@ -306,6 +306,8 @@
       flex: 1 1 3.5rem;
     }
     .week select {
+      flex: 0 1 8.5rem;
+      width: auto;
       max-width: 100%;
     }
     .read {

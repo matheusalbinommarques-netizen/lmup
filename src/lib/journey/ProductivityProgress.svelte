@@ -88,7 +88,7 @@
           </dd>{/if}
       </div>
     </dl>
-    <details>
+    <details class="lmu-fold">
       <summary>Rotinas</summary
       >{#each report.routineProgress as routine (routine.id)}<p>
           <strong>{routine.name}</strong> · {routine.completion}% do progresso
@@ -99,7 +99,7 @@
           Nenhuma rotina criada.
         </p>{/if}
     </details>
-    <details>
+    <details class="lmu-fold">
       <summary>Tendências semanais, mensais e horários</summary
       >{#each report.monthly as month (month.month)}<p>
           {formatCalendarMonth(month.month)}: {countLabel(
@@ -132,7 +132,8 @@
 <style>
   .productivity-progress {
     display: grid;
-    gap: 12px;
+    gap: 6px;
+    min-width: 0;
   }
   h2,
   dl,
@@ -141,21 +142,25 @@
     margin: 0;
   }
   h2 {
-    font: 500 1.5rem/1.2 var(--lmu-display);
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--lmu-line);
+    font: 600 1rem/1.4 var(--lmu-font);
+    color: #f1ead6;
   }
   dl {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 56px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 8px 24px;
+    padding: 6px 4px;
   }
   dt,
   .muted {
     color: var(--lmu-muted);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
   }
   dd:not(.muted) {
-    color: #f1ead6;
-    font-size: 1.25rem;
+    color: var(--lmu-text);
+    font-size: 1.125rem;
     font-weight: 600;
   }
   small {
@@ -163,23 +168,25 @@
     font-weight: 400;
   }
   details {
-    border-top: 1px solid var(--lmu-line);
+    border-top: 1px solid var(--lmu-raised);
+    font-size: 0.9375rem;
   }
   details p {
-    padding: 6px 0;
+    padding: 4px 0;
   }
   summary {
     display: flex;
     align-items: center;
-    min-height: 44px;
-    color: #e1be7c;
+    min-height: 36px;
+    color: #d6e2db;
+    font-size: 0.875rem;
     cursor: pointer;
   }
   .trend {
     display: flex;
     gap: 12px;
     align-items: center;
-    padding: 4px 0;
+    padding: 3px 0;
   }
   .trend span {
     flex: none;
@@ -189,5 +196,10 @@
     flex: 0 1 24rem;
     min-width: 0;
     accent-color: var(--lmu-positive);
+  }
+  @media (max-width: 760px), (pointer: coarse) {
+    summary {
+      min-height: 44px;
+    }
   }
 </style>

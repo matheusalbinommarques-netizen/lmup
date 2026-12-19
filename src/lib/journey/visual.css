@@ -454,6 +454,19 @@
   font-weight: 600;
   text-decoration: none;
 }
+.visual-shell .evolution-tabs {
+  margin-bottom: 8px;
+}
+.visual-shell .evolution-tabs a {
+  min-height: 38px;
+  font-size: 0.9375rem;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .visual-shell .evolution-tabs a {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+}
 .visual-shell .journey-tabs a:hover {
   color: var(--lmu-text);
 }
@@ -512,4 +525,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem;
+}
+/* Detalhe recolhido em linha densa: a seta diz que abre (lote 6D-4). */
+.visual-shell .lmu-fold > summary::before {
+  content: '▸' / '';
+  flex: none;
+  width: 1rem;
+  color: var(--lmu-muted);
+}
+.visual-shell .lmu-fold[open] > summary::before {
+  content: '▾' / '';
 }

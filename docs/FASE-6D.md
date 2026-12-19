@@ -2,7 +2,7 @@
 
 Última etapa antes do RPG (Fase 7, que continua adiada). Reúne a reconciliação da auditoria, as medições que faltavam e a reorganização da interface.
 
-**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). O autor aprovou a prévia refinada da B, sem a busca global, e o **6D-2** (seção 4.3) foi publicado em 17/12 (#151 e #152, versão 76b28fde28ff237f). O **6D-3** (seção 4.4) está pronto para a prévia no app real.
+**Decisão do autor (17/12):** proposta **B, com ajustes** (seção 6). O lote **6D-1**, só de correções, foi publicado em 17/12 (#150, versão 603fbffabdb2f0fa). O autor aprovou a prévia refinada da B, sem a busca global, e o **6D-2** (seção 4.3) foi publicado em 17/12 (#151 e #152, versão 76b28fde28ff237f). O **6D-3** (seção 4.4) foi publicado em 18/12 (#153, versão 9622ff8fd9de80fe).
 
 Base: commit f556912, versão publicada 85d8c407a48024bb, dados sintéticos (perfil S2, camada Desligada, salvo indicação).
 
@@ -207,14 +207,43 @@ No celular, a Semana fica acima do alvo porque as metas da semana e "Metas da se
 
 Testes: tipos e ESLint sem erro; Vitest 1.115 de 1.115; PWA 50 de 50. A suíte E2E completa, em desktop e 390 px, teve 662 aprovados, 8 pulados de propósito e 6 falhas. Quatro vinham de dois testes que procuravam botões do desenho antigo; foram ajustados, e o da escala de botões ganhou a revisão semanal, onde o botão grande ainda existe. O teste de leitura parou numa espera com a máquina carregada e, repetido, achou um número de 11,2 px na Semana do celular, corrigido no app. A cópia em pasta falhou uma vez, também sob carga, e passou isolada (seção 2.1). Repetida sobre o commit final, a suíte teve 665 aprovados, 8 pulados e 3 falhas, todas com 9 processos ao mesmo tempo: a cópia em pasta e os marcos do Acampamento, telas fora do lote, estouraram a espera e passaram 10 de 10 isoladas; `alpha.spec.ts` abria o menu antes de a missão mudar de grupo e passou a esperar por isso. O axe não acusou falha em 46 estados (telas, menus, editor e três perfis), e nenhuma tela do lote transborda de 320 a 1.440 px, nem em 320 px com texto a 200%. As demais specs ajustadas trocaram as abas pela navegação, sem afrouxar limite. `plan-lists.spec.ts`, `views.ts` e `routineTally.test.ts` são novos.
 
+### 4.5 O que o 6D-4 entrega
+
+Projetos, Objetivos, Evolução, Roda da Vida, Indicadores e Configurações no desenho da B. Schema, backup, regras, economia e RPG não mudam; todos os endereços continuam abrindo.
+
+- **Projetos** (`Projects.svelte`): uma linha por projeto, com próxima ação e dia, esforço, prazo e "cabe até o prazo?". O veredito geral fica à vista e os números abrem em "Ver os números". "Mudar a ordem" mostra as setas nas duas larguras; arrastar continua no computador.
+- **Página do projeto** (`ProjectDetail.svelte`): atividades por etapa à esquerda; conta do prazo, intenção e objetivo ao lado. Pausar, encerrar e deixar de lado ficam em "Pausar ou encerrar". O texto diz as etapas, que são o que a barra conta. O projeto não tem círculo de concluir: a conclusão envolve bônus e estorno e mantém a própria janela.
+- **Objetivos** (`ObjectivesSection.svelte`, `ObjectiveDetail.svelte`): existem só em `/evolucao?view=objetivos`. Cada linha mostra o que foi feito, quanto andou e o que mudou, sem somar os três. Avaliar e pausar ficam no ⋯. Vincular projeto, rotina ou missão é um menu só.
+- **Evolução** (`Evolution.svelte`): três abas, Resumo, Roda da Vida e Indicadores. O Resumo tem áreas em foco, os últimos 30 dias e as revisões. As listas de objetivos e projetos saíram, porque repetiam telas com link próprio. "Projetos que pedem atenção" continua no Hoje, em Planejar (celular) e na revisão semanal, com as mesmas ações.
+- **Roda da Vida** (`LifeWheel.svelte`): radar e uma linha por área. O gráfico "Onde você agiu" virou a coluna de dias com ação, com os mesmos dados.
+- **Indicadores** (`Indicators.svelte`): totais, tempo por área, a tabela dos três números e "Planejado e realizado".
+- **Configurações** (`Settings.svelte`): uma página com índice de cinco seções. Nada fica escondido, e os endereços com âncora, como `/config#backup`, param na seção certa.
+
+Medido no app real, com os dados da prévia (perfil S2), contra o 6D-3 (desktop 1.440 px / 1.000 px / celular 390 px):
+
+| Medida                            | 6D-3                  | 6D-4                  |
+| --------------------------------- | --------------------- | --------------------- |
+| Projetos inteiros, de 8           | 4 / 1 / 0             | 8 / 5 / 2             |
+| Altura de Projetos (px)           | 1.456 / 2.688 / 3.791 | 916 / 1.062 / 1.633   |
+| Altura da página do projeto (px)  | 2.312 / 2.269 / 3.034 | 900 / 959 / 1.548     |
+| Altura da página do objetivo (px) | 1.562 / 1.687 / 2.858 | 900 / 919 / 1.555     |
+| Altura da Evolução (px)           | 1.591 / 1.695 / 3.038 | 900 / 760 / 1.334     |
+| Altura da Roda (px)               | 1.583 / 1.728 / 3.461 | 941 / 1.254 / 1.993   |
+| Altura dos Indicadores (px)       | 1.700 / 1.698 / 3.521 | 1.411 / 1.446 / 2.568 |
+| Altura das Configurações (px)     | 4.199 / 4.316 / 6.084 | 2.681 / 2.719 / 3.948 |
+
+No celular, a linha de um objetivo ficou mais alta (173 para 199 px), porque os três números passaram a ter nome; os três objetivos da prévia continuam inteiros na primeira tela.
+
+Testes: tipos e ESLint sem erro; Vitest 1.125 de 1.125. A suíte E2E completa, em desktop e 390 px, teve 671 aprovados, 8 pulados de propósito e 1 falha; a PWA, 49 aprovados e 1 falha. As duas falhas ocorreram com as quatro partes rodando juntas e passaram isoladas, sem mudar nada: a cópia em pasta (10 de 10), que terminou 5,1 s depois do clique com limite de 5 s (seção 2.1), e a abertura do Acampamento na PWA (5 de 5), tela fora do lote. O axe não acusou falha em 77 estados (telas, menus, formulários e três perfis), e nenhuma tela do lote transborda de 320 a 1.440 px, nem em 320 px com texto a 200%. As specs ajustadas seguem os fluxos aos novos lugares. Um teste confere a âncora `/config#backup`, dois cobrem a lista e os menus de Objetivos, e `openAttention` (`attention.ts`) abre o Hoje, onde fica a lista de atenção.
+
 ## 5. Ordem dos lotes
 
-| Lote     | Conteúdo                                                   | Situação                  |
-| -------- | ---------------------------------------------------------- | ------------------------- |
-| **6D-1** | Defeitos, sem redesenho (seção 2.3)                        | Publicado (#150)          |
-| **6D-2** | Peças comuns, navegação, captura e Hoje                    | Publicado (#151, #152)    |
-| **6D-3** | Semana, Missões, Sem dia e Rotinas                         | Prévia pronta (seção 4.4) |
-| **6D-4** | Projetos, Objetivos, Evolução, Indicadores e Configurações | Depois do 6D-3            |
+| Lote     | Conteúdo                                                         | Situação               |
+| -------- | ---------------------------------------------------------------- | ---------------------- |
+| **6D-1** | Defeitos, sem redesenho (seção 2.3)                              | Publicado (#150)       |
+| **6D-2** | Peças comuns, navegação, captura e Hoje                          | Publicado (#151, #152) |
+| **6D-3** | Semana, Missões, Sem dia e Rotinas                               | Publicado (#153)       |
+| **6D-4** | Projetos, Objetivos, Evolução, Roda, Indicadores e Configurações | Em PR                  |
 
 Correção e reorganização ficam em PRs independentes. Cada lote fecha com prévia em desktop e 390 px. Todos os endereços atuais continuam abrindo.
 

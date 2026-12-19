@@ -1,9 +1,12 @@
 <script lang="ts">
-  // Página do objetivo (Evolução › ?objetivo=id).
-  // Esforço, progresso e resultado ficam em colunas separadas e rotuladas.
+  // Página do objetivo (/evolucao?objetivo=id, lista densa desde o 6D-4).
+  // O que você fez, quanto andou e o que mudou ficam separados e rotulados.
   import type { JourneySnapshot } from '$services/journeyQuery';
   import ProjectForm from '$lib/journey/ProjectForm.svelte';
   import Button from '$lib/ui/Button.svelte';
+  import ContextMenu from '$lib/ui/ContextMenu.svelte';
+  import ListHeading from '$lib/journey/ListHeading.svelte';
+  import SidePanel from '$lib/ui/SidePanel.svelte';
   import Dialog from '$lib/ui/Dialog.svelte';
   import ObjectiveForm from './ObjectiveForm.svelte';
   import AssessmentForm from './AssessmentForm.svelte';
@@ -97,12 +100,63 @@
     }).format(new Date(`${day}T12:00:00Z`));
   const full = (day: string) => day.split('-').reverse().join('/');
   const PROJECT_STATUS: Record<string, string> = {
-    planejando: 'Planejando',
-    em_andamento: 'Em andamento',
-    concluido: 'Concluído',
-    pausado: 'Pausado',
-    arquivado: 'Arquivado',
+    concluido: 'concluído',
+    pausado: 'pausado',
+    arquivado: 'arquivado',
   };
+  const count = (n: number, one: string, many: string) =>
+    `${n} ${n === 1 ? one : many}`;
+  const sum = (rows: number[]) => rows.reduce((total, n) => total + n, 0);
+  // Quanto andou: atividades com fim somadas entre projetos e missões avulsas;
+  // a frequência das rotinas fica numa linha própria.
+  const advance = $derived.by(() => {
+    if (!view) return null;
+    const { projects, routines, tasks } = view.progress;
+    const single = tasks.filter((row) => !row.repeats && !row.archived);
+    const total =
+      sum(projects.map((row) => row.missions.total)) + single.length;
+    const done =
+      sum(projects.map((row) => row.missions.done)) +
+      single.filter((row) => row.done).length;
+    const stages = projects.flatMap((row) => (row.stages ? [row.stages] : []));
+    const chances = sum(routines.map((row) => row.opportunities));
+    const times = sum(routines.map((row) => row.done));
+    return {
+      big: total
+        ? `${done} de ${count(total, 'atividade', 'atividades')}`
+        : chances
+          ? `${times} de ${chances} vezes`
+          : 'Só repetições',
+      small: [
+        total && stages.length
+          ? `${sum(stages.map((row) => row.done))} de ${count(sum(stages.map((row) => row.total)), 'etapa', 'etapas')}`
+          : '',
+        chances
+          ? total
+            ? `rotinas em ${times} de ${chances} vezes, 4 semanas`
+            : 'rotinas, últimas 4 semanas'
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  });
+  type Kind = 'project' | 'routine' | 'task';
+  let linking = $state<Kind | ''>('');
+  /** Abre a escolha logo abaixo e leva o foco até ela. */
+  async function openLinker(kind: Kind) {
+    linking = kind;
+    await tick();
+    document.getElementById(`${uid}-${kind}`)?.focus();
+  }
+  async function closeLinker() {
+    linking = '';
+    await tick();
+    document
+      .getElementById(`${uid}-link`)
+      ?.querySelector<HTMLElement>('.context-trigger')
+      ?.focus();
+  }
   let undo = $state<PlanUndo | null>(null);
   function say(text: string) {
     notice = text;
@@ -131,6 +185,7 @@
     const projectId = Number(linkingProject);
     const name = snapshot.projects.find((row) => row.id === projectId)?.name;
     linkingProject = '';
+    void closeLinker();
     void act(
       updateObjective(id, (o) => linkProject(o, projectId)),
       `"${name}" agora serve a este objetivo.`,
@@ -141,6 +196,7 @@
     const routineId = linkingRoutine;
     const name = snapshot.routines.find((row) => row.id === routineId)?.name;
     linkingRoutine = '';
+    void closeLinker();
     void act(
       updateObjective(id, (o) => linkRoutine(o, routineId)),
       `Rotina "${name}" agora serve a este objetivo.`,
@@ -151,6 +207,7 @@
     const taskId = Number(linkingTask);
     const title = snapshot.tasks.find((row) => row.id === taskId)?.title;
     linkingTask = '';
+    void closeLinker();
     void act(
       updateObjective(id, (o) => linkTask(o, taskId)),
       `"${title}" agora serve a este objetivo.`,
@@ -170,155 +227,119 @@
     void closeAssessment();
     say(
       assessment === 'alcancado'
-        ? 'Avaliação registrada. Se o resultado chegou, você pode marcar o objetivo como alcançado abaixo.'
+        ? 'Avaliação registrada. Se o resultado chegou, você pode marcar o objetivo como alcançado em “Pausar ou encerrar”.'
         : 'Avaliação registrada.',
     );
   }
 </script>
 
-<a class="objective-back" href="/evolucao?view=objetivos">← Objetivos</a>
-{#if !$objectivesReady}<p class="objective-muted">
+{#if !$objectivesReady}<p class="muted">
     Carregando o objetivo…
-  </p>{:else if !objective || !view}<div class="objective-missing">
-    <h1>Objetivo não encontrado</h1>
-    <p>Ele pode ter sido excluído ou arquivado em outra aba.</p>
-  </div>{:else}
-  <article class="objective" aria-labelledby={`${uid}-title`}>
-    <header class="objective-head">
-      <div class="objective-head-copy">
-        <p class="objective-eyebrow">
-          Objetivo · {STATUS_LABEL[objective.status]}{#if focused}<span
-              class="objective-tag objective-focus">Área em foco</span
-            >{/if}
-        </p>
-        <h1 id={`${uid}-title`}>{objective.name}</h1>
-        <p class="objective-meta">
-          <span>{area?.nome ?? 'Sem área'}</span>
-          {#if objective.horizon}<span
-              >{objective.horizon === 'continuo'
-                ? 'Contínuo'
-                : 'Com ponto de chegada'}</span
-            >{/if}
-          {#if objective.deadline}<span>Prazo {full(objective.deadline)}</span
-            >{/if}
-        </p>
-      </div>
-      <Button variant="secondary" onclick={() => (editing = true)}
-        >Editar objetivo</Button
+  </p>{:else if !objective || !view}<ListHeading
+    title="Objetivo não encontrado"
+    back={{ href: '/evolucao?view=objetivos', label: 'Objetivos' }}
+  />
+  <p>Ele pode ter sido excluído ou arquivado em outra aba.</p>{:else}
+  {#snippet summary()}{#if objective.status !== 'ativo'}<span
+        ><strong>{STATUS_LABEL[objective.status].toLowerCase()}</strong></span
+      >{/if}<span>{area?.nome ?? 'Sem área'}</span>{#if focused}<span
+        class="focus">área em foco</span
+      >{/if}{#if objective.horizon}<span
+        >{objective.horizon === 'continuo'
+          ? 'contínuo'
+          : 'com ponto de chegada'}</span
+      >{/if}{#if objective.deadline}<span>até {full(objective.deadline)}</span
+      >{/if}{/snippet}
+  {#snippet headActions()}{#if objective.status !== 'ativo'}<Button
+        size="s"
+        variant="secondary"
+        onclick={() => setStatus('ativo')}>Reativar objetivo</Button
+      >{/if}<ContextMenu
+      label={objective.status === 'ativo'
+        ? 'Pausar ou encerrar o objetivo'
+        : 'Mais ações do objetivo'}
+      text={objective.status === 'ativo'
+        ? 'Pausar ou encerrar ▾'
+        : 'Mais ações ▾'}
+      >{#if objective.status === 'ativo'}<Button
+          variant="quiet"
+          onclick={() => setStatus('pausado')}>Pausar objetivo</Button
+        >{/if}{#if objective.status !== 'alcancado'}<Button
+          variant="quiet"
+          onclick={() => setStatus('alcancado')}>Marcar como alcançado</Button
+        >{/if}{#if objective.status !== 'encerrado'}<Button
+          variant="quiet"
+          onclick={() => setStatus('encerrado')}>Encerrar sem alcançar</Button
+        >{/if}<Button variant="danger" onclick={() => (confirmDelete = true)}
+        >Excluir…</Button
       >
-    </header>
-    {#if objective.reason || objective.expected || objective.criterion}<dl
-        class="objective-why"
-      >
-        {#if objective.reason}<div>
-            <dt>Por que importa</dt>
-            <dd>{objective.reason}</dd>
-          </div>{/if}
-        {#if objective.expected}<div>
-            <dt>Resultado esperado</dt>
-            <dd>{objective.expected}</dd>
-          </div>{/if}
-        {#if objective.criterion}<div>
-            <dt>Como vou saber</dt>
-            <dd>{objective.criterion}</dd>
-          </div>{/if}
-      </dl>{:else}<p class="objective-hint">
-        Sem motivo nem critério ainda. <button
-          type="button"
-          class="objective-inline"
-          onclick={() => (editing = true)}>Acrescentar</button
-        > quando quiser; ajuda a avaliar o resultado depois.
-      </p>{/if}
-
+      <p class="menu-note">
+        Encerrar ou pausar não apaga vínculos nem histórico. Projetos e rotinas
+        continuam como estão.
+      </p></ContextMenu
+    ><Button size="s" variant="secondary" onclick={() => (editing = true)}
+      >Editar objetivo</Button
+    >{/snippet}
+  <article class="objective">
+    <ListHeading
+      title={objective.name}
+      back={{ href: '/evolucao?view=objetivos', label: 'Objetivos' }}
+      sub={summary}
+      actions={headActions}
+    />
     {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
     <UndoNotice bind:notice bind:undo onerror={(text) => (error = text)} />
 
-    <section class="objective-status" aria-labelledby={`${uid}-status`}>
-      <h2 id={`${uid}-status`} class="sr-only">Como está</h2>
-      <div class="objective-col">
-        <h3>Esforço <span>últimos {WINDOW_DAYS} dias</span></h3>
-        {#if view.effort.completions || view.effort.minutes}<p
-            class="objective-big"
-          >
-            {view.effort.completions}
-            {view.effort.completions === 1 ? 'conclusão' : 'conclusões'}
+    <section class="trio" aria-label="Como está">
+      <div>
+        <h2>O que você fez, {WINDOW_DAYS} dias</h2>
+        {#if view.effort.completions || view.effort.minutes}<p class="big">
+            {count(view.effort.completions, 'conclusão', 'conclusões')}
           </p>
           <p>
             {view.effort.minutes
               ? `${formatMinutes(view.effort.minutes)} medidas`
-              : 'Sem tempo medido'} · em {view.effort.days}
-            {view.effort.days === 1 ? 'dia' : 'dias'}
-          </p>{:else}<p class="objective-big objective-dim">Nada ainda</p>
+              : 'sem tempo medido'} · em {count(
+              view.effort.days,
+              'dia',
+              'dias',
+            )}
+          </p>{:else}<p class="big dim">Nada ainda</p>
           <p>
             {view.hasLinks
               ? 'Nenhuma conclusão nos vínculos nestes 30 dias.'
               : 'Aparece quando um projeto, rotina ou missão servir a este objetivo.'}
           </p>{/if}
-        <p class="objective-explain">
-          O que você fez no que está vinculado. Tempo só onde houve cronômetro.
-        </p>
       </div>
-      <div class="objective-col">
-        <h3>Progresso <span>dos vínculos</span></h3>
-        {#if view.hasLinks}<ul class="objective-progress">
-            {#each view.progress.projects as row (row.id)}<li>
-                <span>{row.name}</span><strong
-                  >{row.missions.total
-                    ? `${row.missions.done} de ${row.missions.total} atividades concluídas`
-                    : 'sem atividades finitas'}</strong
-                >
-                {#if row.stages}<span class="objective-progress-sub"
-                    >{row.stages.done} de {row.stages.total} etapas concluídas</span
-                  >{/if}
-              </li>{/each}
-            {#each view.progress.routines as row (row.id)}<li>
-                <span>{row.name}</span><strong
-                  >{row.opportunities
-                    ? `${row.done} de ${row.opportunities} vezes`
-                    : 'sem ocasiões ainda'}</strong
-                >
-                <span class="objective-progress-sub">últimas 4 semanas</span>
-              </li>{/each}
-            {#each view.progress.tasks as row (row.id)}<li>
-                <span>{row.title}</span><strong
-                  >{row.repeats
-                    ? `${row.completions} ${row.completions === 1 ? 'vez' : 'vezes'} em 30 dias`
-                    : row.done
-                      ? 'concluída'
-                      : 'em aberto'}</strong
-                >
-              </li>{/each}
-          </ul>{:else}<p class="objective-big objective-dim">
+      <div>
+        <h2>Quanto andou</h2>
+        {#if view.hasLinks && advance}<p class="big">{advance.big}</p>
+          {#if advance.small}<p>{advance.small}</p>{/if}{:else}<p
+            class="big dim"
+          >
             Sem vínculos
           </p>{/if}
-        <p class="objective-explain">
-          Atividades finitas e etapas dos projetos; frequência das rotinas. Uma
-          etapa conta quando todas as atividades finitas dela estão concluídas.
-          Avançar o plano não prova o resultado.
-        </p>
       </div>
-      <div class="objective-col">
-        <h3>Resultado <span>o que você avaliou</span></h3>
+      <div>
+        <h2>O que mudou</h2>
         {#if view.result.indicator?.kind === 'quantitativo' && view.result.value != null}<p
-            class="objective-big"
+            class="big"
           >
             {view.result.value}{view.result.indicator.target != null
               ? ` de ${view.result.indicator.target}`
-              : ''}<span class="objective-unit"
-              >{view.result.indicator.unit}</span
-            >
-          </p>{:else if view.result.latest}<p class="objective-big">
+              : ''} <small>{view.result.indicator.unit}</small>
+          </p>{:else if view.result.latest}<p class="big">
             {assessmentLabel(view.result.latest.assessment)}
-          </p>{:else}<p class="objective-big objective-dim">
-            Sem avaliação
-          </p>{/if}
-        {#if view.result.latest}<p>
-            Última avaliação em {short(view.result.latest.date)}
-          </p>{/if}
-        <p class="objective-explain">
-          {view.result.criterion
-            ? `Critério: ${view.result.criterion.replace(/[.\s]+$/, '')}.`
-            : 'Só muda quando você registra. O app não deduz resultado do esforço.'}
+          </p>{:else}<p class="big dim">Sem avaliação</p>{/if}
+        <p>
+          {view.result.latest
+            ? `${
+                view.result.indicator?.kind === 'quantitativo' &&
+                view.result.latest.assessment
+                  ? `${assessmentLabel(view.result.latest.assessment)} em`
+                  : 'em'
+              } ${short(view.result.latest.date)}`
+            : 'Só muda quando você registra.'}
         </p>
         {#if !assessing}<Button
             id={`${uid}-assess-open`}
@@ -327,7 +348,6 @@
           >{/if}
       </div>
     </section>
-
     {#if assessing}<AssessmentForm
         {objective}
         {today}
@@ -335,360 +355,315 @@
         oncancel={closeAssessment}
       />{/if}
 
-    <section class="objective-links" aria-labelledby={`${uid}-links`}>
-      <div class="objective-section-head">
-        <h2 id={`${uid}-links`}>O que serve a este objetivo</h2>
-      </div>
-      <h3 class="objective-subhead">Projetos</h3>
-      {#if view.progress.projects.length}<ul class="objective-rows">
-          {#each view.progress.projects as row (row.id)}<li
-              class="objective-project"
+    <div class="columns">
+      <div class="main">
+        <section aria-labelledby={`${uid}-links`}>
+          <div class="section-head" id={`${uid}-link`}>
+            <h2 id={`${uid}-links`}>O que serve a este objetivo</h2>
+            <ContextMenu label="Vincular algo a este objetivo" text="Vincular ▾"
+              ><Button variant="quiet" onclick={() => openLinker('project')}
+                >Projeto existente…</Button
+              ><Button variant="quiet" onclick={() => (projectFormOpen = true)}
+                >Criar projeto…</Button
+              ><Button variant="quiet" onclick={() => openLinker('routine')}
+                >Rotina…</Button
+              ><Button variant="quiet" onclick={() => openLinker('task')}
+                >Missão avulsa…</Button
+              ></ContextMenu
             >
-              <div class="objective-project-head">
-                <div class="objective-row-name">
-                  <a href={`/projetos/${row.id}`}>{row.name}</a>
-                  <span class="objective-muted"
-                    >{PROJECT_STATUS[row.status] ?? row.status}</span
-                  >
-                </div>
-                <div class="objective-row-actions">
-                  {#if row.next}<PlaceTask
-                      taskId={row.next.taskId}
-                      title={row.next.title}
-                      tasks={snapshot.tasks}
-                      {today}
-                      when={row.when}
-                      onplaced={placed}
-                      onfail={placeFailed}
-                    />{:else}<a
-                      class="objective-small-link"
-                      href={`/projetos/${row.id}`}>Criar missão</a
-                    >{/if}
-                  <button
-                    type="button"
-                    class="objective-unlink"
-                    aria-label={`Desvincular ${row.name}`}
-                    onclick={() => {
-                      void act(
-                        updateObjective(id, (o) =>
-                          linkProject(o, row.id, false),
-                        ),
-                        `"${row.name}" não serve mais a este objetivo.`,
-                      );
-                    }}>Desvincular</button
-                  >
-                </div>
-              </div>
-              <p class="objective-expected">
-                {#if row.expected}<span class="objective-label"
-                    >Resultado que quero alcançar</span
-                  >
-                  {row.expected}{:else}<span class="objective-muted"
-                    >Sem resultado esperado escrito.</span
-                  >
-                  <a class="objective-small-link" href={`/projetos/${row.id}`}
-                    >Escrever no projeto</a
-                  >{/if}
-              </p>
-              <dl class="objective-facts">
-                <div>
-                  <dt>Esforço · 30 dias</dt>
-                  <dd>
-                    {#if row.effort.completions || row.effort.minutes}{row
-                        .effort.completions}
-                      {row.effort.completions === 1
-                        ? 'conclusão'
-                        : 'conclusões'}{row.effort.minutes
-                        ? ` · ${formatMinutes(row.effort.minutes)} medidas`
-                        : ''}{:else}<span class="objective-muted"
-                        >nada registrado</span
-                      >{/if}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Atividades finitas</dt>
-                  <dd>
-                    {#if row.missions.total}{row.missions.done} de {row.missions
-                        .total} concluídas{:else}<span class="objective-muted"
-                        >nenhuma ainda</span
-                      >{/if}
-                  </dd>
-                </div>
-                {#if row.stages}<div>
-                    <dt>Etapas</dt>
-                    <dd>
-                      {row.stages.done} de {row.stages.total} concluídas
-                      <span class="objective-fact-note"
-                        >Conta quando todas as atividades finitas da etapa estão
-                        concluídas{row.stages.empty
-                          ? `; ${row.stages.empty} ${row.stages.empty === 1 ? 'etapa ainda sem missão' : 'etapas ainda sem missão'}`
-                          : ''}{row.stages.unstaged
-                          ? `; ${row.stages.unstaged} ${row.stages.unstaged === 1 ? 'missão sem etapa' : 'missões sem etapa'} fora desta conta`
-                          : ''}.</span
-                      >
-                    </dd>
-                  </div>{/if}
-                <div>
-                  <dt>Próxima ação</dt>
-                  <dd>
-                    {#if row.next}{row.next.title}<span
-                        class="objective-fact-note"
-                        >{row.when === 'today'
-                          ? 'já está no dia de hoje'
-                          : row.when
-                            ? `planejada para ${short(row.when)}`
-                            : 'sem dia'}</span
-                      >{:else}<span class="objective-muted"
+          </div>
+          {#if linking}<div class="linker">
+              {#if linking === 'project' && freeProjects.length}<label
+                  class="sr-only"
+                  for={`${uid}-project`}>Projeto existente</label
+                ><select id={`${uid}-project`} bind:value={linkingProject}>
+                  <option value="">Escolha um projeto…</option>
+                  {#each freeProjects as project (project.id)}<option
+                      value={String(project.id)}>{project.name}</option
+                    >{/each}
+                </select><Button
+                  size="s"
+                  disabled={!linkingProject}
+                  onclick={addProject}>Vincular</Button
+                >{:else if linking === 'routine' && freeRoutines.length}<label
+                  class="sr-only"
+                  for={`${uid}-routine`}>Rotina existente</label
+                ><select id={`${uid}-routine`} bind:value={linkingRoutine}>
+                  <option value="">Escolha uma rotina…</option>
+                  {#each freeRoutines as routine (routine.id)}<option
+                      value={routine.id}>{routine.name}</option
+                    >{/each}
+                </select><Button
+                  size="s"
+                  disabled={!linkingRoutine}
+                  onclick={addRoutine}>Vincular</Button
+                >{:else if linking === 'task' && freeTasks.length}<label
+                  class="sr-only"
+                  for={`${uid}-task`}>Missão avulsa</label
+                ><select id={`${uid}-task`} bind:value={linkingTask}>
+                  <option value="">Escolha uma missão…</option>
+                  {#each freeTasks as task (task.id)}<option
+                      value={String(task.id)}>{task.title}</option
+                    >{/each}
+                </select><Button
+                  size="s"
+                  disabled={!linkingTask}
+                  onclick={addTask}>Vincular</Button
+                >{:else}<p class="muted" id={`${uid}-${linking}`} tabindex="-1">
+                  {#if linking === 'project'}Nenhum outro projeto disponível.{:else if linking === 'routine'}Nenhuma
+                    outra rotina disponível. <a href="/missoes?view=routines"
+                      >Criar em Rotinas</a
+                    >{:else}Nenhuma missão avulsa em aberto. As de projeto e de
+                    rotina já servem pelo vínculo deles.{/if}
+                </p>{/if}<Button size="s" variant="quiet" onclick={closeLinker}
+                >Cancelar</Button
+              >
+            </div>{/if}
+          {#if view.hasLinks}<ul>
+              {#each view.progress.projects as row (row.id)}<li
+                  class="objective-row objective-row--project"
+                >
+                  <div class="copy">
+                    <a href={`/projetos/${row.id}`}>{row.name}</a>
+                    <p class="parts">
+                      <span
+                        >Projeto{PROJECT_STATUS[row.status]
+                          ? ` ${PROJECT_STATUS[row.status]}`
+                          : ''}</span
+                      ><span
                         >{row.missions.total
-                          ? 'todas concluídas'
-                          : 'nenhuma missão ainda'}</span
-                      >{/if}
-                  </dd>
-                </div>
-              </dl>
-            </li>{/each}
-        </ul>{/if}
-      <div class="objective-linker">
-        {#if freeProjects.length}<div class="objective-field">
-            <label class="sr-only" for={`${uid}-project`}
-              >Projeto existente</label
-            ><select id={`${uid}-project`} bind:value={linkingProject}>
-              <option value="">Vincular projeto existente…</option>
-              {#each freeProjects as project (project.id)}<option
-                  value={String(project.id)}>{project.name}</option
-                >{/each}
-            </select>
+                          ? `${row.missions.done} de ${count(row.missions.total, 'atividade', 'atividades')}`
+                          : 'nenhuma atividade com fim'}</span
+                      >{#if row.stages}<span
+                          >{row.stages.done} de {count(
+                            row.stages.total,
+                            'etapa',
+                            'etapas',
+                          )}</span
+                        >{/if}{#if row.effort.completions}<span
+                          >{count(
+                            row.effort.completions,
+                            'conclusão',
+                            'conclusões',
+                          )} em 30 dias</span
+                        >{/if}
+                    </p>
+                    {#if row.next}<p>
+                        Próxima ação:
+                        <a href={`/missao/${row.next.taskId}`}
+                          >{row.next.title}</a
+                        >
+                      </p>{:else if row.status === 'em_andamento' || row.status === 'planejando'}<p
+                      >
+                        <a href={`/projetos/${row.id}`}
+                          >{row.missions.total
+                            ? 'Tudo feito: encerrar ou continuar'
+                            : 'Criar a primeira missão'}</a
+                        >
+                      </p>{/if}
+                  </div>
+                  <div class="plan">
+                    {#if row.next}<PlaceTask
+                        compact
+                        taskId={row.next.taskId}
+                        title={row.next.title}
+                        tasks={snapshot.tasks}
+                        {today}
+                        when={row.when}
+                        onplaced={placed}
+                        onfail={placeFailed}
+                      />{/if}<ContextMenu label={`Mais ações para ${row.name}`}
+                      ><a href={`/projetos/${row.id}`}>Abrir projeto</a><Button
+                        variant="quiet"
+                        aria-label={`Desvincular ${row.name}`}
+                        onclick={() => {
+                          void act(
+                            updateObjective(id, (o) =>
+                              linkProject(o, row.id, false),
+                            ),
+                            `"${row.name}" não serve mais a este objetivo.`,
+                          );
+                        }}>Desvincular</Button
+                      ></ContextMenu
+                    >
+                  </div>
+                </li>{/each}
+              {#each view.progress.routines as row (row.id)}<li
+                  class="objective-row objective-row--routine"
+                >
+                  <div class="copy">
+                    <a href="/missoes?view=routines">{row.name}</a>
+                    <p class="parts">
+                      <span
+                        >Rotina{row.status === 'active'
+                          ? ''
+                          : row.status === 'paused'
+                            ? ' pausada'
+                            : ' arquivada'}</span
+                      ><span
+                        >{row.opportunities
+                          ? `${row.done} de ${row.opportunities} vezes em 4 semanas`
+                          : 'sem ocasiões ainda'}</span
+                      >
+                    </p>
+                  </div>
+                  <div class="plan">
+                    <ContextMenu label={`Mais ações para ${row.name}`}
+                      ><a href="/missoes?view=routines">Abrir Rotinas</a><Button
+                        variant="quiet"
+                        aria-label={`Desvincular ${row.name}`}
+                        onclick={() => {
+                          void act(
+                            updateObjective(id, (o) =>
+                              linkRoutine(o, row.id, false),
+                            ),
+                            `Rotina "${row.name}" não serve mais a este objetivo.`,
+                          );
+                        }}>Desvincular</Button
+                      ></ContextMenu
+                    >
+                  </div>
+                </li>{/each}
+              {#each view.progress.tasks as row (row.id)}<li
+                  class="objective-row objective-row--task"
+                >
+                  <div class="copy">
+                    <a href={`/missao/${row.id}`}>{row.title}</a>
+                    <p class="parts">
+                      <span
+                        >Missão{row.archived
+                          ? ' arquivada'
+                          : row.repeats
+                            ? ' que se repete'
+                            : row.done
+                              ? ' concluída'
+                              : ''}</span
+                      >{#if row.goal}<span
+                          >nesta semana: {goalCount(row.goal)}</span
+                        >{:else if row.repeats}<span
+                          >{count(row.completions, 'vez', 'vezes')} em 30 dias</span
+                        >{/if}
+                    </p>
+                  </div>
+                  <div class="plan">
+                    {#if !row.repeats && !row.done && !row.archived}<PlaceTask
+                        compact
+                        taskId={row.id}
+                        title={row.title}
+                        tasks={snapshot.tasks}
+                        {today}
+                        when={row.when}
+                        onplaced={placed}
+                        onfail={placeFailed}
+                      />{/if}<ContextMenu label={`Mais ações para ${row.title}`}
+                      ><a href={`/missao/${row.id}`}>Abrir missão</a><Button
+                        variant="quiet"
+                        aria-label={`Desvincular ${row.title}`}
+                        onclick={() => {
+                          void act(
+                            updateObjective(id, (o) =>
+                              linkTask(o, row.id, false),
+                            ),
+                            `"${row.title}" não serve mais a este objetivo.`,
+                          );
+                        }}>Desvincular</Button
+                      ></ContextMenu
+                    >
+                  </div>
+                </li>{/each}
+            </ul>{:else}<p class="muted empty">
+              Nada serve a este objetivo ainda. Vincule um projeto, uma rotina
+              ou uma missão, ou deixe assim.
+            </p>{/if}
+        </section>
+
+        <section class="objective-history" aria-labelledby={`${uid}-history`}>
+          <div class="section-head">
+            <h2 id={`${uid}-history`}>Avaliações e ajustes</h2>
+            {#if view.result.entries.length}<span class="muted"
+                >{view.result.entries.length}</span
+              >{/if}
           </div>
-          <Button
-            size="s"
-            variant="secondary"
-            disabled={!linkingProject}
-            onclick={addProject}>Vincular</Button
+          {#if view.result.entries.length}<ol>
+              {#each view.result.entries as entry (entry.id)}<li>
+                  <strong
+                    >{assessmentLabel(entry.assessment)}{entry.value != null &&
+                    objective.indicator?.kind === 'quantitativo'
+                      ? ` · ${entry.value} ${objective.indicator.unit}`
+                      : ''}</strong
+                  ><span class="muted">{full(entry.date)}</span>
+                  {#if entry.note}<p>{entry.note}</p>{/if}
+                  {#if entry.adjustment}<p>
+                      <strong>Ajuste:</strong>
+                      {entry.adjustment}
+                    </p>{/if}
+                </li>{/each}
+            </ol>{:else}<p class="muted empty">
+              Nenhuma avaliação ainda. Uma por semana ou por mês costuma bastar;
+              não há cobrança.
+            </p>{/if}
+        </section>
+      </div>
+      <aside aria-label="Sobre o objetivo">
+        {#if objective.reason}<SidePanel title="Por que importa"
+            ><p>{objective.reason}</p></SidePanel
           >{/if}
-        <Button
-          size="s"
-          variant="quiet"
-          onclick={() => (projectFormOpen = true)}
-          >+ Criar projeto para este objetivo</Button
-        >
-      </div>
-
-      <h3 class="objective-subhead">Rotinas</h3>
-      {#if view.progress.routines.length}<ul class="objective-rows">
-          {#each view.progress.routines as row (row.id)}<li
-              class="objective-row objective-row--routine"
-            >
-              <div class="objective-row-name">
-                <a href="/missoes?view=routines">{row.name}</a>
-                <span class="objective-muted"
-                  >{row.status === 'active'
-                    ? 'Ativa'
-                    : row.status === 'paused'
-                      ? 'Pausada'
-                      : 'Arquivada'}</span
-                >
-              </div>
-              <div class="objective-row-next">
-                <span class="objective-muted objective-small"
-                  >Últimas 4 semanas</span
-                >
-                <span
-                  >{row.opportunities
-                    ? `${row.done} de ${row.opportunities} vezes`
-                    : 'Sem ocasiões ainda'}</span
-                >
-              </div>
-              <div class="objective-row-actions">
-                <button
-                  type="button"
-                  class="objective-unlink"
-                  aria-label={`Desvincular ${row.name}`}
-                  onclick={() => {
-                    void act(
-                      updateObjective(id, (o) => linkRoutine(o, row.id, false)),
-                      `Rotina "${row.name}" não serve mais a este objetivo.`,
-                    );
-                  }}>Desvincular</button
-                >
-              </div>
-            </li>{/each}
-        </ul>{/if}
-      <div class="objective-linker">
-        {#if freeRoutines.length}<div class="objective-field">
-            <label class="sr-only" for={`${uid}-routine`}
-              >Rotina existente</label
-            ><select id={`${uid}-routine`} bind:value={linkingRoutine}>
-              <option value="">Vincular rotina…</option>
-              {#each freeRoutines as routine (routine.id)}<option
-                  value={routine.id}>{routine.name}</option
-                >{/each}
-            </select>
-          </div>
-          <Button
-            size="s"
-            variant="secondary"
-            disabled={!linkingRoutine}
-            onclick={addRoutine}>Vincular</Button
-          >{:else}<span class="objective-muted objective-small"
-            >Nenhuma outra rotina disponível. <a href="/missoes?view=routines"
-              >Criar rotina em Missões</a
-            ></span
+        {#if objective.expected}<SidePanel title="Resultado esperado"
+            ><p>{objective.expected}</p></SidePanel
           >{/if}
-      </div>
-
-      <h3 class="objective-subhead">Missões avulsas</h3>
-      {#if view.progress.tasks.length}<ul class="objective-rows">
-          {#each view.progress.tasks as row (row.id)}<li
-              class="objective-row objective-row--task"
-            >
-              <div class="objective-row-name">
-                <a href={`/missao/${row.id}`}>{row.title}</a>
-                <span class="objective-muted"
-                  >{row.archived
-                    ? 'Arquivada'
-                    : row.repeats
-                      ? 'Repete'
-                      : row.done
-                        ? 'Concluída'
-                        : 'Em aberto'}</span
-                >
-              </div>
-              <div class="objective-row-next">
-                {#if row.goal}<span class="objective-muted objective-small"
-                    >Esforço nesta semana</span
-                  ><span>{goalCount(row.goal)}</span>{:else if row.repeats}<span
-                    class="objective-muted objective-small"
-                    >Últimos 30 dias</span
-                  ><span
-                    >{row.completions}
-                    {row.completions === 1 ? 'vez' : 'vezes'}</span
-                  >{:else if !row.done && !row.archived}<span
-                    class="objective-muted objective-small">Quando</span
-                  ><span
-                    >{row.when === 'today'
-                      ? 'já está no dia de hoje'
-                      : row.when
-                        ? short(row.when)
-                        : 'sem dia'}</span
-                  >{/if}
-              </div>
-              <div class="objective-row-actions">
-                {#if !row.repeats && !row.done && !row.archived}<PlaceTask
-                    taskId={row.id}
-                    title={row.title}
-                    tasks={snapshot.tasks}
-                    {today}
-                    when={row.when}
-                    onplaced={placed}
-                    onfail={placeFailed}
-                  />{/if}
-                <button
-                  type="button"
-                  class="objective-unlink"
-                  aria-label={`Desvincular ${row.title}`}
-                  onclick={() => {
-                    void act(
-                      updateObjective(id, (o) => linkTask(o, row.id, false)),
-                      `"${row.title}" não serve mais a este objetivo.`,
-                    );
-                  }}>Desvincular</button
-                >
-              </div>
-            </li>{/each}
-        </ul>{/if}
-      <div class="objective-linker">
-        {#if freeTasks.length}<div class="objective-field">
-            <label class="sr-only" for={`${uid}-task`}>Missão avulsa</label
-            ><select id={`${uid}-task`} bind:value={linkingTask}>
-              <option value="">Vincular missão avulsa…</option>
-              {#each freeTasks as task (task.id)}<option value={String(task.id)}
-                  >{task.title}</option
-                >{/each}
-            </select>
-          </div>
-          <Button
-            size="s"
-            variant="secondary"
-            disabled={!linkingTask}
-            onclick={addTask}>Vincular</Button
-          >{:else}<span class="objective-muted objective-small"
-            >Nenhuma missão avulsa em aberto. As de projeto e de rotina já
-            servem pelo vínculo deles.</span
+        {#if objective.criterion}<SidePanel title="Como vou saber"
+            ><p>{objective.criterion}</p></SidePanel
           >{/if}
-      </div>
-    </section>
-
-    <section class="objective-history" aria-labelledby={`${uid}-history`}>
-      <div class="objective-section-head">
-        <h2 id={`${uid}-history`}>Avaliações e ajustes</h2>
-      </div>
-      {#if view.result.entries.length}<ol class="objective-entries">
-          {#each view.result.entries as entry (entry.id)}<li>
-              <span class="objective-entry-date">{full(entry.date)}</span>
-              <div>
-                <strong
-                  >{assessmentLabel(entry.assessment)}{entry.value != null &&
-                  objective.indicator?.kind === 'quantitativo'
-                    ? ` · ${entry.value} ${objective.indicator.unit}`
-                    : ''}</strong
-                >
-                {#if entry.note}<p>{entry.note}</p>{/if}
-                {#if entry.adjustment}<p class="objective-adjust">
-                    <span>Ajuste:</span>
-                    {entry.adjustment}
-                  </p>{/if}
-              </div>
-            </li>{/each}
-        </ol>{:else}<p class="objective-muted">
-          Nenhuma avaliação ainda. Uma por semana ou por mês costuma bastar; não
-          há cobrança.
-        </p>{/if}
-    </section>
-
-    <footer class="objective-footer">
-      {#if objective.status === 'ativo'}<Button
-          variant="quiet"
-          size="s"
-          onclick={() => setStatus('pausado')}>Pausar objetivo</Button
-        >{:else}<Button
-          variant="quiet"
-          size="s"
-          onclick={() => setStatus('ativo')}>Reativar objetivo</Button
-        >{/if}
-      {#if objective.status !== 'alcancado'}<Button
-          variant="quiet"
-          size="s"
-          onclick={() => setStatus('alcancado')}>Marcar como alcançado</Button
-        >{/if}
-      {#if objective.status !== 'encerrado'}<Button
-          variant="quiet"
-          size="s"
-          onclick={() => setStatus('encerrado')}>Encerrar sem alcançar</Button
-        >{/if}
-      {#if confirmDelete}<Button
-          variant="danger"
-          size="s"
-          onclick={async () => {
-            if (await deleteObjective(id))
-              void goto('/evolucao?view=objetivos');
-            else error = $storeError;
-          }}>Confirmar: excluir objetivo</Button
-        ><Button
-          variant="quiet"
-          size="s"
-          onclick={() => (confirmDelete = false)}>Manter</Button
-        >{:else}<Button
-          variant="quiet"
-          size="s"
-          onclick={() => (confirmDelete = true)}>Excluir</Button
-        >{/if}
-      <p class="objective-muted objective-small">
-        Encerrar ou pausar não apaga vínculos nem histórico. Projetos e rotinas
-        continuam como estão.
-      </p>
-    </footer>
+        {#if !objective.reason && !objective.expected && !objective.criterion}<SidePanel
+            title="Por que importa"
+            ><p class="muted">
+              Sem motivo nem critério ainda. <button
+                type="button"
+                class="inline"
+                onclick={() => (editing = true)}>Acrescentar</button
+              > quando quiser; ajuda a avaliar o resultado depois.
+            </p></SidePanel
+          >{/if}
+        <details class="how lmu-fold">
+          <summary>Como estes números são contados</summary>
+          <p>
+            <strong>O que você fez:</strong> conclusões no que está vinculado. Tempo
+            só onde houve cronômetro.
+          </p>
+          <p>
+            <strong>Quanto andou:</strong> atividades com fim e etapas dos projetos;
+            frequência das rotinas. Uma etapa conta quando todas as atividades com
+            fim dela estão concluídas. Avançar o plano não prova o resultado.
+          </p>
+          <p>
+            <strong>O que mudou:</strong> só o que você avalia. O app não deduz resultado
+            do esforço.
+          </p>
+        </details>
+      </aside>
+    </div>
   </article>
 
+  <Dialog bind:open={confirmDelete} title="Excluir este objetivo?">
+    <p>
+      “{objective.name}” e suas avaliações serão apagados deste navegador.
+      Projetos, rotinas e missões vinculados continuam como estão.
+    </p>
+    <footer>
+      <Button variant="quiet" onclick={() => (confirmDelete = false)}
+        >Manter</Button
+      ><Button
+        variant="danger"
+        onclick={async () => {
+          if (await deleteObjective(id)) void goto('/evolucao?view=objetivos');
+          else {
+            confirmDelete = false;
+            error = $storeError;
+          }
+        }}>Excluir objetivo</Button
+      >
+    </footer>
+  </Dialog>
   <Dialog bind:open={editing} title="Editar objetivo" wide>
     {#if editing}<ObjectiveForm
         areas={snapshot.areas}
@@ -716,100 +691,209 @@
 {/if}
 
 <style>
-  /* D-12: controles na fonte de interface, nunca Cormorant pequeno. */
-  .objective :global(.lmu-button.lmu-button) {
-    font-family: var(--lmu-font);
-    font-weight: 600;
-  }
-  .objective-back {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: #d6e2db;
-    font-size: 0.875rem;
-  }
   .objective {
     display: grid;
-    gap: 24px;
+    gap: 14px;
   }
-  .objective-head {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    justify-content: space-between;
+  .objective > :global(.list-heading) {
+    margin-bottom: 0;
   }
-  .objective-head-copy {
+  .muted {
+    font-size: 0.875rem;
+    color: var(--lmu-muted);
+  }
+  .focus {
+    color: #9fd6c8;
+  }
+  .menu-note {
+    margin: 6px 8px 4px;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--lmu-muted);
+  }
+  .trio {
     display: grid;
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+    background: var(--lmu-surface);
+  }
+  .trio > div {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+    justify-items: start;
+    min-width: 0;
+    padding: 10px 16px 12px;
+    overflow-wrap: anywhere;
+  }
+  .trio > div + div {
+    border-left: 1px solid var(--lmu-line);
+  }
+  .trio h2 {
+    margin: 0;
+    font: 400 0.8125rem/1.4 var(--lmu-font);
+    color: var(--lmu-muted);
+  }
+  .trio p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: #c9d3cc;
+  }
+  .trio .big {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--lmu-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .big small {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--lmu-muted);
+  }
+  .trio .dim {
+    font-weight: 400;
+    color: var(--lmu-muted);
+  }
+  .trio :global(.lmu-button) {
+    margin-top: 6px;
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    gap: 16px 28px;
+    align-items: start;
+  }
+  .main,
+  aside {
+    display: grid;
+    gap: 16px;
+    align-content: start;
     min-width: 0;
   }
-  .objective-eyebrow {
+  aside {
+    gap: 12px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-height: 37px;
+    border-bottom: 1px solid var(--lmu-line);
+  }
+  .section-head h2 {
+    margin: 0;
+    font: 600 1rem var(--lmu-font);
+    color: #f1ead6;
+  }
+  .section-head > :global(.context-trigger) {
+    min-height: 36px;
+    margin-left: auto;
+    border-color: transparent;
+    background: none;
+    color: var(--lmu-text);
+    font-weight: 600;
+  }
+  .linker {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
-    margin: 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--lmu-muted);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--lmu-raised);
   }
-  .objective-head h1,
-  .objective-missing h1 {
+  .linker select {
+    flex: 1 1 14rem;
+    min-width: 0;
+    max-width: 24rem;
+    min-height: 36px;
+    padding: 4px 10px;
+    color: var(--lmu-text);
+    background: var(--lmu-bg);
+    border: 1px solid var(--lmu-border);
+    border-radius: 6px;
+    font: 0.9375rem var(--lmu-font);
+  }
+  .linker p {
     margin: 0;
-    font: 500 2.5rem/1.1 var(--lmu-display);
-    color: #fff1d6;
+  }
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .objective-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    align-items: center;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--lmu-raised);
+  }
+  .objective-row:hover {
+    background: #0c1a1d;
+  }
+  .copy {
+    min-width: 0;
+    line-height: 1.4;
     overflow-wrap: anywhere;
   }
-  .objective-meta {
+  .copy > a {
+    font-weight: 600;
+    color: var(--lmu-text);
+    text-decoration: none;
+  }
+  .copy > a:hover {
+    color: var(--lmu-action);
+    text-decoration: underline;
+  }
+  .copy p {
+    margin: 1px 0 0;
+    font-size: 0.8125rem;
+    color: var(--lmu-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .copy p a {
+    color: #c9d3cc;
+  }
+  .parts > span:not(:first-child)::before {
+    content: '· ';
+  }
+  .parts > span:not(:last-child) {
+    margin-right: 0.35em;
+  }
+  .plan {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 16px;
+    gap: 6px;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .empty {
     margin: 0;
-    color: #c9d3cc;
+    padding: 10px 4px;
+  }
+  .objective-history li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    align-items: baseline;
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--lmu-raised);
+    overflow-wrap: anywhere;
+  }
+  .objective-history li p {
+    flex: 1 1 100%;
+    margin: 2px 0 0;
     font-size: 0.9375rem;
+    line-height: 1.5;
+    color: #c9d3cc;
   }
-  .objective-tag {
-    padding: 0 6px;
-    border: 1px solid var(--lmu-line);
-    border-radius: 4px;
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
-  }
-  .objective-focus {
-    color: #9fd6c8;
-    border-color: #7bc4b155;
-  }
-  .objective-why {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-    gap: 16px 32px;
-    margin: 0;
-    max-width: 960px;
-  }
-  .objective-why dt,
-  .objective-col h3 {
-    margin: 0;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--lmu-muted);
-  }
-  .objective-why dd {
-    margin: 4px 0 0;
-    color: var(--lmu-text);
-  }
-  .objective-hint,
-  .objective-muted {
-    color: var(--lmu-muted);
-  }
-  .objective-hint {
-    margin: 0;
-    font-size: 0.875rem;
-  }
-  .objective-inline {
+  .inline {
     padding: 0;
     border: 0;
     background: none;
@@ -818,308 +902,69 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .objective-small {
-    font-size: 0.75rem;
-  }
-  .objective-status {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    border: 1px solid var(--lmu-line);
-    border-radius: 10px;
-    background: var(--lmu-surface);
-  }
-  .objective-col {
-    display: grid;
-    gap: 6px;
-    align-content: start;
-    padding: 18px 20px;
-  }
-  .objective-col + .objective-col {
-    border-left: 1px solid var(--lmu-line);
-  }
-  .objective-col h3 span {
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  .objective-col p {
-    margin: 0;
-    font-size: 0.875rem;
+  .how {
+    font-size: 0.8125rem;
+    line-height: 1.5;
     color: #c9d3cc;
   }
-  .objective-unit {
-    margin-left: 0.3em;
-    font-size: 0.55em;
-    color: var(--lmu-muted, inherit);
-  }
-  .objective-col .objective-big {
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--lmu-text);
-    font-variant-numeric: tabular-nums;
-  }
-  .objective-col .objective-dim {
-    color: var(--lmu-muted);
-    font-weight: 400;
-  }
-  .objective-col .objective-explain {
-    margin-top: 4px;
-    font-size: 0.75rem;
-    color: var(--lmu-muted);
-  }
-  .objective-col :global(.lmu-button) {
-    justify-self: start;
-    margin-top: 6px;
-  }
-  .objective-progress {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .objective-progress li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 8px;
-    font-size: 0.875rem;
-  }
-  .objective-progress-sub {
-    grid-column: 1 / -1;
-    font-size: 0.75rem;
-    color: var(--lmu-muted);
-  }
-  .objective-project {
-    display: grid;
-    gap: 8px;
-    padding: 12px 4px 14px;
-    border-bottom: 1px solid var(--lmu-raised);
-  }
-  .objective-project-head {
+  .how summary {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
     align-items: center;
-    justify-content: space-between;
-  }
-  .objective-expected {
-    margin: 0;
-    max-width: 880px;
-    font-size: 0.9375rem;
-  }
-  .objective-label {
-    display: block;
-    font-size: 0.75rem;
-    color: var(--lmu-muted);
-  }
-  .objective-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-    gap: 10px 24px;
-    margin: 0;
-  }
-  .objective-facts dt {
-    font-size: 0.75rem;
-    color: var(--lmu-muted);
-  }
-  .objective-facts dd {
-    margin: 2px 0 0;
-    font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .objective-fact-note {
-    display: block;
-    margin-top: 2px;
-    font-size: 0.75rem;
-    color: var(--lmu-muted);
-  }
-  .objective-progress strong {
-    font-variant-numeric: tabular-nums;
-  }
-  .objective-section-head h2 {
-    margin: 0;
-    font: 500 1.5rem var(--lmu-display);
-    color: #f1ead6;
-  }
-  .objective-field {
-    display: grid;
-    gap: 6px;
-    min-width: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  .objective-field select {
-    width: 100%;
-    min-width: 0;
-    min-height: 40px;
-    padding: 8px 12px;
-    color: var(--lmu-text);
-    background: var(--lmu-bg);
-    border: 1px solid var(--lmu-border);
-    border-radius: 8px;
-    font: 400 0.9375rem var(--lmu-font);
-  }
-  .objective-footer {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
-  .objective-links,
-  .objective-history {
-    display: grid;
-    gap: 10px;
-  }
-  .objective-section-head {
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--lmu-line);
-  }
-  .objective-subhead {
-    margin: 6px 0 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--lmu-muted);
-  }
-  .objective-rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .objective-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
-    gap: 16px;
-    align-items: center;
-    min-height: 64px;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
-  }
-  .objective-row-name,
-  .objective-row-next {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-  .objective-row-name a {
-    font-weight: 600;
-    color: var(--lmu-text);
-    text-decoration: none;
-  }
-  .objective-row-name a:hover {
-    color: var(--lmu-action);
-    text-decoration: underline;
-  }
-  .objective-row-next > span:nth-child(2) {
-    font-size: 0.875rem;
-  }
-  .objective-row-name > span {
-    font-size: 0.8125rem;
-  }
-  .objective-row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: center;
-    justify-content: flex-end;
-  }
-  .objective-small-link {
-    font-size: 0.875rem;
+    min-height: 32px;
     color: #d6e2db;
-  }
-  .objective-unlink {
-    min-height: 36px;
-    padding: 0 4px;
-    border: 0;
-    background: none;
-    color: var(--lmu-muted);
-    font: 0.8125rem var(--lmu-font);
     cursor: pointer;
   }
-  .objective-unlink:hover {
-    color: var(--lmu-text);
-    text-decoration: underline;
+  .how p {
+    margin: 4px 0 8px;
   }
-  .objective-linker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .objective-linker .objective-field {
-    width: min(100%, 320px);
-  }
-  .objective-linker a {
-    color: #d6e2db;
-  }
-  .objective-entries {
-    display: grid;
-    gap: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .objective-entries li {
-    display: grid;
-    grid-template-columns: 96px minmax(0, 1fr);
-    gap: 12px;
-    padding: 10px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
-  }
-  .objective-entry-date {
-    font-size: 0.8125rem;
-    color: var(--lmu-muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .objective-entries p {
-    margin: 4px 0 0;
-    font-size: 0.875rem;
-    color: #c9d3cc;
-  }
-  .objective-adjust span {
-    font-weight: 600;
-    color: var(--lmu-text);
-  }
-  .objective-footer {
-    padding-top: 12px;
-    border-top: 1px solid var(--lmu-line);
-  }
-  .objective-footer p {
-    flex-basis: 100%;
-    margin: 0;
+  @media (max-width: 1100px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    aside {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    }
   }
   @media (max-width: 760px) {
-    .objective-head {
-      flex-direction: column;
-    }
-    .objective-head h1 {
-      font-size: 2rem;
-    }
-    .objective-status {
+    .trio {
       grid-template-columns: minmax(0, 1fr);
     }
-    .objective-col + .objective-col {
-      border-left: 0;
+    .trio > div + div {
       border-top: 1px solid var(--lmu-line);
+      border-left: 0;
     }
-    .objective-row {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 6px;
+    .trio > div {
+      padding-block: 8px;
     }
-    .objective-row-actions {
-      justify-content: flex-start;
+    /* O ⋯ fica na linha do nome; o dia, embaixo do texto. */
+    .plan {
+      display: contents;
     }
-    .objective-section-head h2 {
-      font: 600 1.0625rem var(--lmu-font);
-      color: var(--lmu-text);
+    .plan > :global(*) {
+      grid-area: 2 / 1;
+      justify-self: start;
     }
-    .objective-entries li {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2px;
+    .plan > :global(.context-trigger) {
+      grid-area: 1 / 2;
+      align-self: start;
     }
-    .objective-footer :global(.lmu-button),
-    .objective-linker :global(.lmu-button) {
+  }
+  @media (max-width: 760px), (pointer: coarse) {
+    .linker select,
+    .how summary,
+    .inline {
+      min-height: 44px;
+    }
+    .plan :global(.context-trigger),
+    .section-head > :global(.context-trigger) {
+      min-width: 44px;
       min-height: 44px;
     }
   }

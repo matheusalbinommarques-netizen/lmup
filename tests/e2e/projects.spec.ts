@@ -7,7 +7,6 @@ import { names, overview, row, seed } from './project-board';
 // Segunda, 16 de novembro de 2026, 09:00.
 test('a ordem da pessoa decide quem fica com o tempo, e a conta fecha', async ({
   page,
-  isMobile,
 }) => {
   await seed(page);
   // 5 dias de 1 h, menos a hora dos convites: 4 h livres até sexta.
@@ -31,8 +30,7 @@ test('a ordem da pessoa decide quem fica com o tempo, e a conta fecha', async ({
   await expect(account).toContainText(/Atividades feitas\s*0 de 2/);
 
   // Trocar a ordem, sem arrastar e com o teclado: o foco acompanha a linha.
-  if (isMobile)
-    await page.getByRole('button', { name: 'Mudar a ordem' }).click();
+  await page.getByRole('button', { name: 'Mudar a ordem' }).click();
   const up = page.getByRole('button', { name: 'Subir Festa da Lia' }).first();
   await up.focus();
   await page.keyboard.press('Enter');
@@ -45,7 +43,7 @@ test('a ordem da pessoa decide quem fica com o tempo, e a conta fecha', async ({
   await expect(
     page.getByRole('button', { name: 'Descer Festa da Lia' }).first(),
   ).toBeFocused();
-  if (isMobile) await page.getByRole('button', { name: 'Pronto' }).click();
+  await page.getByRole('button', { name: 'Pronto' }).click();
   await expect(row(page, 'Festa da Lia')).toContainText('Cabe');
   await expect(row(page, 'Reformar o quarto')).toContainText('Não cabe');
 
@@ -131,7 +129,10 @@ test('estimar o que falta detalhar entra na conta, separado das atividades', asy
   await dialog.getByRole('button', { name: 'Salvar projeto' }).click();
   await expect(dialog).toBeHidden();
   await expect(photos).toContainText('cerca de 1h45');
-  await expect(overview(page)).toContainText('1h30 por detalhar');
+  // Os números ficam a um clique; o veredito, sempre à vista.
+  await expect(page.getByText('1h30 por detalhar')).toBeHidden();
+  await overview(page).getByRole('button', { name: 'Ver os números' }).click();
+  await expect(page.getByText('1h30 por detalhar')).toBeVisible();
   await photos
     .getByRole('button', { name: 'Ver a conta de Fotos da família' })
     .click();
@@ -157,10 +158,11 @@ test('sem tempo informado só mostra o ritmo; pausado fica fora e volta', async 
 }) => {
   await seed(page, null);
   await expect(row(page, 'Reformar o quarto')).toContainText('Pede 3 h até lá');
-  await expect(overview(page)).toContainText('Não informado');
   await expect(
     overview(page).getByRole('link', { name: 'Informar meu tempo por dia' }),
   ).toHaveAttribute('href', '/config#capacidade');
+  await overview(page).getByRole('button', { name: 'Ver os números' }).click();
+  await expect(overview(page).getByText('Não informado')).toBeVisible();
   expect(await names(page)).not.toContain('Violão');
   await page.getByRole('button', { name: 'Pausados 1' }).click();
   await page.getByRole('button', { name: 'Retomar Violão' }).click();

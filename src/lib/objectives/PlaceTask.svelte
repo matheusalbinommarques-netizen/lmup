@@ -13,6 +13,7 @@
     tasks,
     today,
     when,
+    compact = false,
     onplaced,
     onfail,
   }: {
@@ -22,12 +23,21 @@
     today: string;
     /** 'today' = já está no dia de hoje. */
     when: 'today' | string | null;
+    /** Linha de lista: quem já tem dia mostra o dia, e dali muda. */
+    compact?: boolean;
     /** `undoId` desfaz a mudança (`undoReplan`). */
     onplaced: (text: string, undoId: string) => void;
     onfail: (text: string) => void;
   } = $props();
   let busy = $state(false);
   const task = $derived(tasks.find((item) => item.id === taskId));
+  const day = $derived(
+    when === 'today'
+      ? 'Hoje'
+      : task?.plannedDate
+        ? dayLabel(task.plannedDate, today)
+        : '',
+  );
   async function place(day: string) {
     if (busy) return;
     busy = true;
@@ -52,7 +62,16 @@
   }
 </script>
 
-{#if when === 'today'}<a class="place-today" href="/">Abrir o Hoje</a
+{#if compact && day}<span class="place day"
+    ><DayPicker
+      {task}
+      current={when === 'today' ? today : task?.plannedDate}
+      {title}
+      text={`${day} ▾`}
+      label={`Dia de ${title}: ${day}`}
+      onchoose={place}
+    /></span
+  >{:else if when === 'today'}<a class="place-today" href="/">Abrir o Hoje</a
   >{:else}<span class="place"
     ><Button
       size="s"
@@ -64,7 +83,7 @@
       {task}
       current={task?.plannedDate}
       {title}
-      text="Pôr na semana ▾"
+      text={compact ? 'Dia ▾' : 'Pôr na semana ▾'}
       label={`Pôr na semana: ${title}`}
       onchoose={place}
     /></span
@@ -76,6 +95,21 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
+  }
+  .day :global(.context-trigger.with-label) {
+    min-height: 36px;
+    border-color: transparent;
+    background: none;
+    color: #9fd6c8;
+    font-weight: 600;
+  }
+  .day :global(.context-trigger.with-label:hover) {
+    background: var(--lmu-raised);
+  }
+  @media (max-width: 760px) {
+    .day {
+      margin-left: -12px;
+    }
   }
   .place-today {
     font-size: 0.875rem;

@@ -68,6 +68,13 @@ export const journeyTabs: { href: string; label: string }[] = [
   { href: '/loja', label: 'Loja' },
 ];
 
+/** Telas da Evolução (lote 6D-4); o resto abre a partir delas. */
+export const evolutionTabs: { href: string; label: string }[] = [
+  { href: '/evolucao', label: 'Resumo' },
+  { href: '/roda', label: 'Roda da Vida' },
+  { href: '/indicadores', label: 'Indicadores' },
+];
+
 const under = (path: string, prefixes: string[]) =>
   prefixes.some((prefix) => path === prefix || path.startsWith(prefix + '/'));
 
@@ -83,6 +90,18 @@ export function journeyTab(path: string): string | null {
   for (const [tab, routes] of Object.entries(tabRoutes))
     if (under(path, routes)) return tab;
   return null;
+}
+
+/** Aba da Evolução da tela; null nos objetivos e nas outras telas. */
+export function evolutionTab(
+  url: Pick<URL, 'pathname'> & {
+    searchParams: Pick<URLSearchParams, 'get' | 'has'>;
+  },
+): string | null {
+  if (activeDestination(url) !== EVOLUTION.href) return null;
+  return (
+    evolutionTabs.find((tab) => under(url.pathname, [tab.href]))?.href ?? null
+  );
 }
 
 /** Destino marcado como atual para o endereço, ou null. */

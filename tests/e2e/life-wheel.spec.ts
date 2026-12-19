@@ -56,14 +56,17 @@ test('avaliar parte das áreas, ligar área, focar com intenção e criar missã
     name: 'Relações',
     exact: true,
   });
-  await expect(relations).toContainText('Nenhuma área ligada');
 
   // Ligar Família a Relações: a ação já registrada passa a contar.
   await relations
+    .getByRole('button', { name: 'Ligar uma área sua a Relações' })
+    .click();
+  await expect(relations.getByLabel('Ligar uma área a Relações')).toBeFocused();
+  await relations
     .getByLabel('Ligar uma área a Relações')
     .selectOption({ label: 'Família' });
-  await expect(relations).toContainText('Áreas: Família');
-  await expect(relations).toContainText('1 dia com ação nos últimos 30');
+  await expect(relations).toContainText('Família');
+  await expect(relations).toContainText(/1 dia\s*com ação nos últimos 30/);
 
   // Avaliação parcial: só duas áreas.
   await page.getByRole('button', { name: 'Fazer uma avaliação' }).click();
@@ -100,8 +103,9 @@ test('avaliar parte das áreas, ligar área, focar com intenção e criar missã
   // Transformar intenção em ação: a nova missão nasce na área ligada.
   await page
     .getByRole('listitem', { name: 'Relações', exact: true })
-    .getByRole('button', { name: 'Nova missão aqui' })
+    .getByRole('button', { name: 'Mais ações para Relações' })
     .click();
+  await page.getByRole('button', { name: 'Nova missão aqui' }).click();
   const create = page.getByRole('dialog', { name: 'Uma nova missão' });
   await expect(create).toBeVisible();
   await expect(create.locator('.area-field select')).toHaveValue('70');
