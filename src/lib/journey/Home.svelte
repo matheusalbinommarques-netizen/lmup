@@ -315,6 +315,7 @@
     important: boolean;
     recurring: boolean;
     canComplete: boolean;
+    origin: string;
     support: string;
   };
   // Meta: dias feitos nesta semana. Hábito: as últimas datas, sem sequência.
@@ -371,6 +372,10 @@
     const task = data?.tasks.find((item) => item.id === row.taskId);
     const area =
       data?.areas.find((item) => item.id === row.areaId)?.nome ?? 'Geral';
+    const origin =
+      task?.recurrence && (row.originDate < today || row.status === 'completed')
+        ? dayLabel(row.originDate, today).toLocaleLowerCase('pt-BR')
+        : '';
     return {
       stale: task
         ? staleDays(
@@ -388,11 +393,9 @@
       duration: row.estimatedMinutes ? minutesLabel(row.estimatedMinutes) : '',
       project:
         data?.projects.find((item) => item.id === task?.projectId)?.name ?? '',
+      origin,
       support: [
-        // Repetição de outro dia que segue aberta: diz de quando é (PRD-025).
-        task?.recurrence && row.originDate < today && row.status !== 'completed'
-          ? `de ${dayLabel(row.originDate, today).toLocaleLowerCase('pt-BR')}`
-          : '',
+        origin ? `de ${origin}` : '',
         task ? repeatNote(task) : '',
         stepNote(row, task),
       ]
@@ -740,15 +743,24 @@
       )
       ?.focus();
   }
-  const completionOf = (row: Occurrence) =>
-    view?.completedEvents.find((event) => event.taskId === row.taskId);
+  function undoMessage(title: string, origin?: string) {
+    const message = `Conclusão de “${title}”${origin ? ` de ${origin}` : ''} desfeita.`;
+    if ($gameLayer === 'desligada') return message;
+    return (
+      message +
+      ($gameLayer === 'discreta'
+        ? ' Os próximos ganhos compensam o estorno.'
+        : ' A recompensa vira um débito que será compensado pelos próximos ganhos.')
+    );
+  }
   async function undoRow(row: Occurrence) {
-    const event = completionOf(row);
+    const event = view?.completionOf(row);
     if (busy || !event) return;
+    const origin = rowInfos.get(row.id)?.origin;
     busy = true;
     try {
       await undoTask(row.taskId, event.id);
-      notice = `Conclusão de “${row.title}” desfeita.`;
+      notice = undoMessage(row.title, origin);
       if (lastDone?.eventId === event.id) lastDone = undefined;
     } catch (cause) {
       error =
@@ -830,7 +842,7 @@
     busy = true;
     try {
       await undoTask(lastDone.taskId, lastDone.eventId);
-      notice = `Conclusão de “${lastDone.title}” desfeita.`;
+      notice = undoMessage(lastDone.title);
       lastDone = undefined;
     } catch (cause) {
       error =
@@ -840,10 +852,15 @@
     }
   }
   // Camada de jogo (lote 4b): o que o aviso e o lado direito mostram.
-  const lastReward = $derived(
+  const lastEvent = $derived(
     lastDone
-      ? data?.events.find((event) => event.id === lastDone!.eventId)?.reward
+      ? data?.events.find((event) => event.id === lastDone!.eventId)
       : undefined,
+  );
+  const lastReward = $derived(lastEvent?.reward);
+  const compensated = $derived(
+    lastEvent?.compensation &&
+      Object.values(lastEvent.compensation).some((value) => value > 0),
   );
   const startLabel = $derived(dayStartLabel(dayList));
   const levelState = $derived(
@@ -935,7 +952,8 @@
   {#if lastDone}<div class="undo-toast" role="status">
       <span aria-hidden="true">✓</span>
       <span class="undo-text"
-        >“{lastDone.title}” concluída.{#if lastReward && $gameLayer !== 'desligada'}{` +${lastReward.xp} XP${$gameLayer === 'completa' ? ` · +${lastReward.gold} Ouro` : ''}`}{/if}</span
+        >“{lastDone.title}” concluída.{#if lastReward && $gameLayer !== 'desligada'}{` +${lastReward.xp} XP${$gameLayer === 'completa' ? ` · +${lastReward.gold} Ouro` : ''}`}{#if compensated}
+            após compensar um débito.{/if}{/if}</span
       >
       {#if $gameLayer !== 'desligada'}<a href="/progresso"
           >{$gameLayer === 'completa' ? 'Por que ganhei isso?' : 'Por quê?'}</a
@@ -1028,6 +1046,7 @@
         hasContent={hasBackupContent({
           tasks: data.tasks.length,
           projects: data.projects.length,
+          objectives: data.objectiveCount,
           events: data.events.length,
           profile: data.profile,
         })}
@@ -1090,7 +1109,8 @@
             recurring={info?.recurring}
             state={isDone ? 'done' : row.id === next?.id ? 'next' : 'normal'}
             canComplete={info?.canComplete}
-            canUndo={isDone && !!completionOf(row)}
+            canUndo={isDone && !!view?.completionOf(row)}
+            undoOrigin={info?.origin}
             {busy}
             reorder={ordered && reorder}
             canMoveUp={up}

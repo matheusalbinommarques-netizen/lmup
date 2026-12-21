@@ -45,6 +45,23 @@ export function todayView(
       ]),
     ).values(),
   ];
+  // Duas datas concluídas hoje podem pertencer à mesma missão. A linha
+  // precisa do recibo dela, mesmo se os eventos vierem em outra ordem.
+  function completionOf(row: Occurrence) {
+    if (row.status !== 'completed') return;
+    const matches = completions.filter(
+      (event) =>
+        event.taskId === row.taskId &&
+        (!row.completionEventId || row.completionEventId === event.id) &&
+        (event.occurrenceId
+          ? event.occurrenceId === row.id
+          : event.occurrenceDate
+            ? event.occurrenceDate === row.originDate
+            : !several.has(row.taskId)),
+    );
+    // Recibos antigos sem ocorrência só permitem estorno se inequívocos.
+    return matches.length === 1 ? matches[0] : undefined;
+  }
   const legacy = data.tasks.filter(
     (task) =>
       task.completed &&
@@ -137,6 +154,7 @@ export function todayView(
     removed,
     completed: planned.filter((row) => row.status === 'completed').length,
     completedEvents,
+    completionOf,
     legacy,
   };
 }

@@ -121,7 +121,9 @@
   <Dialog
     bind:open
     title="Abrir caixa de suprimentos"
-    description="Escolha o material. Ele fica guardado para as construções do acampamento."
+    description={__LMU_CAMP_LAYERS__
+      ? 'Escolha o material. Ele fica guardado para as construções do acampamento.'
+      : 'Os materiais ficam em reserva e ainda não podem ser gastos nesta versão. Você pode deixar a caixa para depois.'}
   >
     {#if next}
       <p class="lmu-hint">

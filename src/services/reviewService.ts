@@ -42,7 +42,7 @@ export async function configureReview(
       reviewIntervalDays: input.intervalDays,
       reviewDueDate: input.enabled ? due : null,
       ...(already ? { lastReviewDate: today } : {}),
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     });
   });
 }

@@ -30,6 +30,7 @@
     state: rowState = 'normal',
     canComplete = false,
     canUndo = false,
+    undoOrigin = '',
     busy = false,
     reorder = false,
     canMoveUp = false,
@@ -67,6 +68,7 @@
     state?: 'normal' | 'next' | 'done';
     canComplete?: boolean;
     canUndo?: boolean;
+    undoOrigin?: string;
     busy?: boolean;
     reorder?: boolean;
     canMoveUp?: boolean;
@@ -182,7 +184,7 @@
     {#if done}{#if canUndo}<button
           type="button"
           class="check"
-          aria-label={`Desfazer conclusão de ${title}`}
+          aria-label={`Desfazer conclusão de ${title}${undoOrigin ? ` de ${undoOrigin}` : ''}`}
           disabled={busy}
           onclick={onundo}
           ><span class="check-done" aria-hidden="true">✓</span></button

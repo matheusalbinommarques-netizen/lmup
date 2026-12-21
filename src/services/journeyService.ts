@@ -148,7 +148,7 @@ export async function beginTask(id: number) {
       ['active', 'paused'].includes(task.executionState ?? '');
     await db.tasks.update(id, {
       executionState: 'active',
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
       ...(task.recurrence
         ? {
             occurrenceSession: cycleDate(task, dateKey()) ?? dateKey(),
@@ -205,7 +205,7 @@ export async function setTaskStep(id: number, index: number, checked: boolean) {
         ? { reviewSession: expectedReviewSession }
         : {}),
       executionState: 'active',
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     });
   });
 }
@@ -237,7 +237,7 @@ export async function pauseTask(id: number) {
     if (!isAvailable(task)) return;
     await db.tasks.update(id, {
       executionState: 'paused',
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     });
   });
 }
