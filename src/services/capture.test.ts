@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  captureDraft,
   dayLabel,
   destinationLabel,
   minutesLabel,
@@ -11,6 +12,66 @@ import {
 
 // Sábado, 14 de novembro de 2026 (dia do design P2).
 const today = '2026-11-14';
+
+describe('plano compartilhado pela captura e pelo formulário', () => {
+  it('leva o dia, hora, duração, projeto e área da prévia', () => {
+    const item = parseCapture('Estudar amanhã às 9h 45min', today, 'today');
+    const draft = captureDraft(item, { id: 23, areaId: 6 }, false);
+    expect(draft).toEqual({
+      title: 'Estudar',
+      plannedDate: '2026-11-15',
+      plannedTime: '09:00',
+      estimatedMinutes: 45,
+      recurrence: null,
+      someday: false,
+      projectId: 23,
+      areaId: 6,
+      missedPolicy: undefined,
+    });
+  });
+
+  it('respeita a escolha da caixa, o modo literal e a retirada do projeto', () => {
+    const item = parseCapture('Estudar amanhã 45min', today, 'someday', true);
+    const draft = captureDraft(item, null, false);
+    expect(draft).toMatchObject({
+      title: 'Estudar amanhã 45min',
+      plannedDate: null,
+      plannedTime: null,
+      estimatedMinutes: null,
+      someday: true,
+    });
+    expect(draft.projectId).toBeUndefined();
+    expect(draft.areaId).toBeUndefined();
+    expect(
+      captureDraft(parseCapture('Ler sem dia', today, 'today'), null, false),
+    ).toMatchObject({
+      plannedDate: null,
+      someday: false,
+    });
+  });
+
+  it('mantém pendências só nas repetições por data', () => {
+    const monthly = parseCapture('Pagar aluguel todo dia 10', today);
+    expect(captureDraft(monthly, null, true)).toMatchObject({
+      recurrence: { kind: 'monthly', monthDay: 10, startDate: today },
+      missedPolicy: 'keep',
+    });
+    const weekly = parseCapture('Ler amanhã 3x por semana', today);
+    const goal = captureDraft(weekly, null, true);
+    expect(goal).toMatchObject({
+      plannedDate: null,
+      recurrence: {
+        kind: 'frequency',
+        daysPerWeek: 3,
+        startDate: '2026-11-15',
+      },
+    });
+    expect(goal.missedPolicy).toBeUndefined();
+    expect(
+      captureDraft(parseCapture('Ler', today), null, true).missedPolicy,
+    ).toBeUndefined();
+  });
+});
 
 describe('parseCapture', () => {
   it('reads weekday and duration like the design example', () => {

@@ -26,7 +26,11 @@
     type RecurrenceDraft,
   } from '$services/recurrenceDraft';
   import { formatCalendar } from '$services/calendar';
-  import { minutesLabel, parseCapture } from '$services/capture';
+  import {
+    minutesLabel,
+    parseCapture,
+    type CaptureDraft,
+  } from '$services/capture';
   import { areaIconKey } from '$services/areaIcons';
   let {
     open = $bindable(false),
@@ -36,6 +40,7 @@
     defaultProjectId,
     defaultStageId,
     starter,
+    captured,
     defaultAreaId,
     defaultPlannedDate,
     routineContext,
@@ -50,6 +55,7 @@
     routineContext?: { name: string; startDate: string; days: number[] };
     allowSaveAnother?: boolean;
     starter?: MissionStarter;
+    captured?: CaptureDraft;
     open?: boolean;
     snapshot: JourneySnapshot;
     oncreated?: (id: number, plannedTime?: string | null) => void;
@@ -69,6 +75,7 @@
     area = $state('0'),
     error = $state('');
   let plannedDate = $state('');
+  let someday = $state(false);
   let planning = $state<Planning>({});
   let recurrence = $state<RecurrenceDraft>(recurrenceDraft(null, dateKey()));
   let missed = $state('');
@@ -87,6 +94,7 @@
   let section = $state<string>('general');
   let initialGroups = $state<Record<string, string>>({});
   let savedNotice = $state('');
+  let capturedText = $state(false);
   let confirmDiscard = $state(false);
   let keepEditing = $state<HTMLElement>();
   /** Esc, ✕ and Cancelar: close directly, or ask first when something was typed. */
@@ -96,7 +104,7 @@
       confirmDiscard = false;
       return;
     }
-    if (!changed.length) {
+    if (!capturedText && !changed.length) {
       open = false;
       return;
     }
@@ -109,6 +117,7 @@
       general: JSON.stringify([title, area, description, effort]),
       planning: JSON.stringify([
         plannedDate,
+        someday,
         recurrence,
         missed,
         planning.plannedTime,
@@ -178,35 +187,38 @@
   let requestId = $state('');
   let definitionRevision = 0;
   guardUpdates(() => open || busy);
-  warnUnsaved(() => open && !busy && changed.length > 0);
+  warnUnsaved(() => open && !busy && (capturedText || changed.length > 0));
   $effect(() => {
     if (open)
       untrack(() => {
         section = initialSection;
         savedNotice = '';
         confirmDiscard = false;
-        title = editTask?.title ?? starter?.title ?? '';
+        const source = editTask ?? captured;
+        title = source?.title ?? starter?.title ?? '';
+        capturedText = !!captured?.title;
         steps = (editTask?.subtasks ?? starter?.steps ?? []).map((label) => ({
           id: crypto.randomUUID(),
           label,
         }));
         description = editTask?.description ?? '';
         error = '';
-        project = String(editTask?.projectId ?? defaultProjectId ?? '');
+        project = String(source?.projectId ?? defaultProjectId ?? '');
         projectStage = editTask?.projectStageId ?? defaultStageId ?? '';
-        area = String(editTask?.areaId ?? defaultAreaId ?? 0);
-        plannedDate = editTask
-          ? (editTask.recurrence?.startDate ?? editTask.plannedDate ?? '')
+        area = String(source?.areaId ?? defaultAreaId ?? 0);
+        someday = !!source?.someday;
+        plannedDate = source
+          ? (source.recurrence?.startDate ?? source.plannedDate ?? '')
           : (defaultPlannedDate ?? dateKey());
         recurrence = recurrenceDraft(
-          editTask?.recurrence,
+          source?.recurrence,
           editTask?.recurrence ? dateKey() : plannedDate || dateKey(),
         );
-        missed = editTask?.missedPolicy ?? '';
+        missed = source?.missedPolicy ?? '';
         pinned = editTask?.pinned ?? false;
         planning = {
-          plannedTime: editTask?.plannedTime,
-          estimatedMinutes: editTask?.estimatedMinutes,
+          plannedTime: source?.plannedTime,
+          estimatedMinutes: source?.estimatedMinutes,
           importance: editTask?.importance,
           deadline: editTask?.deadline,
           tracking: editTask?.tracking,
@@ -292,6 +304,7 @@
         projectStageId: projectStage || null,
         areaId: Number(area),
         planToday: today,
+        someday,
         plannedDate:
           keepsRule && editTask
             ? (editTask.plannedDate ?? null)
@@ -313,6 +326,7 @@
         // Preserve area, effort and schedule for fast planning of several
         // missions; whatever was typed meanwhile stays in the field.
         savedNotice = `Missão “${savedTitle}” criada. Pronta para a próxima.`;
+        capturedText = false;
         section = 'general';
         requestId = crypto.randomUUID();
         saveAnother = false;
@@ -528,6 +542,11 @@
                     minutes={planning.estimatedMinutes}
                     taskId={editTask?.id}
                   />
+                  {#if !plannedDate && recurrence.kind === 'none' && !editTask?.reviewEnabled}<label
+                      class="journey-check"
+                      ><input type="checkbox" bind:checked={someday} />Guardar
+                      em Algum dia</label
+                    >{/if}
                 </fieldset>{/key}
               {#if editTask?.routineId}<p class="form-feedback">
                   Os dias desta missão são controlados pela rotina.
@@ -975,24 +994,27 @@
       max-height: calc(90dvh - 270px);
     }
     .editor-tabs {
-      flex-direction: row;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       flex-shrink: 0;
-      gap: 5px;
+      gap: 4px;
       border-right: 0;
       border-bottom: 1px solid #9a7b4740;
-      padding: 2px 2px 10px;
-      overflow-x: auto;
-      margin-bottom: 12px;
+      padding: 4px 4px 8px;
+      margin-bottom: 8px;
     }
     .editor-tabs button {
       min-height: 40px;
-      padding: 7px 9px;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 3px;
       font-size: 0.76rem;
-      flex-shrink: 0;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
-    .editor-tabs :global(img) {
-      width: 18px;
-      height: 18px;
+    .editor-tabs :global(.approved-icon) {
+      display: none;
     }
     .editor-content {
       padding: 0 4px 4px;

@@ -163,6 +163,126 @@ test('na tela de um projeto, a missão entra nele; dá para tirar', async ({
   await expect(again.preview).not.toContainText('no projeto');
 });
 
+async function detailsOfCapture(page: Page) {
+  const { area } = await openCapture(page);
+  const more = area.getByRole('button', { name: /mais detalhes/i });
+  await expect(more).toHaveCount(1);
+  await more.click();
+  const form = page.getByRole('dialog', { name: 'Uma nova missão' });
+  await expect(form).toBeVisible();
+  return form;
+}
+
+test('Mais detalhes e Enter salvam o mesmo dia, horário e duração', async ({
+  page,
+}) => {
+  await open(page);
+  const { field, preview, notice } = await openCapture(page);
+  const text = 'Estudar amanhã às 9h 45min';
+  await field.fill(text);
+  await expect(preview).toContainText('Vai para: Amanhã, 09:00');
+  await field.press('Enter');
+  await expect(notice).toContainText('Estudar');
+  await field.fill(text);
+  const form = await detailsOfCapture(page);
+  await expect(form.getByLabel('O que você quer fazer?')).toHaveValue(
+    'Estudar',
+  );
+  const tabs = form.getByRole('tablist');
+  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  expect(
+    await tabs.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await form.getByRole('tab', { name: 'Planejamento' }).click();
+  await expect(
+    form.getByRole('button', { name: 'Amanhã', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(form.getByLabel('Início desejado')).toHaveValue('09:00');
+  await form.getByRole('tab', { name: 'Acompanhamento' }).click();
+  await expect(form.getByLabel('Duração estimada (minutos)')).toHaveValue('45');
+  await expectFits(page);
+  await form.getByRole('button', { name: 'Criar missão', exact: true }).click();
+  await expect(form).toBeHidden();
+  const saved = {
+    title: 'Estudar',
+    plannedDate: '2026-12-18',
+    plannedTime: '09:00',
+    estimatedMinutes: 45,
+  };
+  expect(await tasks(page)).toMatchObject([saved, saved]);
+});
+
+test('Mais detalhes preserva projeto removido, pendência e início da meta semanal', async ({
+  page,
+}) => {
+  await open(page);
+  await createProject(page, 'Sala');
+  const projectId = Number(/projetos\/(\d+)/.exec(page.url())![1]);
+  const first = await openCapture(page);
+  await first.field.fill('Pagar aluguel todo dia 10');
+  await first.preview.getByLabel('Fica pendente até eu resolver').check();
+  await first.area
+    .getByRole('button', { name: 'Tirar do projeto Sala' })
+    .click();
+  const bill = await detailsOfCapture(page);
+  await bill.getByRole('tab', { name: 'Planejamento' }).click();
+  await expect(bill.getByLabel('Recorrência')).toHaveValue('monthly');
+  await expect(bill.getByLabel('Se eu não fizer no dia')).toHaveValue('keep');
+  await bill.getByRole('button', { name: 'Criar missão', exact: true }).click();
+  await expect(bill).toBeHidden();
+  const second = await openCapture(page);
+  await second.field.fill('Ler amanhã 3x por semana');
+  await expect(second.preview).toContainText('no projeto Sala');
+  const goal = await detailsOfCapture(page);
+  await goal.getByRole('button', { name: 'Criar missão', exact: true }).click();
+  await expect(goal).toBeHidden();
+  expect(await tasks(page)).toMatchObject([
+    {
+      title: 'Pagar aluguel',
+      projectId: null,
+      recurrence: { kind: 'monthly', monthDay: 10, startDate: TODAY },
+      missedPolicy: 'keep',
+    },
+    {
+      title: 'Ler',
+      projectId,
+      plannedDate: null,
+      recurrence: {
+        kind: 'frequency',
+        daysPerWeek: 3,
+        startDate: '2026-12-18',
+      },
+    },
+  ]);
+});
+
+test('Mais detalhes preserva Sem dia, Algum dia e o título literal', async ({
+  page,
+}) => {
+  await open(page, '/missoes?view=semdia');
+  const first = await openCapture(page);
+  await first.field.fill('Ler amanhã 45min');
+  await first.area.getByRole('button', { name: 'Usar só o texto' }).click();
+  const inbox = await detailsOfCapture(page);
+  await inbox
+    .getByRole('button', { name: 'Criar missão', exact: true })
+    .click();
+  await expect(inbox).toBeHidden();
+  const second = await openCapture(page);
+  await second.field.fill('Viajar algum dia');
+  const someday = await detailsOfCapture(page);
+  await someday.getByRole('tab', { name: 'Planejamento' }).click();
+  await expect(someday.getByLabel('Guardar em Algum dia')).toBeChecked();
+  await someday
+    .getByRole('button', { name: 'Criar missão', exact: true })
+    .click();
+  await expect(someday).toBeHidden();
+  expect(await tasks(page)).toMatchObject([
+    { title: 'Ler amanhã 45min', plannedDate: null, estimatedMinutes: null },
+    { title: 'Viajar', plannedDate: null, someday: true },
+  ]);
+});
+
 test('a tecla N abre o campo, não atrapalha a escrita e pode ser desligada', async ({
   page,
 }) => {
@@ -183,6 +303,11 @@ test('a tecla N abre o campo, não atrapalha a escrita e pode ser desligada', as
   await expect(form.getByLabel('O que você quer fazer?')).toHaveValue(
     'Nova nota',
   );
+  // O título transferido ainda não foi salvo. Fechar requer confirmação.
+  await page.keyboard.press('Escape');
+  await form.getByRole('button', { name: 'Descartar', exact: true }).click();
+  await expect(form).toBeHidden();
+  expect(await tasks(page)).toEqual([]);
 
   await page.goto('/config');
   await page.getByRole('checkbox', { name: /Desligar o atalho N/ }).check();

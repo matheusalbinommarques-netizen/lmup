@@ -9,6 +9,7 @@
   import { saveTaskDefinition } from '$services/taskDefinitionService';
   import { dateKey } from '$services/rewardService';
   import {
+    captureDraft,
     dayLabel,
     destinationLabel,
     rolledToNextYear,
@@ -16,6 +17,7 @@
     minutesLabel,
     parseCapture,
     sentence,
+    type CaptureDraft,
     type CaptureFallback,
   } from '$services/capture';
 
@@ -37,7 +39,7 @@
     /** Projeto da tela: a missão entra nele, a menos que a pessoa tire. */
     project?: { id: number; name: string; areaId?: number | null } | null;
     /** Leva o que foi escrito para o formulário completo. */
-    ondetails?: (title: string) => void;
+    ondetails?: (draft: CaptureDraft) => void;
     oncreated?: (id: number, destination: string) => void;
   } = $props();
   const uid = $props.id();
@@ -105,6 +107,11 @@
     }
   }
   const capture = $derived(parseCapture(text, today, target, literal));
+  const explicitDay = $derived(
+    capture.tokens.some((token) =>
+      ['date', 'someday', 'undated'].includes(token.kind),
+    ),
+  );
   const day = $derived(
     capture.destination.kind === 'today' || capture.destination.kind === 'day'
       ? capture.destination.date
@@ -119,12 +126,18 @@
     if (!text) literal = keep = false;
   });
 
+  function details() {
+    if (busy) return;
+    today = dateKey();
+    ondetails?.(captureDraft(capture, within, keep));
+  }
+
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
     today = dateKey();
     // Capturado antes de gravar: o que se digita durante o salvamento fica.
-    const chosen = parseCapture(text, today, target, literal);
+    const chosen = capture;
     const place = within;
     const typed = text;
     if (!chosen.title) {
@@ -136,24 +149,8 @@
     const label = destinationLabel(chosen, today);
     try {
       const id = await saveTaskDefinition({
-        title: chosen.title,
+        ...captureDraft(chosen, place, keep),
         requestId: crypto.randomUUID(),
-        planToday: false,
-        plannedDate: chosen.plannedDate,
-        someday: chosen.someday,
-        plannedTime: chosen.plannedTime,
-        estimatedMinutes: chosen.estimatedMinutes,
-        ...(place
-          ? { projectId: place.id, areaId: place.areaId ?? undefined }
-          : {}),
-        ...(chosen.recurrence
-          ? {
-              recurrence: chosen.recurrence,
-              ...(keep && chosen.recurrence.kind !== 'frequency'
-                ? { missedPolicy: 'keep' as const }
-                : {}),
-            }
-          : {}),
       });
       if (text === typed) text = '';
       literal = false;
@@ -190,8 +187,8 @@
     />
     <DayPicker
       title="a nova missão"
-      text={`${targetLabel} ▾`}
-      label={`${targetLabel}: destino da missão. Trocar`}
+      text={`${explicitDay ? 'Padrão: ' : ''}${targetLabel} ▾`}
+      label={`${targetLabel}: destino da missão sem data escrita. Trocar`}
       onchoose={(value) => choose(value === today ? 'today' : value)}
     >
       {#snippet extra()}<Button variant="quiet" onclick={() => choose('inbox')}
@@ -250,11 +247,6 @@
           type="button"
           class="capture-literal"
           onclick={() => (literal = false)}>Ler datas de novo</button
-        >{/if}{#if ondetails}<button
-          type="button"
-          class="capture-literal"
-          onclick={() => ondetails(capture.title || text.trim())}
-          >Mais detalhes</button
         >{/if}{/if}
   </p>
   {#if error}<p class="capture-error" role="alert">{error}</p>{/if}
@@ -268,6 +260,12 @@
         onclick={undo}>Desfazer</button
       >{/if}
   </div>
+  {#if ondetails}<button
+      type="button"
+      class="capture-literal more"
+      disabled={busy}
+      onclick={details}>Mais detalhes</button
+    >{/if}
 </form>
 
 <style>
@@ -360,6 +358,14 @@
   .capture-literal:focus-visible {
     outline: 2px solid var(--lmu-focus, #b8e5dc);
     outline-offset: 2px;
+  }
+  .more {
+    justify-self: start;
+    min-height: 44px;
+    padding-inline: 0;
+    color: var(--lmu-text, #eee9db);
+    font-size: 0.875rem;
+    text-underline-offset: 4px;
   }
   .capture-error {
     margin: 0;
