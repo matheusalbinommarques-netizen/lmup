@@ -46,7 +46,7 @@ describe('lembrete opcional de backup', () => {
     ).toBe(false);
   });
 
-  it.each(['tasks', 'projects', 'events'] as const)(
+  it.each(['tasks', 'projects', 'objectives', 'events'] as const)(
     'reconhece conteúdo em %s',
     (key) => {
       expect(

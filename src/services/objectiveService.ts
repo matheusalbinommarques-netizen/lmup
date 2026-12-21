@@ -1,6 +1,7 @@
 // Serviço de objetivos (release N, §8.2). Toda gravação valida as referências
 // na mesma transação, compara a revisão esperada (outra aba) e registra o
 // requestId em productivityAudit (duplo clique não duplica).
+import { objectiveReceipt } from './objectiveReceipts';
 import { db } from './db';
 import { calendarDate } from './calendar';
 import {
@@ -109,17 +110,33 @@ async function audit(
   requestId: string | undefined,
   entityId: string,
   action: string,
-  before: unknown,
-  after: unknown,
+  reviewId?: string,
 ) {
   await db.productivityAudit.add({
     id: requestId ? `objective:${requestId}` : crypto.randomUUID(),
     entityId,
     action,
     recordedAt: new Date().toISOString(),
-    before,
-    after,
+    before: null,
+    after: reviewId ? { id: reviewId } : null,
   });
+}
+
+// Em uma exclusão explícita, reduza também os recibos de versões antigas
+// deste objetivo. A operação faz parte da mesma transação da exclusão.
+async function minimizeReceipts(objectiveId: string) {
+  const entries = await db.productivityAudit
+    .where('entityId')
+    .equals(objectiveId)
+    .toArray();
+  const receipts = entries
+    .filter(
+      (entry) =>
+        typeof entry.action === 'string' &&
+        entry.action.startsWith('objective-'),
+    )
+    .map(objectiveReceipt);
+  if (receipts.length) await db.productivityAudit.bulkPut(receipts);
 }
 
 export async function saveObjective(
@@ -161,7 +178,7 @@ export async function saveObjective(
         updatedAt: now,
       };
       await db.objectives.put(next);
-      await audit(options.requestId, next.id, 'objective-edit', current, next);
+      await audit(options.requestId, next.id, 'objective-edit');
       return next.id;
     }
     await requireArea(fields.areaId);
@@ -176,7 +193,7 @@ export async function saveObjective(
       updatedAt: now,
     };
     await db.objectives.add(row);
-    await audit(options.requestId, row.id, 'objective-create', null, row);
+    await audit(options.requestId, row.id, 'objective-create');
     return row.id;
   });
 }
@@ -219,7 +236,7 @@ export async function setObjectiveStatus(
       updatedAt: now,
     };
     await db.objectives.put(next);
-    await audit(requestId, id, 'objective-status', current, next);
+    await audit(requestId, id, 'objective-status');
   });
 }
 
@@ -245,13 +262,8 @@ export async function deleteObjective(
     await db.objectiveLinks.bulkDelete(links.map((row) => row.id));
     await db.objectiveReviews.bulkDelete(reviews.map((row) => row.id));
     await db.objectives.delete(id);
-    await audit(
-      requestId,
-      id,
-      'objective-delete',
-      { objective: current, links, reviews },
-      null,
-    );
+    await minimizeReceipts(id);
+    await audit(requestId, id, 'objective-delete');
   });
 }
 
@@ -309,13 +321,7 @@ export async function linkObjective(
       createdAt: new Date().toISOString(),
     };
     await db.objectiveLinks.add(link);
-    await audit(
-      requestId,
-      objectiveId,
-      'objective-link',
-      existing ?? null,
-      link,
-    );
+    await audit(requestId, objectiveId, 'objective-link');
   });
 }
 
@@ -332,13 +338,7 @@ export async function unlinkObjective(
       .first();
     if (!existing) return;
     await db.objectiveLinks.delete(existing.id);
-    await audit(
-      requestId,
-      existing.objectiveId,
-      'objective-unlink',
-      existing,
-      null,
-    );
+    await audit(requestId, existing.objectiveId, 'objective-unlink');
   });
 }
 
@@ -396,7 +396,16 @@ export async function addObjectiveReview(
 ): Promise<string> {
   return db.transaction('rw', tables(), async () => {
     const prior = await priorRequest(requestId);
-    if (prior) return (prior.after as ObjectiveReview).id;
+    if (prior) {
+      const reviewId = (prior.after as { id?: string } | null)?.id;
+      if (
+        prior.action !== 'objective-review' ||
+        prior.entityId !== objectiveId ||
+        !reviewId
+      )
+        throw new Error('Este pedido já foi usado em outra ação.');
+      return reviewId;
+    }
     const objective = await db.objectives.get(objectiveId);
     if (!objective || objective.status === 'arquivado')
       throw new Error('O objetivo não está disponível para avaliação.');
@@ -408,7 +417,7 @@ export async function addObjectiveReview(
       revision: 1,
     };
     await db.objectiveReviews.add(row);
-    await audit(requestId, objectiveId, 'objective-review', null, row);
+    await audit(requestId, objectiveId, 'objective-review', row.id);
     return row.id;
   });
 }
@@ -433,13 +442,7 @@ export async function updateObjectiveReview(
       revision: current.revision + 1,
     };
     await db.objectiveReviews.put(next);
-    await audit(
-      requestId,
-      current.objectiveId,
-      'objective-review-edit',
-      current,
-      next,
-    );
+    await audit(requestId, current.objectiveId, 'objective-review-edit');
   });
 }
 
@@ -455,13 +458,8 @@ export async function deleteObjectiveReview(
     if (current.revision !== expectedRevision)
       throw new Error('A avaliação mudou em outra aba. Reabra para comparar.');
     await db.objectiveReviews.delete(id);
-    await audit(
-      requestId,
-      current.objectiveId,
-      'objective-review-delete',
-      current,
-      null,
-    );
+    await minimizeReceipts(current.objectiveId);
+    await audit(requestId, current.objectiveId, 'objective-review-delete');
   });
 }
 

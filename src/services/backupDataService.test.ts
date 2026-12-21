@@ -237,3 +237,44 @@ describe('backup e recuperação', () => {
     expect(await db.companions.count()).toBe(4);
   });
 });
+
+it.each(['discreta', 'desligada', 'completa'] as const)(
+  'reinício preserva camada %s, horários, disponibilidade e lembretes sem carrear o histórico',
+  async (gameLayer) => {
+    await populated();
+    const prefs = {
+      gameLayer,
+      dayHours: { start: '08:00', end: '17:00' },
+      dayCapacity: {
+        week: { '1': 120 },
+        dates: { '2026-12-21': 0 },
+        reserve: 10,
+      },
+      weeklyReview: { version: 1, reviews: [], sundays: true },
+      strategicReview: {
+        version: 1,
+        cadence: 'month',
+        cadenceSince: '2026-10-01',
+        notes: [],
+      },
+    } as const;
+    await db.profile.update(1, {
+      ...prefs,
+      weeklyReview: { ...prefs.weeklyReview, reviews: [] },
+      strategicReview: { ...prefs.strategicReview, notes: [] },
+    });
+    const original = await createJourneyBackup();
+    await resetJourney();
+    expect(await db.profile.get(1)).toMatchObject({
+      ...prefs,
+      totalXpEarned: 0,
+    });
+    expect(
+      validateBackup(await createJourneyBackup()).data.profile,
+    ).toMatchObject(prefs);
+    const previous = await latestRecoveryBackup();
+    expect(previous?.data).toEqual(original.data);
+    await restoreJourneyBackup(previous);
+    expect((await createJourneyBackup()).data).toEqual(original.data);
+  },
+);

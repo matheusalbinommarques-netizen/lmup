@@ -128,7 +128,7 @@ test('copia para a pasta, substitui o arquivo e a cópia restaura a jornada', as
   expect(first.names).toEqual(['lmup-backup.json']);
   expect(first.text).toContain('Missão guardada na pasta');
 
-  // Uma segunda cópia substitui a primeira: continua um arquivo só.
+  // Uma segunda cópia idêntica não gasta uma geração.
   await section.getByRole('button', { name: 'Copiar agora' }).click();
   await expectCopied(page, section, 'Cópia gravada na pasta.');
   expect((await readCopy(page)).names).toEqual(['lmup-backup.json']);
@@ -161,11 +161,136 @@ test('copia para a pasta, substitui o arquivo e a cópia restaura a jornada', as
     page.getByText('Missão guardada na pasta').first(),
   ).toBeVisible();
 
-  // Desligar esquece a pasta, mas não apaga o arquivo já gravado.
+  // Uma alteração real guarda o último conteúdo válido em outro arquivo.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('LevelMeUpDB');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const tx = request.result.transaction('tasks', 'readwrite');
+          tx.objectStore('tasks').delete(940);
+          tx.oncomplete = () => {
+            request.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
   await page.goto('/config');
+  await section.getByRole('button', { name: 'Copiar agora' }).click();
+  await expectCopied(page, section, 'Cópia gravada na pasta.');
+  const current = await readCopy(page);
+  expect(current.text).not.toContain('Missão guardada na pasta');
+  expect(current.names.sort()).toEqual([
+    'lmup-backup-anterior.json',
+    'lmup-backup.json',
+  ]);
+  const previous = await page.evaluate(async () => {
+    const dir = await (
+      await navigator.storage.getDirectory()
+    ).getDirectoryHandle('pasta-de-backup');
+    return (
+      await (await dir.getFileHandle('lmup-backup-anterior.json')).getFile()
+    ).text();
+  });
+  expect(previous).toBe(copy.text);
+  // Desligar esquece a pasta sem remover nenhum dos arquivos.
   await section.getByRole('button', { name: 'Desligar' }).click();
   await expect(
     section.getByRole('button', { name: 'Escolher pasta' }),
   ).toBeVisible();
+  expect((await readCopy(page)).names.sort()).toEqual(current.names);
+});
+
+test('falha automática é visível e não avança o lembrete nem sobrescreve arquivo inválido', async ({
+  page,
+}) => {
+  await page.goto('/config');
+  const section = page.getByRole('region', {
+    name: 'Cópia automática em pasta',
+  });
+  await page.evaluate(async () => {
+    await navigator.storage.getDirectory();
+  });
+  await section.getByRole('button', { name: 'Escolher pasta' }).click();
+  await expectCopied(
+    page,
+    section,
+    'Pasta escolhida e primeira cópia gravada.',
+  );
+  const before = await page.evaluate(async () => {
+    const dir = await (
+      await navigator.storage.getDirectory()
+    ).getDirectoryHandle('pasta-de-backup');
+    const writable = await (
+      await dir.getFileHandle('lmup-backup.json')
+    ).createWritable();
+    await writable.write('conteúdo externo');
+    await writable.close();
+    localStorage.removeItem('lmup:folder-backup-last');
+    return localStorage.getItem('lmup:last-export');
+  });
+  await page.goto('/');
+  await expect(
+    page.getByRole('link', { name: 'Conferir dados e cópias' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Conferir dados e cópias' }).click();
+  await expect(section).toContainText('A cópia automática falhou');
+  expect((await readCopy(page)).text).toBe('conteúdo externo');
+  expect(
+    await page.evaluate(() => localStorage.getItem('lmup:last-export')),
+  ).toBe(before);
+  await section.getByRole('button', { name: 'Desligar' }).click();
+  await expect(section).not.toContainText('A cópia automática falhou');
+});
+
+test('abortar a transação após o sucesso do put da pasta preserva as datas e não confirma a configuração', async ({
+  page,
+}) => {
+  await page.goto('/config');
+  const section = page.getByRole('region', {
+    name: 'Cópia automática em pasta',
+  });
+  const choose = section.getByRole('button', { name: 'Escolher pasta' });
+  await expect(choose).toBeVisible();
+  const before = ['2026-10-01T09:00:00.000Z', '2026-10-02T09:00:00.000Z'];
+  await page.evaluate(async ([folder, exported]) => {
+    await navigator.storage.getDirectory();
+    localStorage.setItem('lmup:folder-backup-last', folder);
+    localStorage.setItem('lmup:last-export', exported);
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args);
+      const tx = this.transaction;
+      if (
+        tx.db.name === 'LevelMeUpFolderBackup' &&
+        this.name === 'handles' &&
+        args[1] === 'folder'
+      ) {
+        request.addEventListener('success', () => {
+          sessionStorage.setItem('pasta-put', 'sucesso');
+          tx.abort();
+        });
+      }
+      return request;
+    };
+  }, before);
+  await choose.click();
+  await expect(section.getByRole('alert')).toContainText(
+    'A cópia foi gravada, mas o navegador não guardou a nova pasta.',
+  );
+  await expect(section.getByRole('status')).toHaveCount(0);
+  await expect(choose).toBeEnabled();
   expect((await readCopy(page)).names).toEqual(['lmup-backup.json']);
+  expect(
+    await page.evaluate(() => [
+      sessionStorage.getItem('pasta-put'),
+      localStorage.getItem('lmup:folder-backup-last'),
+      localStorage.getItem('lmup:last-export'),
+    ]),
+  ).toEqual(['sucesso', ...before]);
+  await page.reload();
+  await expect(choose).toBeVisible();
 });

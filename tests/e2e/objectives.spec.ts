@@ -87,6 +87,32 @@ test('objetivo só com nome, projeto criado já vinculado, avaliação e caminho
       adjustment: 'Um cômodo por fim de semana',
     }),
   ]);
+
+  // O aviso deve aparecer antes do download e descrever a cópia confirmada.
+  await page.getByText('Voltar para a versão anterior do app').click();
+  const previous = page.getByRole('button', {
+    name: 'Exportar dados atuais para a versão anterior',
+  });
+  const prompt = page.getByRole('dialog', {
+    name: 'Exportar no formato anterior?',
+  });
+  const downloads: string[] = [];
+  page.on('download', (file) => downloads.push(file.suggestedFilename()));
+  await previous.click();
+  await expect(prompt).toContainText('1 objetivo, 1 vínculo e 1 avaliação');
+  await prompt.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(prompt).toBeHidden();
+  await previous.click();
+  await expect(prompt).toBeVisible();
+  expect(downloads).toEqual([]);
+  const downloading = page.waitForEvent('download');
+  await prompt.getByRole('button', { name: 'Baixar formato 4' }).click();
+  const old = await readFile((await (await downloading).path())!, 'utf8');
+  expect(JSON.parse(old).meta.formatVersion).toBe(4);
+  expect(old).not.toContain('Um cômodo por fim de semana');
+  expect(old).not.toContain('Organizar a casa');
+  expect(old).toContain('Destralhar o quarto');
+  expect((await exportBackup(page)).data.objectives).toHaveLength(1);
 });
 
 async function captureMission(page: Page, title: string) {

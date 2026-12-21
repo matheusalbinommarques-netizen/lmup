@@ -2,8 +2,11 @@
   import { page } from '$app/state';
   import { identity } from '$lib/content/experience';
   import type { Snippet } from 'svelte';
-  import { onMount } from 'svelte';
-  import { runAutomaticFolderBackup } from '$services/folderBackup';
+  import {
+    FOLDER_BACKUP_EVENT,
+    folderBackupFailed,
+    runAutomaticFolderBackup,
+  } from '$services/folderBackup';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import '$lib/rpg-theme.css';
   import './visual.css';
@@ -32,8 +35,14 @@
     ready?: boolean;
     children: Snippet;
   } = $props();
-  // A15: silent copy to the chosen folder; it never blocks or warns here.
-  onMount(() => {
+  // Só iniciar a cópia depois de abrir e validar a jornada.
+  let folderFailed = $state(false);
+  $effect(() => {
+    if (!ready) return;
+    const refresh = () => (folderFailed = folderBackupFailed());
+    refresh();
+    window.addEventListener(FOLDER_BACKUP_EVENT, refresh);
+    window.addEventListener('storage', refresh);
     void runAutomaticFolderBackup();
     const timer = setInterval(
       () => void runAutomaticFolderBackup(),
@@ -47,6 +56,8 @@
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener(FOLDER_BACKUP_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
     };
   });
   const groups = $derived(destinationGroups($gameLayer));
@@ -162,6 +173,12 @@
     </header>
     {#if capture}<CaptureBar bind:sheet={adding} />{/if}
     <main id="journey-main" tabindex="-1">
+      {#if ready && folderFailed && path !== '/config'}
+        <p class="journey-banner" role="status">
+          Falha na cópia automática.
+          <a href="/config#backup">Conferir dados e cópias</a>
+        </p>
+      {/if}
       {#if gameOff}<section class="journey-game-off rpg-frame">
           <h1>A camada de jogo está desligada</h1>
           <p>

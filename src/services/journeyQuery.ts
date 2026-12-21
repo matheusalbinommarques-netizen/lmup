@@ -26,6 +26,7 @@ export async function readJourneySnapshot() {
     const owned = await db.ownedShopItems.toArray();
     const inventory = await db.inventory.toArray();
     const projects = await db.projects.toArray();
+    const objectiveCount = await db.objectives.count();
     const logs = await db.xpLogs.toArray();
     const executionRecords = await db.executionRecords.toArray();
     const sessions = await db.savedMissionSessions.toArray();
@@ -73,6 +74,7 @@ export async function readJourneySnapshot() {
       areas,
       routines,
       projects,
+      objectiveCount,
       events,
       logs,
       occurrences,

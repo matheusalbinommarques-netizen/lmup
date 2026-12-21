@@ -646,8 +646,10 @@
 
   <Dialog bind:open={confirmDelete} title="Excluir este objetivo?">
     <p>
-      “{objective.name}” e suas avaliações serão apagados deste navegador.
-      Projetos, rotinas e missões vinculados continuam como estão.
+      “{objective.name}” e suas avaliações sairão da jornada atual. Cópias e
+      recuperações anteriores podem manter esses dados e trazê-los de volta se
+      forem importadas. Projetos, rotinas e missões vinculados continuam como
+      estão.
     </p>
     <footer>
       <Button variant="quiet" onclick={() => (confirmDelete = false)}

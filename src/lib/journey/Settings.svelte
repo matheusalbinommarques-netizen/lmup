@@ -4,6 +4,8 @@
   import { countLabel } from '$lib/plural';
   import UpdateCenter from './UpdateCenter.svelte';
   import BackupReminder from './BackupReminder.svelte';
+  import { downloadRawDatabase } from '$services/rawExport';
+  import { BACKUP_MIB } from '$services/backupFile';
   import FolderBackup from './FolderBackup.svelte';
   import { hasBackupContent } from '$services/backupReminder';
   import { onMount } from 'svelte';
@@ -22,6 +24,7 @@
     exportRecoveryData,
     exportPreMigrationData,
     exportForPreviousVersion,
+    preparePreviousVersion,
     prepareBackup,
   } from '$services/backupService';
   import {
@@ -201,6 +204,43 @@
       busy = false;
     }
   }
+  async function rescue() {
+    if (busy) return;
+    busy = true;
+    error = notice = '';
+    try {
+      notice = await downloadRawDatabase();
+    } catch (cause) {
+      error =
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível gerar a cópia bruta.';
+    } finally {
+      busy = false;
+    }
+  }
+  let previous = $state.raw<Awaited<
+    ReturnType<typeof preparePreviousVersion>
+  > | null>(null);
+  let previousOpen = $state(false);
+  $effect(() => {
+    if (!previousOpen) previous = null;
+  });
+  function confirmPrevious() {
+    if (!previous) return;
+    try {
+      exportForPreviousVersion(previous.backup);
+      notice =
+        'Arquivo para a versão anterior gerado. Guarde também um backup normal.';
+    } catch (cause) {
+      error =
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível gerar a cópia.';
+    } finally {
+      previousOpen = false;
+    }
+  }
   // Voltar à versão anterior (schema 6): dois arquivos com papéis diferentes.
   async function exportPrevious(kind: 'before' | 'current') {
     if (busy) return;
@@ -213,15 +253,8 @@
         notice =
           'Cópia de antes da atualização gerada. Ela não tem o que foi feito depois.';
       } else {
-        const omitted = await exportForPreviousVersion();
-        const left = omitted.objectives + omitted.reviews + omitted.recurrences;
-        notice = left
-          ? `Arquivo para a versão anterior gerado. Ficaram de fora ${omitted.objectives} objetivo(s), ${omitted.links} vínculo(s) e ${omitted.reviews} avaliação(ões)${
-              omitted.recurrences
-                ? `; ${omitted.recurrences} missão(ões) com repetição mensal, por intervalo ou meta semanal vão pausadas`
-                : ''
-            }: guarde também um backup normal.`
-          : 'Arquivo para a versão anterior gerado.';
+        previous = await preparePreviousVersion();
+        previousOpen = true;
       }
     } catch (cause) {
       error =
@@ -505,8 +538,8 @@
           locais de recuperação.
         </p>
         <p>
-          O arquivo pode conter nome, notas, missões, {$gameLayer ===
-          'desligada'
+          O backup atual admite até {BACKUP_MIB} MiB. O arquivo pode conter nome,
+          notas, missões, {$gameLayer === 'desligada'
             ? 'projetos e o que é do jogo'
             : 'compras e cuidados dos companheiros'}. Guarde uma cópia externa
           em local de sua confiança. Preferências de leitura pertencem a este
@@ -519,13 +552,24 @@
               : 'Proteção contra limpeza automática: não concedida. Mantenha backups externos.'}
           </p>{/if}
       </details>
+      <details class="lmu-fold">
+        <summary>Resgatar uma cópia bruta</summary>
+        <p>
+          Use se a exportação normal falhar. Inclui todas as tabelas e
+          recuperações locais, mesmo com dados antigos ou excluídos. Não passa
+          por validação e pode não ser importável. Guarde o arquivo em local
+          privado e preserve os dados deste navegador.
+        </p>
+        <Button size="s" variant="secondary" disabled={busy} onclick={rescue}
+          >Baixar cópia bruta</Button
+        >
+      </details>
       <details class="settings-previous lmu-fold">
         <summary>Voltar para a versão anterior do app</summary>
         <p>
-          A versão anterior continua abrindo os dados deste navegador, mas não
-          mostra objetivos nem importa o backup normal (formato 5). Para levar
-          seus dados para ela em outro lugar, ou para recomeçar dela, use um
-          destes arquivos, gerados aqui:
+          Versões que leem apenas o formato 4 não importam o backup normal
+          (formato 5). Para transferir os dados, use um dos arquivos abaixo em
+          outro navegador. Não abra o banco atual com uma versão antiga.
         </p>
         <ul>
           <li>
@@ -534,9 +578,10 @@
             foi feito depois.
           </li>
           <li>
-            <strong>Dados atuais para a versão anterior:</strong> tudo o que existe
-            hoje, menos objetivos, vínculos e avaliações, que não cabem no formato
-            antigo. Guarde também um backup normal para não perdê-los.
+            <strong>Dados atuais para a versão anterior:</strong> ficam de fora objetivos,
+            vínculos e avaliações. Repetições mensais, por intervalo, com meta semanal
+            ou data de término seguem pausadas, sem regra. Guarde também um backup
+            normal.
           </li>
         </ul>
         <div class="settings-previous-actions">
@@ -567,7 +612,9 @@
             Remove missões, projetos, histórico{$gameLayer === 'desligada'
               ? ' e o que é do jogo'
               : ', itens e evolução dos companheiros'}. Nome, avatar e as
-            preferências deste navegador permanecem.
+            preferências de leitura, jogo, horários, disponibilidade e lembretes
+            permanecem. Objetivos, avaliações e notas de revisão saem da
+            jornada.
           </p>
         </div>
         <Button
@@ -610,6 +657,32 @@
     </section>
   </div>
 </div>
+<Dialog bind:open={previousOpen} title="Exportar no formato anterior?">
+  {#if previous}
+    {@const omitted = previous.omitted}
+    <div class="collection-confirm">
+      <p>
+        Ficam de fora {countLabel(omitted.objectives, 'objetivo', 'objetivos')}, {countLabel(
+          omitted.links,
+          'vínculo',
+          'vínculos',
+        )} e {countLabel(omitted.reviews, 'avaliação', 'avaliações')}.
+      </p>
+      <p>
+        Missões pausadas e sem a regra de repetição nesta cópia: {omitted.recurrences}.
+        O histórico permanece.
+      </p>
+      <p>
+        Guarde também um backup normal. Seus dados neste navegador não mudam.
+      </p>
+      <footer>
+        <Button variant="quiet" onclick={() => (previousOpen = false)}
+          >Cancelar</Button
+        ><Button onclick={confirmPrevious}>Baixar formato 4</Button>
+      </footer>
+    </div>
+  {/if}
+</Dialog>
 <Dialog bind:open={importOpen} title="Importar este backup?" dismissible={!busy}
   >{#if prepared}<div class="collection-confirm">
       <p>Jornada de <strong>{prepared.summary.name}</strong>.</p>
@@ -659,8 +732,10 @@
 <Dialog bind:open={resetOpen} title="Reiniciar a jornada?" dismissible={!busy}
   ><div class="collection-confirm">
     <p>
-      Nome, avatar e preferências serão preservados. O restante da jornada será
-      reiniciado, incluindo projetos, itens e companheiros.
+      Nome, avatar, camada de jogo, horários, disponibilidade, lembretes de
+      revisão e preferências de leitura serão preservados. O restante da jornada
+      será reiniciado, incluindo objetivos, avaliações, notas, projetos, itens e
+      companheiros.
     </p>
     <p class="lmu-hint">
       Uma recuperação local será guardada. Ela também desaparece se os dados do
@@ -692,6 +767,8 @@
 <style>
   .history {
     color: #d6e2db;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .settings {
     display: grid;

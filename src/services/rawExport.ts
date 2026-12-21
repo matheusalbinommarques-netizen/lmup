@@ -1,4 +1,6 @@
 import { db } from './db';
+import { BACKUP_LIMIT } from './backupDataService';
+import { BACKUP_MIB } from './backupFile';
 
 /**
  * Cópia bruta de todas as tabelas locais, sem validação nem conversão
@@ -31,7 +33,7 @@ export async function exportRawDatabase(now = new Date()): Promise<RawExport> {
 /** Baixa a cópia bruta como arquivo JSON. */
 export async function downloadRawDatabase(now = new Date()) {
   const copy = await exportRawDatabase(now);
-  const blob = new Blob([JSON.stringify(copy, null, 2)], {
+  const blob = new Blob([JSON.stringify(copy)], {
     type: 'application/json',
   });
   const url = URL.createObjectURL(blob);
@@ -43,4 +45,7 @@ export async function downloadRawDatabase(now = new Date()) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return blob.size > BACKUP_LIMIT
+    ? `Download de resgate iniciado. Este arquivo supera ${BACKUP_MIB} MiB e não pode ser importado diretamente. Preserve o arquivo e os dados deste navegador.`
+    : 'Download de resgate iniciado. Confira o arquivo. Ele contém os registros sem validação e pode não ser importável.';
 }
