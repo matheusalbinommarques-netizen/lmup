@@ -4,7 +4,9 @@ Aplicativo pessoal para organizar missões e projetos, acompanhar progresso e ev
 
 O produto está sendo evoluído por etapas. A base reproduzível está descrita em [E1](docs/E1-base-reproduzivel.md), os contratos de progresso e recuperação em [E2](docs/E2-progresso-confiavel.md), a jornada diária com dados reais em [E4](docs/E4-jornada-real.md), projetos, revisões e esforço em [E5](docs/E5-projetos-revisoes.md), Refúgio, companheiros e coleção em [E6](docs/E6-refugio-colecao.md), e histórico, conforto global e backup em [E7](docs/E7-progresso-configuracoes.md).
 
-O aplicativo abre em Hoje, com Missões, Projetos e Refúgio na navegação principal. Criação rápida, passos, notas, pausa, retomada, conclusão e desfazimento usam os dados reais do navegador. O organizador anterior está em `/arquivo/missoes`; o antigo início, com perfil e equipamentos, em `/perfil`. Projetos têm objetivo e etapas; revisões têm sessões e histórico em `/revisoes`. O esforço escolhido define o XP base, independentemente da quantidade de passos. O Refúgio reúne ambiente, companheiros, coleção, loja e conquistas. Compra e cuidado têm prévia e confirmação; equipamentos são exclusivos por espaço. Meu progresso (`/progresso`) separa missões, revisões, bônus, estornos, compras e cuidados pelos registros reais. Configurações (`/config`) aplica conforto global e reúne backup, recuperação e reinício com confirmação. As demais funções continuam acessíveis por Perfil e mais.
+O aplicativo abre em **Hoje**. **Semana** mostra a agenda. **Planejar** reúne Missões, Rotinas, Projetos e Objetivos. **Evolução** dá acesso a Resumo, Roda da Vida e Indicadores. A camada de jogo começa em **Discreta** nos perfis novos. **Jornada** reúne Herói, Acampamento, Mundo e Loja. Em **Configurações** (`/config`) ficam as preferências, o backup, a recuperação e o reinício.
+
+Na captura rápida, **Mais detalhes** leva o planejamento da prévia ao formulário completo. Em Hoje, desfazer uma conclusão usa o recibo da ocorrência escolhida, inclusive quando duas datas da mesma missão foram concluídas no mesmo dia. Ganhos futuros compensam o estorno. Veja o [guia da Beta](docs/GUIA-DA-BETA.md) para os atalhos e cuidados com os dados.
 
 O sistema visual e o piloto original estão em [E3](docs/E3-sistema-visual.md). `/laboratorio` e `/laboratorio?view=componentes` continuam sendo prévias com dados de exemplo em memória; não substituem a jornada real e não abrem o banco pessoal.
 
@@ -14,11 +16,11 @@ O organizador de [Missões e Organização Pessoal 1.0](docs/MISSOES-ORGANIZACAO
 
 A [evolução de missões e produtividade](docs/MISSOES-PRODUTIVIDADE.md) acrescenta agenda diária/semanal, rotinas com horários, progresso proporcional, recuperação de ocorrências e sessões salvas. Correções geram débitos compensados com ganhos futuros, preservando níveis, investimentos e prêmios de estágio já alcançados.
 
-O app instalado pelo Chrome recebe versões pela [sincronização isolada com o GitHub](docs/SINCRONIZACAO-GITHUB.md). O desenvolvimento ocorre em branches próprias e as alterações aprovadas entram por Pull Request na `main`. Uma tarefa local acompanha a `main`, valida e publica sem alterar a pasta de desenvolvimento. A origem e os dados locais são preservados.
+O app instalado pelo Chrome recebe versões pela [sincronização isolada com o GitHub](docs/SINCRONIZACAO-GITHUB.md). O desenvolvimento ocorre em branches próprias e as alterações aprovadas entram por Pull Request na `main`. O sincronizador acompanha a `main` e só compila e publica a revisão autorizada pelo autor. Confira a situação do trabalho local e da versão instalada em [Estado atual](docs/ESTADO.md).
 
 ## Requisitos e instalação
 
-Node.js 22.12+ ou 24.x. O desenvolvimento local desta entrega foi verificado com Node 24 e npm 11. A integração contínua está configurada para Node 22/24.
+Use Node.js 22.x a partir de 22.17.0 ou 24.x, conforme `package.json`. A integração contínua usa as séries 22 e 24.
 
 ```sh
 npm ci
@@ -29,10 +31,10 @@ Usar o lockfile versionado. `npm ci` executa a preparação do Husky para os hoo
 ## Desenvolvimento
 
 ```sh
-npm run dev -- --host 127.0.0.1 --port 5175 --strictPort
+npm run dev -- --host 127.0.0.1 --port 5180 --strictPort
 ```
 
-Abrir `http://127.0.0.1:5175` para desenvolvimento. A instância acompanhada pelo usuário serve o build de produção em `http://127.0.0.1:5174`; não use Vite nessa origem depois de ativar o cache PWA. Manter a origem estável para cada finalidade: navegador, protocolo, host e porta definem onde os dados locais são armazenados.
+Abra `http://127.0.0.1:5180` para desenvolvimento. Reserve uma porta livre a partir de 5180 por prévia. A instância do usuário serve o build de produção em `http://127.0.0.1:5174`. Nunca use essa origem para desenvolvimento ou testes. O perfil do navegador, o protocolo, o host e a porta determinam o espaço de dados locais.
 
 Antes de trocar de navegador, origem ou computador, exporte um backup pelo aplicativo. O LMU atual não sincroniza os dados com a nuvem. Não use o perfil pessoal do navegador nos testes automatizados.
 
@@ -79,7 +81,7 @@ Os testes verificam as rotas principais, projetos com etapas, criação/edição
 
 ```sh
 npm run build
-npm run preview -- --host 127.0.0.1 --port 4174 --strictPort
+npm run preview -- --host 127.0.0.1 --port 5181 --strictPort
 ```
 
 A saída está em `build/`. As rotas fixas têm shell pré-renderizado. Projetos são criados no navegador; seus IDs não existem durante o build. O host precisa servir `200.html` para caminhos que não correspondem a arquivos, preservando a URL solicitada.
@@ -104,9 +106,11 @@ JavaScript é necessário para acessar o progresso local. `npm run preview` é p
 
 ## Dados e segurança
 
-O banco atual se chama `LevelMeUpDB`, versão 6. Migrações aditivas preservam os dados v4/v5 e guardam cópias locais de recuperação. O backup formato 4 inclui ocorrências, planejamento, execuções e auditoria; formatos anteriores continuam aceitos. Conclusões anteriores sem evento não permitem correção econômica exata. Importações são validadas antes da substituição e guardam o estado anterior. Reiniciar limpa toda a jornada e preserva somente nome e avatar. Configurações permite exportar a recuperação mais recente. Depois de abrir v6, não voltar a um aplicativo que conheça somente v5; consultar os cuidados de publicação na documentação de produtividade.
+O banco `LevelMeUpDB` usa o **schema 7**. O backup normal usa o **formato 5**, com objetivos, vínculos e avaliações. O leitor aceita os formatos 1 a 5. A importação e a exportação normal admitem até **64 MiB** por arquivo JSON. A exportação para o aplicativo anterior (schema 6, formato 4) tem limite de **25 MiB** e perde informações. Use outro navegador para essa versão. Nunca abra o banco atualizado com código antigo.
 
-As cinco recuperações recentes e a cópia da migração ficam no próprio navegador. Apagar dados do site remove essas cópias; exporte um backup externo. Exportações podem conter nomes, notas e histórico pessoal; mantenha seus backups em local confiável.
+Em **Configurações → Dados e cópias**, a importação validada e o reinício guardam o estado anterior antes de substituir a jornada. O navegador mantém até cinco recuperações recentes, além das cópias de migração. Reiniciar preserva nome, avatar, camada de jogo, horários, disponibilidade, lembretes de revisão e preferências de leitura. Os registros de exclusão definitiva de missões pessoais também são preservados.
+
+Em navegadores compatíveis, a cópia automática em pasta mantém `lmup-backup.json` e, quando os dados mudam, `lmup-backup-anterior.json`. Se a exportação normal falhar, a cópia bruta permite resgatar os registros sem validar o conteúdo. Ela pode conter dados excluídos e não há garantia de que seja importável. Consulte o [guia de recuperação](docs/GUIA-DA-BETA.md#preservar-a-jornada) antes de trocar de versão, reiniciar ou apagar dados do site.
 
 Os avisos de dependências restantes e seu alcance estão documentados em [E1](docs/E1-base-reproduzivel.md). A política da auditoria da CI e as exceções temporárias vigentes estão em [AUDITORIA-SEGURANCA](docs/AUDITORIA-SEGURANCA.md). Não use `npm audit fix --force` sem revisar as migrações propostas e repetir as verificações pertinentes.
 
@@ -130,7 +134,7 @@ A [rodada de Perfil e equipamentos](docs/E9-perfil-integrado.md) substitui a Tav
 
 ## Marcos do Refúgio
 
-A [rodada de marcos e paisagens](docs/E9-refugio-marcos.md) separa ambiente alcançado de prêmio recebido, mantém recibos de estorno e permite explorar prévias sem alterar a jornada. `/santuario` continua como acesso ao mesmo Refúgio. Importações incoerentes entre recibos de marco e contador de prêmio são recusadas antes da substituição dos dados.
+A [rodada de marcos e paisagens](docs/E9-refugio-marcos.md) separa ambiente alcançado de prêmio recebido, mantém recibos de estorno e permite explorar prévias sem alterar a jornada. Os antigos endereços `/santuario` e `/refugio` redirecionam para `/acampamento`. Importações incoerentes entre recibos de marco e contador de prêmio são recusadas antes da substituição dos dados.
 
 Veja também [os cuidados e prévias dos companheiros](docs/E9-companheiros-cuidados.md).
 

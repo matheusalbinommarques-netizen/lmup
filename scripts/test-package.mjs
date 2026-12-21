@@ -15,6 +15,11 @@ const directory = resolve(output),
 if (inside.startsWith('..') || isAbsolute(inside) || !inside)
   throw Error('Pacote de teste fora da pasta dist.');
 await verifyPackage(directory);
+assert.deepEqual(
+  await readFile(join(directory, 'LUCIDE-LICENSE.txt')),
+  await readFile(join(project, 'src/lib/content/LUCIDE-LICENSE.txt')),
+  'O pacote deve preservar o aviso de licença dos ícones Lucide.',
+);
 const guide = join(directory, 'COMO-USAR.md'),
   manifest = join(directory, 'integrity.json'),
   extra = join(directory, 'ARQUIVO-EXTRA-TESTE.txt');
@@ -46,5 +51,5 @@ try {
 }
 await verifyPackage(directory);
 console.log(
-  '5 verificações passaram: íntegro, alterado, ausente, extra e caminho inválido. Pacote restaurado e íntegro.',
+  'Passaram as 5 verificações de integridade e a conferência da licença Lucide. Pacote restaurado e íntegro.',
 );
