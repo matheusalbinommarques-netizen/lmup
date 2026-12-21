@@ -161,6 +161,12 @@ async function scale() {
       await page.waitForTimeout(300);
     }
     row.completeMs = median(completes);
+    row.samplesMs = {
+      rawReadAll: raw.map(Math.round),
+      openHome: home,
+      openMissions: missions,
+      complete: completes,
+    };
     row.storageMb = +(
       await page.evaluate(
         async () => (await navigator.storage.estimate()).usage / 1048576,
