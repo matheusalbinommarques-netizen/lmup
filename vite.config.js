@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-static';
@@ -13,6 +14,13 @@ export default defineConfig({
     __LMU_PREVIEW_TOOLS__: JSON.stringify(
       campLayers && process.env.VITE_PREVIEW_TOOLS === 'true',
     ),
+  },
+  // Vite resolve os mesmos caminhos usados pelo TypeScript e pelo Vitest.
+  resolve: {
+    alias: {
+      $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
+      $services: fileURLToPath(new URL('./src/services', import.meta.url)),
+    },
   },
   plugins: [
     sveltekit({
@@ -47,14 +55,6 @@ export default defineConfig({
       // Mantém o comportamento do SvelteKit 2: o PWA cuida das atualizações.
       version: {
         pollInterval: 0,
-      },
-      // `alias` está obsoleto no SvelteKit 3 (preferem-se subpath imports),
-      // mas continua suportado; migrar $lib/$services é um passo à parte.
-      alias: {
-        $lib: './src/lib',
-        '$lib/*': './src/lib/*',
-        $services: './src/services',
-        '$services/*': './src/services/*',
       },
     }),
   ],
