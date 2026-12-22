@@ -69,6 +69,13 @@
     font-size: 1.125rem;
     text-decoration: none;
   }
+  @media (max-width: 760px), (pointer: coarse) {
+    .back,
+    .step {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
   .step:hover {
     background: var(--lmu-raised);
     color: var(--lmu-action);

@@ -459,16 +459,20 @@
   }
   .wheel-card {
     margin: 0;
-    padding: 10px 12px;
+    padding: 16px;
     border: 1px solid var(--lmu-line);
-    border-radius: 8px;
-    background: var(--lmu-surface);
+    border-radius: 14px;
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--lmu-positive) 9%, var(--lmu-surface)),
+      var(--lmu-surface) 70%
+    );
     display: grid;
     gap: 6px;
   }
   figcaption {
-    font: 600 1rem var(--lmu-font);
-    color: #f1ead6;
+    font: 600 1.375rem/1.25 var(--lmu-display);
+    color: var(--lmu-text);
   }
   .wheel-note,
   .muted {
@@ -485,27 +489,31 @@
   }
   .ring {
     fill: none;
-    stroke: #5f6f6a55;
+    stroke: var(--lmu-muted);
+    stroke-opacity: 0.48;
+    stroke-width: 1.5;
   }
   .axis {
-    stroke: #5f6f6a55;
+    stroke: var(--lmu-muted);
+    stroke-opacity: 0.36;
   }
   .area {
-    fill: #e8ad5733;
-    stroke: #e8ad57;
-    stroke-width: 2;
+    fill: var(--lmu-positive);
+    fill-opacity: 0.22;
+    stroke: var(--lmu-positive);
+    stroke-width: 3;
   }
   .dot {
-    fill: #e8ad57;
-    stroke: #061115;
+    fill: var(--lmu-positive);
+    stroke: var(--lmu-bg);
     stroke-width: 2;
   }
   .label {
-    fill: #c3cabd;
+    fill: var(--lmu-text);
     font-size: 19px;
   }
   .label.focus {
-    fill: #ece4d0;
+    fill: var(--lmu-positive);
     font-weight: 700;
   }
   .domains {
@@ -540,15 +548,15 @@
     color: var(--lmu-muted);
   }
   .domain-card {
-    padding: 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--lmu-line);
   }
-  .domain-card:hover {
-    background: #0c1a1d;
+  .domain-card:is(:hover, :focus-within) {
+    background: var(--lmu-surface);
   }
   .domain-card.in-focus {
-    background: #132528;
-    box-shadow: inset 3px 0 var(--lmu-action);
+    background: color-mix(in srgb, var(--lmu-positive) 6%, var(--lmu-surface));
+    box-shadow: inset 3px 0 var(--lmu-positive);
     padding-left: 12px;
   }
   h3 {
@@ -571,7 +579,7 @@
     flex: 0 1 6rem;
     min-width: 2rem;
     height: 8px;
-    border-radius: 2px;
+    border-radius: 5px;
     background: var(--lmu-raised);
     overflow: hidden;
   }
@@ -628,10 +636,10 @@
   .checkin input {
     min-height: 34px;
     padding: 4px 8px;
-    border: 1px solid #6f7f79;
-    border-radius: 6px;
-    background: #071114;
-    color: #ece4d0;
+    border: 1px solid var(--lmu-control-line);
+    border-radius: 8px;
+    background: var(--lmu-bg);
+    color: var(--lmu-text);
   }
   .domain-actions > :global(*),
   .link-area select {

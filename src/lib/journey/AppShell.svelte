@@ -2,11 +2,15 @@
   import { page } from '$app/state';
   import { identity } from '$lib/content/experience';
   import type { Snippet } from 'svelte';
-  import { onMount } from 'svelte';
-  import { runAutomaticFolderBackup } from '$services/folderBackup';
+  import {
+    FOLDER_BACKUP_EVENT,
+    folderBackupFailed,
+    runAutomaticFolderBackup,
+  } from '$services/folderBackup';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import '$lib/rpg-theme.css';
   import './visual.css';
+  import { comfort } from '$services/comfortService';
   import CaptureBar from './CaptureBar.svelte';
   import PlanSheet from './PlanSheet.svelte';
   import { gameLayer } from '$services/gameLayer';
@@ -32,8 +36,14 @@
     ready?: boolean;
     children: Snippet;
   } = $props();
-  // A15: silent copy to the chosen folder; it never blocks or warns here.
-  onMount(() => {
+  // Só iniciar a cópia depois de abrir e validar a jornada.
+  let folderFailed = $state(false);
+  $effect(() => {
+    if (!ready) return;
+    const refresh = () => (folderFailed = folderBackupFailed());
+    refresh();
+    window.addEventListener(FOLDER_BACKUP_EVENT, refresh);
+    window.addEventListener('storage', refresh);
     void runAutomaticFolderBackup();
     const timer = setInterval(
       () => void runAutomaticFolderBackup(),
@@ -47,6 +57,8 @@
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener(FOLDER_BACKUP_EVENT, refresh);
+      window.removeEventListener('storage', refresh);
     };
   });
   const groups = $derived(destinationGroups($gameLayer));
@@ -94,22 +106,22 @@
   <aside class="journey-sidebar" aria-label="Navegação lateral">
     <a href="/" class="journey-brand journey-brand-logo"
       ><img
-        src="/art/brand/logo-400.webp"
-        srcset="/art/brand/logo-400.webp 400w, /art/brand/logo-800.webp 800w"
-        sizes="150px"
-        width="400"
-        height="309"
-        alt={identity.name}
-      /></a
+        src="/art/brand/monograma-64.webp"
+        srcset="/art/brand/monograma-64.webp 1x, /art/brand/monograma-128.webp 2x"
+        width="44"
+        height="44"
+        alt=""
+      /><span>{identity.name}</span></a
     >
     {#if capture}<button
         type="button"
         class="journey-sidebar-add"
+        aria-keyshortcuts={$comfort.noShortcut ? undefined : 'N'}
         aria-haspopup="dialog"
         onclick={() => (adding = true)}
         ><span class="journey-add-mark" aria-hidden="true">+</span><span
           class="journey-nav-label">Adicionar missão</span
-        ></button
+        >{#if !$comfort.noShortcut}<kbd aria-hidden="true">N</kbd>{/if}</button
       >{/if}
     <nav aria-label="Navegação principal">
       {#each groups as group (group.label)}<div
@@ -162,6 +174,12 @@
     </header>
     {#if capture}<CaptureBar bind:sheet={adding} />{/if}
     <main id="journey-main" tabindex="-1">
+      {#if ready && folderFailed && path !== '/config'}
+        <p class="journey-banner" role="status">
+          Falha na cópia automática.
+          <a href="/config#backup">Conferir dados e cópias</a>
+        </p>
+      {/if}
       {#if gameOff}<section class="journey-game-off rpg-frame">
           <h1>A camada de jogo está desligada</h1>
           <p>

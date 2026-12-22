@@ -47,9 +47,7 @@
   async function saveRawCopy() {
     rawCopy = '';
     try {
-      await downloadRawDatabase();
-      rawCopy =
-        'Cópia baixada. Ela guarda todos os registros como estão; nada foi alterado.';
+      rawCopy = await downloadRawDatabase();
     } catch {
       rawCopy =
         'Não foi possível ler os dados locais para a cópia. Nada foi alterado.';
@@ -138,8 +136,10 @@
           >
           <p>
             A cópia bruta é um arquivo JSON com todos os registros deste
-            navegador, sem conversão. Ela volta pelo mesmo caminho do backup
-            (Configurações › Importar backup), com os registros como estavam.
+            navegador, inclusive recuperações locais. Guarde-a em local seguro.
+            Em Configurações, Importar backup verifica o tamanho e o conteúdo
+            antes de restaurar a jornada. As recuperações locais ficam no
+            arquivo.
           </p>
           {#if rawCopy}<p role="status">{rawCopy}</p>{/if}
         </section>{:else}<p role="status">

@@ -30,6 +30,7 @@
     state: rowState = 'normal',
     canComplete = false,
     canUndo = false,
+    undoOrigin = '',
     busy = false,
     reorder = false,
     canMoveUp = false,
@@ -67,6 +68,7 @@
     state?: 'normal' | 'next' | 'done';
     canComplete?: boolean;
     canUndo?: boolean;
+    undoOrigin?: string;
     busy?: boolean;
     reorder?: boolean;
     canMoveUp?: boolean;
@@ -182,7 +184,7 @@
     {#if done}{#if canUndo}<button
           type="button"
           class="check"
-          aria-label={`Desfazer conclusão de ${title}`}
+          aria-label={`Desfazer conclusão de ${title}${undoOrigin ? ` de ${undoOrigin}` : ''}`}
           disabled={busy}
           onclick={onundo}
           ><span class="check-done" aria-hidden="true">✓</span></button
@@ -346,9 +348,9 @@
     container-type: inline-size;
   }
   .day-row {
-    --row-text: #eee9db;
-    --row-muted: #a6b9a6;
-    --row-line: #3b5047;
+    --row-text: var(--lmu-text);
+    --row-muted: var(--lmu-muted);
+    --row-line: var(--lmu-line);
     --row-control: #8fa39a;
     --row-action: #ecc36f;
     --row-positive: #7bc4b1;
@@ -359,14 +361,14 @@
       auto auto auto auto;
     align-items: center;
     gap: 0 6px;
-    min-height: 40px;
-    padding: 1px 2px 1px 0;
+    min-height: 54px;
+    padding: 4px 3px 4px 0;
     color: var(--row-text);
     font-family: var(--lmu-font);
   }
   .day-row.next {
-    background: linear-gradient(90deg, #33290f, #1b1a12);
-    box-shadow: inset 3px 0 #b08b46;
+    background: linear-gradient(90deg, #edb55e22, #edb55e08);
+    box-shadow: inset 3px 0 var(--lmu-action);
   }
   .day-row.dragging {
     background: #1d302d;
@@ -714,8 +716,8 @@
         'check time end action move menu'
         'editor editor editor editor editor editor';
       gap: 0 4px;
-      min-height: 52px;
-      padding: 3px 0;
+      min-height: 62px;
+      padding: 6px 0;
     }
     .handle,
     .handle-gap,

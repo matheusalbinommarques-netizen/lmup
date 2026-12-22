@@ -34,6 +34,38 @@ export type Capture = {
   tokens: CaptureToken[];
 };
 
+/** Mesmo plano para Enter e para o formulário. Não inclui trechos de leitura. */
+export function captureDraft(
+  capture: Capture,
+  project: { id: number; areaId?: number | null } | null,
+  keep: boolean,
+) {
+  const {
+    title,
+    plannedDate,
+    someday,
+    plannedTime,
+    estimatedMinutes,
+    recurrence,
+  } = capture;
+  return {
+    title,
+    plannedDate,
+    someday,
+    plannedTime,
+    estimatedMinutes,
+    recurrence,
+    missedPolicy:
+      keep && recurrence && recurrence.kind !== 'frequency'
+        ? ('keep' as const)
+        : undefined,
+    projectId: project?.id,
+    areaId: project?.areaId ?? undefined,
+  };
+}
+
+export type CaptureDraft = ReturnType<typeof captureDraft>;
+
 /**
  * Para onde vai a frase sem dia: 'inbox' (Sem dia), 'today', 'someday'
  * (Algum dia) ou uma data escolhida antes de escrever. O que a frase diz vale

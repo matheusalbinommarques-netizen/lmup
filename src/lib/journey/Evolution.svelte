@@ -15,6 +15,7 @@
   import ListHeading from './ListHeading.svelte';
   import { shortDate } from './projectText';
   import Button from '$lib/ui/Button.svelte';
+  import Icon from '$lib/ui/Icon.svelte';
   import WeeklyReviewCard from './WeeklyReviewCard.svelte';
   import { reviewDue } from '$services/strategicReview';
 
@@ -87,6 +88,12 @@
       : null,
   );
   const change = $derived(changeSummary($objectives, today));
+  const noActivity = $derived(
+    view &&
+      !view.progress.missions &&
+      !view.progress.finished.length &&
+      !change.text,
+  );
   const short = (day: string) =>
     new Intl.DateTimeFormat('pt-BR', {
       day: 'numeric',
@@ -130,18 +137,23 @@
     {:else if objectiveProps}<ObjectivesSection {...objectiveProps} />
     {:else}<ListHeading title="Objetivos" />
       <p role="status">Abrindo seus objetivos…</p>{/if}
-  </div>{:else}<div class="evolution">
+  </div>{:else}<div
+    class="evolution"
+    class:starting={!!noActivity && !view?.focus.length && !inviteHidden}
+  >
     {#snippet summary()}<span>Só conta o que passa pelo app.</span>{/snippet}
     <ListHeading title="Evolução" sub={summary} />
     {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
     {#if !view}<p role="status">Abrindo sua evolução…</p>{:else}
       <section aria-labelledby="evolution-focus">
         <div class="head">
-          <h2 id="evolution-focus">Áreas em foco</h2>
+          <h2 id="evolution-focus">
+            <Icon name="spark" size={21} />Áreas em foco
+          </h2>
           {#if view.lastCheckin}<span class="muted"
               >avaliadas em {shortDate(view.lastCheckin, today)}</span
             >{/if}
-          <a href="/roda">Abrir a Roda →</a>
+          {#if view.focus.length}<a href="/roda">Abrir a Roda →</a>{/if}
         </div>
         {#if view.focus.length}<ul class="focus-grid">
             {#each view.focus as focus (focus.key)}<li class="evolution-focus">
@@ -182,12 +194,41 @@
         {:else if inviteHidden}<p class="muted empty">
             Sem focos por enquanto. <a href="/roda">Avaliar a Roda</a>
           </p>
-        {:else}<div class="empty">
+        {:else}<div class="empty invitation">
+            <svg
+              class="compass"
+              viewBox="-80 -80 160 160"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+            >
+              <circle r="72" stroke-dasharray="1 4" />
+              <circle r="63" />
+              <circle r="39" stroke-opacity=".45" />
+              {#each Array.from({ length: 10 }).keys() as i (i)}
+                <g transform={`rotate(${i * 36})`}>
+                  <path
+                    d="M 0 -63 V -19 M -37 -51 L 0 -63 L 37 -51"
+                    stroke-opacity=".4"
+                  />
+                  <path
+                    d="M -5 -63 L 0 -68 L 5 -63 L 0 -58 Z"
+                    fill="currentColor"
+                  />
+                </g>
+              {/each}
+              <g transform="rotate(22)">
+                <path d="M0 -48 11 0 0 48 -11 0Z" fill="var(--lmu-bg)" />
+                <path d="M0 -48 11 0 0 48Z" fill="currentColor" />
+                <path d="M-11 0H11" />
+                <circle r="5" fill="var(--lmu-surface)" />
+              </g>
+            </svg>
             <p>
               <strong>Sem focos por enquanto.</strong>
               {view.hasCheckins
-                ? 'Se quiser, escolha na Roda as áreas que quer acompanhar de perto. Dá para fazer depois.'
-                : 'Se quiser, avalie as 10 áreas da Roda em cerca de 2 min e escolha as que quer acompanhar de perto. Dá para fazer depois.'}
+                ? 'Escolha na Roda as áreas que quer acompanhar de perto.'
+                : 'Avalie as 10 áreas da Roda e escolha onde quer focar. Leva cerca de 2 minutos.'}
             </p>
             <span class="actions"
               ><a
@@ -203,17 +244,16 @@
 
       <section aria-labelledby="evolution-progress">
         <div class="head">
-          <h2 id="evolution-progress">Últimos 30 dias</h2>
+          <h2 id="evolution-progress">
+            <Icon name="today" size={21} />Últimos 30 dias
+          </h2>
           <a href="/indicadores">Ver indicadores →</a>
         </div>
-        {#if !view.progress.missions && !view.progress.finished.length && !change.text}<p
-            class="empty"
-          >
+        {#if noActivity}<p class="empty recent">
             <strong>Ainda pouco registrado.</strong>
             <span class="muted"
-              >O que você fez, quanto andou e o que mudou aparecem aqui conforme
-              você conclui missões e projetos e avalia objetivos. Nada aqui
-              diminui por inatividade.</span
+              >Quando você concluir missões e projetos ou avaliar objetivos,
+              seus avanços aparecem aqui. Nada diminui por inatividade.</span
             >
           </p>{:else}<dl class="trio">
             <div>
@@ -272,7 +312,9 @@
       </section>
 
       <section aria-labelledby="evolution-reviews">
-        <div class="head"><h2 id="evolution-reviews">Revisões</h2></div>
+        <div class="head">
+          <h2 id="evolution-reviews"><Icon name="book" size={21} />Revisões</h2>
+        </div>
         <WeeklyReviewCard state={data?.profile?.weeklyReview} {today} />
         <p class="strategic">
           {#if reviewDue(data?.profile?.strategicReview, today)}Você pediu para
@@ -290,41 +332,61 @@
 <style>
   .evolution {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
     max-width: 1180px;
     padding: 0 0 40px;
     color: var(--lmu-text);
   }
+  @media (min-width: 1200px) {
+    .starting {
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    }
+    .starting > :global(.list-heading),
+    .starting > section:last-child {
+      grid-column: 1 / -1;
+    }
+  }
   .evolution > :global(.list-heading) {
     margin-bottom: -4px;
   }
   .evolution a:not(:global(.lmu-button)) {
-    color: #d6e2db;
+    color: var(--lmu-positive);
+    text-underline-offset: 3px;
   }
   .evolution a:not(:global(.lmu-button)):hover {
     color: var(--lmu-action);
   }
   section {
     display: grid;
-    gap: 8px;
+    gap: 12px;
     min-width: 0;
+    align-content: start;
   }
   .head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 2px 10px;
-    padding-bottom: 5px;
-    border-bottom: 1px solid var(--lmu-line);
+    min-height: 36px;
   }
   .head h2 {
     margin: 0;
-    font: 600 1rem/1.4 var(--lmu-font);
-    color: #f1ead6;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font: 600 1.5rem/1.25 var(--lmu-display);
+    color: var(--lmu-text);
+    overflow-wrap: anywhere;
+  }
+  .head h2 :global(svg) {
+    color: var(--lmu-positive);
+    flex: none;
   }
   .head > a {
     margin-left: auto;
     font-size: 0.875rem;
+    font-weight: 600;
   }
   p {
     margin: 0;
@@ -333,12 +395,12 @@
     overflow-wrap: anywhere;
   }
   .muted {
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     color: var(--lmu-muted);
   }
   .focus-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: 10px;
     margin: 0;
     padding: 0;
@@ -346,20 +408,25 @@
   }
   .evolution-focus {
     display: grid;
-    gap: 4px;
+    gap: 6px;
     align-content: start;
     min-width: 0;
-    padding: 10px 14px 12px;
+    padding: 14px 18px 16px;
     border: 1px solid var(--lmu-line);
-    border-radius: 8px;
-    background: var(--lmu-surface);
+    border-radius: 14px;
+    background: linear-gradient(
+      130deg,
+      color-mix(in srgb, var(--lmu-positive) 5%, var(--lmu-surface)),
+      var(--lmu-surface)
+    );
   }
   .focus-line {
     display: flex;
     flex-wrap: wrap;
     gap: 0 10px;
     align-items: baseline;
-    font-size: 1rem;
+    justify-content: space-between;
+    font-size: 1.0625rem;
   }
   .strip {
     display: grid;
@@ -367,12 +434,16 @@
     gap: 2px;
   }
   .strip span {
-    height: 10px;
-    border-radius: 2px;
+    height: 14px;
+    border-radius: 3px;
     background: var(--lmu-raised);
   }
   .strip span.on {
     background: var(--lmu-positive);
+  }
+  .strip span:last-child {
+    outline: 1px solid var(--lmu-text);
+    outline-offset: 1px;
   }
   .ends {
     display: flex;
@@ -382,8 +453,50 @@
   }
   .empty {
     display: grid;
-    gap: 6px;
-    max-width: 760px;
+    gap: 8px;
+    min-width: 0;
+  }
+  .invitation,
+  .recent {
+    padding: 20px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 14px;
+    background: var(--lmu-surface);
+    align-content: center;
+    min-height: 160px;
+  }
+  .invitation {
+    grid-template-columns: clamp(5rem, 9vw, 8rem) minmax(0, 1fr);
+    gap: 12px 20px;
+    background: radial-gradient(
+      circle at 10% 50%,
+      color-mix(in srgb, var(--lmu-positive) 13%, var(--lmu-surface)),
+      var(--lmu-surface) 65%
+    );
+  }
+  .compass {
+    align-self: center;
+    grid-row: 1/3;
+    width: 100%;
+    color: var(--lmu-positive);
+  }
+  .invitation p,
+  .recent span {
+    max-width: 63ch;
+  }
+  .empty strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 1.0625rem;
+    color: var(--lmu-text);
+  }
+  .recent {
+    gap: 2px;
+    background: linear-gradient(
+      130deg,
+      var(--lmu-surface),
+      color-mix(in srgb, var(--lmu-discovery) 7%, var(--lmu-surface))
+    );
   }
   .actions {
     display: flex;
@@ -395,20 +508,27 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     margin: 0;
     border: 1px solid var(--lmu-line);
-    border-radius: 8px;
+    border-radius: 14px;
     background: var(--lmu-surface);
   }
   .trio > div {
     min-width: 0;
-    padding: 10px 16px 12px;
+    padding: 16px 18px;
     overflow-wrap: anywhere;
   }
   .trio > div + div {
     border-left: 1px solid var(--lmu-line);
   }
   dt {
-    font-size: 0.8125rem;
-    color: var(--lmu-muted);
+    font-size: 0.875rem;
+    color: var(--lmu-positive);
+    font-weight: 600;
+  }
+  .trio > div:nth-child(2) dt {
+    color: var(--lmu-discovery);
+  }
+  .trio > div:last-child dt {
+    color: var(--lmu-text);
   }
   dd {
     display: grid;
@@ -418,14 +538,23 @@
     color: #c9d3cc;
   }
   dd strong {
-    font-size: 1.25rem;
-    line-height: 1.35;
+    font: 600 1.625rem/1.2 var(--lmu-display);
+    margin: 4px 0;
     color: var(--lmu-text);
     font-variant-numeric: tabular-nums;
   }
+  .evolution :global(.review-card),
   .strategic {
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 12px 16px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 12px;
+    background: var(--lmu-surface);
+  }
+  .strategic {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    align-items: baseline;
   }
   /* Link dentro da frase: a cor sozinha não basta (WCAG 1.4.1). */
   .strategic a {
@@ -437,6 +566,12 @@
     .evolution {
       gap: 16px;
       padding-bottom: 24px;
+    }
+    section {
+      gap: 6px;
+    }
+    .head h2 {
+      font-size: 1.375rem;
     }
     .head > a,
     .strategic a {
@@ -453,6 +588,32 @@
     .trio > div + div {
       border-top: 1px solid var(--lmu-line);
       border-left: 0;
+    }
+  }
+  @media (max-width: 560px) {
+    .recent,
+    .invitation {
+      min-height: 0;
+      padding: 14px;
+    }
+    .invitation {
+      grid-template-columns: minmax(0, 1fr) 4rem;
+      gap: 12px;
+    }
+    .compass {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .actions {
+      grid-column: 1/-1;
+    }
+  }
+  @media (max-width: 22rem) {
+    .compass {
+      display: none;
+    }
+    .invitation {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

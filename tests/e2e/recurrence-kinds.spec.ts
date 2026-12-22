@@ -188,3 +188,49 @@ test('repetições de uma versão mais nova aparecem, concluem e resistem à edi
     .toBe(TODAY);
   expect(errors).toEqual([]);
 });
+
+for (const [kept, target] of [
+  ['10 out', '10 nov'],
+  ['10 nov', '10 out'],
+]) {
+  test(`desfazer aluguel de ${target} na linha preserva ${kept} depois de recarregar`, async ({
+    page,
+  }) => {
+    await seed(page);
+    await page.goto('/');
+    const rent = page.locator('.day-list > li', { hasText: 'Pagar aluguel' });
+    await rent
+      .getByRole('button', { name: '2 vezes: 10 out., 10 nov.' })
+      .click();
+    for (const date of [kept, target]) {
+      await rent
+        .filter({ hasText: date })
+        .getByRole('button', { name: 'Pagar aluguel', exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/executar\//);
+      await page.getByRole('button', { name: /^Concluir/ }).click();
+      await expect(page.getByText(/concluída/i).first()).toBeVisible();
+      await page.goto('/');
+    }
+    const undo = (date: string) =>
+      rent.getByRole('button', {
+        name: new RegExp(`Desfazer conclusão de Pagar aluguel.*${date}`),
+      });
+    await expect(undo(kept)).toBeVisible();
+    await expect(undo(target)).toBeVisible();
+    await page.reload();
+    await undo(target).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'desfeita' }),
+    ).toContainText(target);
+    await page.reload();
+    await expect(undo(kept)).toBeVisible();
+    await expect(undo(target)).toHaveCount(0);
+    await expect(
+      rent
+        .filter({ hasText: target })
+        .getByRole('button', { name: 'Abrir Pagar aluguel' }),
+    ).toBeVisible();
+    await expectFits(page);
+  });
+}

@@ -2,6 +2,58 @@ import { expect, test } from '@playwright/test';
 import { expectFits } from './layout-guards';
 import { names, overview, row, seed } from './project-board';
 
+test('exemplo de projeto permite cancelar, recomeçar do zero e salvar etapas editadas', async ({
+  page,
+}) => {
+  await page.goto('/projetos');
+  const example = page.getByRole('button', { name: /^Preparar uma viagem/ });
+  const dialog = page.getByRole('dialog', { name: 'Novo projeto' });
+  const name = dialog.getByLabel('Nome do projeto');
+  const stages = dialog.getByRole('textbox', { name: /^Etapa \d+$/ });
+  const cancel = dialog.getByRole('button', { name: 'Cancelar', exact: true });
+
+  await example.click();
+  await expect(name).toHaveValue('Preparar uma viagem');
+  await expect(stages).toHaveCount(3);
+  await expect(stages.nth(0)).toHaveValue('Definir o roteiro');
+  await expect(stages.nth(1)).toHaveValue('Reservar hospedagem');
+  await expect(stages.nth(2)).toHaveValue('Organizar a bagagem');
+  await stages.first().fill('Rascunho descartado');
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Novo projeto', exact: true }).click();
+  await expect(name).toHaveValue('');
+  await expect(stages).toHaveCount(0);
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+
+  await example.click();
+  await expect(stages.first()).toHaveValue('Definir o roteiro');
+  await name.fill('Férias na serra');
+  await stages.first().fill('Escolher trilhas');
+  await dialog
+    .getByRole('button', { name: 'Criar projeto', exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  await page
+    .getByRole('link', { name: 'Férias na serra', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Férias na serra' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('main').getByRole('link', { name: 'Projetos', exact: true }),
+  ).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('.stage-head h2')).toHaveText([
+    'Escolher trilhas',
+    'Reservar hospedagem',
+    'Organizar a bagagem',
+  ]);
+  await expectFits(page);
+});
+
 // Fase 4, lote 4A: a central de projetos (cenário C4 da §8.6.6). Dois projetos
 // disputam o mesmo tempo livre; a ordem é da pessoa e decide quem fica com ele.
 // Segunda, 16 de novembro de 2026, 09:00.

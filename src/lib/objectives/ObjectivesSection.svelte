@@ -159,12 +159,19 @@
     </p>{/if}
   <p role="status" class="journey-save-status">{notice}</p>
 
-  {#if creating || !open.length}<div class="create">
-      {#if !open.length && !creating}<p>
-          Objetivo é o resultado que você quer alcançar ou manter. Só o nome é
-          obrigatório; projetos e rotinas podem servir a ele depois, e o que não
-          tem objetivo continua igual.
-        </p>{/if}
+  {#if creating || !open.length}<div
+      class="create"
+      class:welcome={!open.length && !creating}
+    >
+      {#if !open.length && !creating}
+        <div class="intro">
+          <h2>O que você quer alcançar?</h2>
+          <p>
+            Dê um nome ao resultado que quer alcançar ou manter. Depois, conecte
+            os projetos e as rotinas que ajudam a chegar lá.
+          </p>
+        </div>
+      {/if}
       <ObjectiveForm
         compact
         focusName={creating}
@@ -288,25 +295,74 @@
 <style>
   .objectives {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     container: objectives / inline-size;
   }
   .objectives > :global(.list-heading) {
     margin-bottom: 0;
   }
+  .objectives:has(.welcome) > :global(.list-heading) {
+    background: none;
+    border: 0;
+  }
   .create {
     display: grid;
-    gap: 10px;
-    padding: 14px 16px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
     border: 1px solid var(--lmu-line);
-    border-radius: 8px;
+    border-radius: 12px;
     background: var(--lmu-surface);
   }
-  .create p {
-    margin: 0;
-    max-width: 720px;
-    font-size: 0.9375rem;
-    color: #c9d3cc;
+  .welcome {
+    padding: clamp(1.25rem, 3.5cqi, 2.75rem);
+    border-radius: 18px;
+    background: linear-gradient(125deg, var(--lmu-surface), var(--lmu-bg));
+    position: relative;
+    isolation: isolate;
+  }
+  .welcome::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 42%;
+    height: min(100%, 24rem);
+    background: url('/art/ui/sidebar-map.webp') 70% top / cover;
+    mask-image: linear-gradient(90deg, transparent, #000 60%);
+    border-radius: inherit;
+  }
+  .welcome:has(:global(.objective-details))::before {
+    mask-image:
+      linear-gradient(90deg, transparent, #000 60%),
+      linear-gradient(#000 36%, transparent 83%);
+    mask-composite: intersect;
+  }
+  .intro {
+    max-width: min(56%, 32rem);
+  }
+  .intro h2 {
+    font: 600 clamp(1.875rem, 3.5cqi, 2.75rem)/1.12 var(--lmu-display);
+    text-wrap: balance;
+    color: var(--lmu-heading, var(--lmu-text));
+  }
+  .intro p {
+    line-height: 1.5;
+    margin: 10px 0;
+    text-wrap: pretty;
+    color: var(--lmu-text);
+  }
+  .welcome :global(.objective-name-row) {
+    width: min(65%, 39rem);
+  }
+  :global(html[data-game-layer='desligada']) .welcome::before {
+    display: none;
+  }
+  :global(html[data-game-layer='desligada']) .welcome {
+    padding-block: 1.5rem;
+  }
+  :global(html[data-game-layer='desligada']) .intro {
+    max-width: 36rem;
   }
   .create > :global(.cancel) {
     justify-self: start;
@@ -325,18 +381,21 @@
     gap: 0 18px;
   }
   .columns {
-    padding: 0 4px 5px;
+    padding: 10px 14px;
+    border-radius: 10px 10px 0 0;
+    background: var(--lmu-surface);
+    font-weight: 600;
     border-bottom: 1px solid var(--lmu-line);
     font-size: 0.75rem;
     color: var(--lmu-muted);
   }
   .table li {
     align-items: start;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 14px;
+    border-bottom: 1px solid var(--lmu-line);
   }
-  .table li:hover {
-    background: #0c1a1d;
+  .table li:is(:hover, :focus-within) {
+    background: var(--lmu-surface);
   }
   .name,
   .fact {
@@ -381,7 +440,7 @@
   }
   .focus,
   .up {
-    color: #9fd6c8;
+    color: var(--lmu-positive);
   }
   .assess {
     grid-column: 1 / -1;
@@ -422,16 +481,43 @@
       display: none;
     }
     .table ul {
-      border-top: 1px solid var(--lmu-line);
+      display: grid;
+      gap: 12px;
+    }
+    .welcome {
+      padding: clamp(5rem, 30cqi, 11rem) 16px 10px;
+    }
+    .welcome::before,
+    .welcome:has(:global(.objective-details))::before {
+      inset: 0 0 auto;
+      height: clamp(7rem, 40cqi, 14rem);
+      mask-image: linear-gradient(#000 25%, transparent 94%);
+    }
+    .welcome :global(.objective-name-row) {
+      width: 100%;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .intro {
+      max-width: 32rem;
+    }
+    .intro p {
+      font-size: 0.9375rem;
+      margin-bottom: 2px;
     }
     .table li {
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 2px 8px;
-      padding: 8px 0;
+      gap: 6px 8px;
+      padding: 14px;
+      background: var(--lmu-surface);
+      border: 1px solid var(--lmu-line);
+      border-radius: 12px;
     }
     .fact {
       display: grid;
-      grid-template-columns: 9.25rem minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      border-top: 1px solid var(--lmu-line);
+      padding-top: 6px;
       gap: 8px;
       grid-column: 1 / -1;
     }

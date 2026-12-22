@@ -75,6 +75,32 @@ async function chooseLayer(page: Page, title: string) {
   ).toContainText('Nada do seu progresso mudou');
 }
 
+for (const layer of ['Completa', 'Discreta', 'Desligada']) {
+  test(`Hoje explica a compensação conforme a camada ${layer}`, async ({
+    page,
+  }) => {
+    await seed(page);
+    if (layer !== 'Discreta') await chooseLayer(page, layer);
+    await page.goto('/');
+    const complete = page.getByRole('button', {
+      name: 'Concluir Pagar conta de luz',
+    });
+    const toast = page.locator('.undo-toast');
+    await complete.click();
+    await toast.getByRole('button', { name: 'Desfazer' }).click();
+    const notice = page.getByRole('status').filter({ hasText: 'desfeita' });
+    await expect(notice).toBeVisible();
+    if (layer === 'Desligada')
+      await expect(notice).not.toContainText(/compens|débito|ganhos/);
+    else await expect(notice).toContainText(/próximos ganhos/);
+    await complete.click();
+    await expect(toast).toContainText('concluída');
+    if (layer === 'Desligada')
+      await expect(toast).not.toContainText(/XP|Ouro|compens|débito/);
+    else await expect(toast).toContainText('após compensar um débito');
+  });
+}
+
 test('perfil anterior ao lote 7 segue na Completa: Jornada na barra e um cartão de jogo no Hoje', async ({
   page,
 }) => {

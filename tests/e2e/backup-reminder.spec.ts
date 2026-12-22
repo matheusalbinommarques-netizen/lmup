@@ -118,3 +118,31 @@ test('A14: falha no download preserva o aviso e a data da exportação anterior'
     await page.evaluate(() => localStorage.getItem('lmup:last-export')),
   ).toBe(OLD_EXPORT);
 });
+
+test('um objetivo sem missão, projeto ou XP dispara o lembrete no Hoje e em Configurações', async ({
+  page,
+}) => {
+  const start = '2027-02-01T12:00:00.000Z';
+  await page.clock.setFixedTime(new Date(start));
+  await page.goto('/evolucao?view=objetivos');
+  await page.getByLabel('Nome do objetivo').fill('Uma meta para proteger');
+  await page.getByRole('button', { name: 'Criar objetivo' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Uma meta para proteger' }),
+  ).toBeVisible();
+  await page.goto('/');
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem('lmup:backup-reminder-started')),
+    )
+    .toBe(start);
+  const reminder = page.getByRole('complementary', {
+    name: 'Lembrete de backup',
+  });
+  await expect(reminder).toHaveCount(0);
+  await page.clock.setFixedTime(new Date('2027-02-15T12:00:00Z'));
+  await page.reload();
+  await expect(reminder).toBeVisible();
+  await page.goto('/config');
+  await expect(reminder).toBeVisible();
+});

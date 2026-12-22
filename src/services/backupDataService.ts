@@ -46,6 +46,8 @@ import {
   invalidPlanning,
   PRODUCTIVITY_TABLES,
 } from './productivityBackup';
+import { objectiveReceipt } from './objectiveReceipts';
+import type { ProductivityAudit } from './productivityTypes';
 import { OBJECTIVE_TABLES } from './objectiveTypes';
 import {
   objectivesWithMissingArea,
@@ -53,7 +55,7 @@ import {
   validateObjectivesBackup,
 } from './objectiveBackup';
 
-export const BACKUP_LIMIT = 25 * 1024 * 1024;
+export const BACKUP_LIMIT = 64 * 1024 * 1024;
 const tableNames = [
   ...Object.keys(LEGACY_STORES),
   'activityEvents',
@@ -880,13 +882,10 @@ export function validateBackup(input: unknown): JourneyBackup {
   if ((profile?.ecoGoldClaimedUpToStage ?? 1) < paidUpTo)
     fail('marcos recebidos não correspondem ao perfil.');
   const reversals = events.filter((event) => event.kind === 'reversal');
-  if (
-    new Set(reversals.map((event) => event.sourceEventId)).size !==
-    reversals.length
-  )
-    fail('estornos duplicados.');
+  const reversedIds = new Set(reversals.map((event) => event.sourceEventId));
+  if (reversedIds.size !== reversals.length) fail('estornos duplicados.');
   for (const event of events.filter((entry) => entry.reversedAt))
-    if (!reversals.some((reversal) => reversal.sourceEventId === event.id))
+    if (!reversedIds.has(event.id))
       fail('evento estornado sem registro de reversão.');
   const logged = new Set<string>();
   for (const log of eachRow('xpLogs', lists.xpLogs)) {
@@ -934,6 +933,10 @@ export function validateBackup(input: unknown): JourneyBackup {
     }
   validateProductivityBackup(lists, profile);
   validateObjectivesBackup(lists);
+  // Restaura os pedidos antigos sem reintroduzir versões passadas dos textos.
+  lists.productivityAudit = (
+    lists.productivityAudit as ProductivityAudit[]
+  ).map(objectiveReceipt);
   return structuredClone({
     meta: {
       app: 'Level Me Up!',
@@ -965,6 +968,9 @@ function envelope(data: Record<string, unknown[]>): JourneyBackup {
           data[name] ?? [],
         ]),
       ),
+      productivityAudit: (
+        (data.productivityAudit ?? []) as ProductivityAudit[]
+      ).map(objectiveReceipt),
       activityEvents: data.activityEvents ?? [],
       profile: (data.profile[0] as Profile) ?? null,
     },
@@ -1036,17 +1042,17 @@ async function saveRecovery(reason: RecoverySnapshot['reason']) {
     createdAt: new Date().toISOString(),
     data: await readTables(),
   });
-  const records = await db.recoverySnapshots.orderBy('createdAt').toArray();
-  const removable = records
-    .filter(
-      (record) =>
-        !['migration-v4', 'migration-v5', 'migration-v6'].includes(
-          record.reason,
-        ),
-    )
-    .slice(0, -5);
-  if (removable.length)
-    await db.recoverySnapshots.bulkDelete(removable.map((record) => record.id));
+  // Cada entrada é uma jornada inteira. A rotação só precisa das chaves.
+  const recent = new Set(
+    await db.recoverySnapshots
+      .where('reason')
+      .anyOf('before-import', 'before-reset')
+      .primaryKeys(),
+  );
+  if (recent.size <= 5) return;
+  const ids = await db.recoverySnapshots.orderBy('createdAt').primaryKeys();
+  const removable = ids.filter((id) => recent.has(id)).slice(0, -5);
+  if (removable.length) await db.recoverySnapshots.bulkDelete(removable);
 }
 
 export async function restoreJourneyBackup(input: unknown): Promise<void> {
@@ -1112,6 +1118,20 @@ export async function resetJourney(): Promise<void> {
     if (old) {
       profile.name = old.name;
       profile.avatarUrl = old.avatarUrl;
+      profile.gameLayer = old.gameLayer;
+      profile.dayHours = old.dayHours;
+      profile.dayCapacity = old.dayCapacity;
+      if (old.weeklyReview?.sundays)
+        profile.weeklyReview = { version: 1, sundays: true, reviews: [] };
+      if (old.strategicReview?.cadence) {
+        const { cadence, cadenceSince } = old.strategicReview;
+        profile.strategicReview = {
+          version: 1,
+          cadence,
+          cadenceSince,
+          notes: [],
+        };
+      }
       profile.personalTaskDeletions = old.personalTaskDeletions;
     }
     await db.profile.put(profile);
@@ -1130,7 +1150,10 @@ export async function latestRecoveryBackup(): Promise<JourneyBackup | null> {
 }
 
 export function inspectJourneyBackup(input: unknown) {
-  const backup = validateBackup(input);
+  return describeValidatedBackup(validateBackup(input));
+}
+
+export function describeValidatedBackup(backup: JourneyBackup) {
   const profile = backup.data.profile;
   const events = (backup.data.activityEvents as ActivityEvent[]).length;
   const warnings: string[] = [];

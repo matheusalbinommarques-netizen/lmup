@@ -13,7 +13,7 @@
   import CaptureField from './CaptureField.svelte';
   import QuickCreate from './QuickCreate.svelte';
   import { captureRequest } from './captureRequest';
-  import type { CaptureFallback } from '$services/capture';
+  import type { CaptureDraft, CaptureFallback } from '$services/capture';
   let { sheet = $bindable(false) }: { sheet?: boolean } = $props();
   let form = $state<CaptureField>();
   let project = $state.raw<HeroProject | null>(null);
@@ -67,11 +67,11 @@
 
   // Formulário completo, com o que já foi escrito; lê os dados só ao abrir.
   let details = $state(false),
-    draft = $state(''),
+    draft = $state.raw<CaptureDraft>(),
     snapshot = $state.raw<JourneySnapshot>();
   let wanted = $state(false);
-  function openDetails(title: string) {
-    draft = title;
+  function openDetails(plan: CaptureDraft) {
+    draft = plan;
     sheet = false;
     wanted = true;
   }
@@ -124,33 +124,10 @@
       placeholder="Pagar a luz amanhã 15min"
       project={within}
       ondetails={openDetails}
-    />
-    <button class="more" type="button" onclick={() => openDetails('')}
-      >Abrir com mais detalhes</button
-    >{/if}
+    />{/if}
 </Dialog>
 {#if snapshot}<QuickCreate
     bind:open={details}
     {snapshot}
-    starter={draft
-      ? { key: 'captura', label: '', title: draft, steps: [] }
-      : undefined}
-    defaultProjectId={within?.id}
-    defaultAreaId={within?.areaId ?? undefined}
+    captured={draft}
   />{/if}
-
-<style>
-  .more {
-    justify-self: start;
-    min-height: 44px;
-    margin-top: 6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--lmu-text);
-    font: 600 0.875rem var(--lmu-font);
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    cursor: pointer;
-  }
-</style>

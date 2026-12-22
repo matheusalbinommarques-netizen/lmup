@@ -266,6 +266,7 @@ test('organizador cria área e rotina offline, vira o dia e preserva ocorrência
   ).not.toHaveClass(/celebrate/);
   const copy = await backup(page);
   expect(copy.data.tasks).toHaveLength(1);
+  expect(copy.data.tasks[0].updatedAt).toBe('2026-11-03T13:00:00.000Z');
   expect(copy.data.areas[0].nome).toBe('Minha casa');
   expect(
     copy.data.activityEvents

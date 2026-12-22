@@ -301,7 +301,7 @@ export async function completeTask(
       status: task.reviewEnabled ? 'available' : 'completed',
       completionEventId: result.event.id,
       completedAt: now.toISOString(),
-      updatedAt: now,
+      updatedAt: now.toISOString(),
       executionState: 'idle',
       ...(task.reviewEnabled
         ? {
@@ -350,6 +350,10 @@ export async function undoTask(
       const row = await db.occurrences.get(occurrence.occurrenceId);
       if (!row || row.taskId !== taskId)
         throw new Error('Este recibo pertence a outra missão.');
+      if (row.status !== 'completed' || row.completionEventId !== occurrence.id)
+        throw new Error(
+          'A conclusão mudou. Reabra a missão antes de desfazer.',
+        );
       await recordProgress({
         requestId: `undo:${row.id}:${row.revision}`,
         occurrenceId: row.id,
@@ -438,7 +442,7 @@ export async function undoTask(
                 null),
           }
         : {}),
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     });
     if (reopenProject) await reopenClosedProject(project!);
   });
@@ -504,7 +508,7 @@ async function completeOccurrence(
     occurrenceSession: today,
     completedAt: result.event.occurredAt,
     executionState: 'idle',
-    updatedAt: new Date(),
+    updatedAt: new Date().toISOString(),
   });
   if (task.projectId) await completeProjectIfReady(task.projectId);
   await refreshAchievementReceipts();
@@ -553,6 +557,6 @@ async function undoOccurrence(task: Task, source: ActivityEvent) {
     source.occurrenceDate === dateKey()
       ? { executionState: 'paused' as const }
       : {}),
-    updatedAt: new Date(),
+    updatedAt: new Date().toISOString(),
   });
 }

@@ -75,12 +75,15 @@
     transform: translateX(-50%);
     z-index: 2;
     font-size: 0.75rem;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.035em;
+    width: max-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: center;
     text-transform: uppercase;
     color: var(--lmu-muted);
     background: #061115d9;
-    padding: 0.1rem 0.6rem;
+    padding: 0.1rem 0.4rem;
     border-radius: 999px;
-    white-space: nowrap;
   }
 </style>

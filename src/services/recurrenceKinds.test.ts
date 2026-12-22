@@ -12,7 +12,7 @@ import {
   plannedOccurrences,
   recordProgress,
 } from './occurrenceService';
-import { completeTask } from './taskService';
+import { completeTask, undoTask } from './taskService';
 import { changeToday } from './dailyPlanningService';
 import { planTask } from './journeyService';
 import { readJourneySnapshot } from './journeyQuery';
@@ -314,6 +314,59 @@ describe('não acumula (expire)', () => {
 
 describe('pendente até resolver (keep)', () => {
   const rent = () => create(monthly(5, '2027-01-05'), { missedPolicy: 'keep' });
+  it('sem vínculo direto só aceita recibo antigo que identifique uma única data', async () => {
+    const id = await rent();
+    at('2027-02-06');
+    const receipt = (await complete(id, '2027-01-05'))!;
+    const data = await readJourneySnapshot();
+    const row = data.plannedToday.find((r) => r.originDate === '2027-01-05')!;
+    const legacyRow = { ...row, completionEventId: undefined };
+    const single = { ...receipt, occurrenceId: undefined };
+    const dated = todayView({ ...data, events: [single] }, '2027-02-06');
+    expect(dated.completionOf(legacyRow)).toEqual(single);
+    const ambiguous = todayView(
+      { ...data, events: [{ ...single, occurrenceDate: undefined }] },
+      '2027-02-06',
+    );
+    expect(ambiguous.completionOf(legacyRow)).toBeUndefined();
+    const duplicate = todayView(
+      { ...data, events: [single, { ...single, id: 'outro-recibo' }] },
+      '2027-02-06',
+    );
+    expect(duplicate.completionOf(legacyRow)).toBeUndefined();
+  });
+  it.each([
+    ['2027-01-05', '2027-02-05'],
+    ['2027-02-05', '2027-01-05'],
+  ])(
+    'desfazer %s preserva a outra conclusão, de %s, e o saldo dela',
+    async (target, other) => {
+      const id = await rent();
+      at('2027-02-06');
+      const kept = (await complete(id, other))!;
+      const undone = (await complete(id, target))!;
+      const before = await view('2027-02-06');
+      const row = before.planned.find((r) => r.originDate === target)!;
+      expect(before.completionOf(row)?.id).toBe(undone.id);
+      expect(
+        before.completionOf({ ...row, completionEventId: kept.id }),
+      ).toBeUndefined();
+      await undoTask(id, undone.id);
+      const after = await view('2027-02-06');
+      expect(after.completedEvents.map((e) => e.id)).toEqual([kept.id]);
+      expect(after.pending.map((r) => r.originDate)).toEqual([target]);
+      expect((await db.profile.get(1))!.rewardDebt).toEqual(undone.reward);
+      // Uma aba antiga não pode estornar uma nova conclusão da mesma data.
+      const again = (await complete(id, target))!;
+      const profile = await db.profile.get(1);
+      await expect(undoTask(id, undone.id)).rejects.toThrow('conclusão mudou');
+      expect(await db.profile.get(1)).toEqual(profile);
+      expect((await db.occurrences.get(row.id))!.completionEventId).toBe(
+        again.id,
+      );
+      expect(await db.executionRecords.count()).toBe(4);
+    },
+  );
   it('a próxima não apaga a anterior; cada uma é uma ocorrência com um recibo', async () => {
     const id = await rent();
     at('2027-03-10');

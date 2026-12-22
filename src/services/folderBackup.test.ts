@@ -1,4 +1,4 @@
-// A15: cópia em pasta. Um arquivo só, substituído; falha nunca vira cópia pela metade.
+// A15: cópia em pasta e última geração distinta.
 import { beforeEach, expect, it } from 'vitest';
 import { db } from './db';
 import { initializeJourney } from './profileService';
@@ -6,6 +6,7 @@ import { saveTaskDefinition } from './taskDefinitionService';
 import {
   FOLDER_BACKUP_FILE,
   FOLDER_BACKUP_INTERVAL,
+  FOLDER_BACKUP_PREVIOUS,
   folderBackupDue,
   runAutomaticFolderBackup,
   writeFolderBackup,
@@ -25,13 +26,21 @@ function folder(options: { failOnClose?: boolean } = {}) {
   const files = new Map<string, string>();
   const handle: FolderHandle = {
     name: 'Backups',
-    async getFileHandle(name) {
+    async getFileHandle(name, flags) {
+      if (!flags?.create && !files.has(name))
+        throw new DOMException('Não encontrado', 'NotFoundError');
       return {
+        async getFile() {
+          return new Blob([files.get(name)!]);
+        },
         async createWritable() {
           let pending = '';
           return {
-            async write(data: string) {
-              pending += data;
+            async write(data: Blob) {
+              pending += await data.text();
+            },
+            async abort() {
+              pending = '';
             },
             async close() {
               if (options.failOnClose) throw new Error('disco cheio');
@@ -61,25 +70,67 @@ it('grava um backup válido e restaurável no arquivo fixo', async () => {
   );
 });
 
-it('a cópia seguinte substitui a anterior em vez de acumular', async () => {
+it('a cópia só gira quando há alterações e não acumula mais de duas gerações', async () => {
   const { handle, files } = folder();
   await writeFolderBackup(handle);
   const first = files.get(FOLDER_BACKUP_FILE);
   await saveTaskDefinition({ title: 'Depois', requestId: crypto.randomUUID() });
   await writeFolderBackup(handle);
-  expect(files.size).toBe(1);
+  expect(files.size).toBe(2);
+  expect(files.get(FOLDER_BACKUP_PREVIOUS)).toBe(first);
   expect(files.get(FOLDER_BACKUP_FILE)).not.toBe(first);
   expect(files.get(FOLDER_BACKUP_FILE)).toContain('Depois');
+  await writeFolderBackup(handle);
+  expect(files.get(FOLDER_BACKUP_PREVIOUS)).toBe(first);
+  const second = files.get(FOLDER_BACKUP_FILE);
+  await saveTaskDefinition({ title: 'Outra', requestId: crypto.randomUUID() });
+  await writeFolderBackup(handle);
+  expect(files.get(FOLDER_BACKUP_PREVIOUS)).toBe(second);
+  expect(files.size).toBe(2);
 });
 
 it('falha ao gravar mantém a cópia anterior e avisa quem chamou', async () => {
-  const good = folder();
+  const options = { failOnClose: false };
+  const good = folder(options);
   await writeFolderBackup(good.handle);
   const before = good.files.get(FOLDER_BACKUP_FILE);
-  const broken = folder({ failOnClose: true });
-  await expect(writeFolderBackup(broken.handle)).rejects.toThrow('disco cheio');
-  expect(broken.files.size).toBe(0);
+  await saveTaskDefinition({
+    title: 'Alteração',
+    requestId: crypto.randomUUID(),
+  });
+  options.failOnClose = true;
+  await expect(writeFolderBackup(good.handle)).rejects.toThrow('disco cheio');
+  expect(good.files.size).toBe(1);
   expect(good.files.get(FOLDER_BACKUP_FILE)).toBe(before);
+});
+
+it('um dado inválido não substitui a última geração íntegra nem a anterior', async () => {
+  const { handle, files } = folder();
+  await writeFolderBackup(handle);
+  const id = await saveTaskDefinition({
+    title: 'Íntegra',
+    requestId: crypto.randomUUID(),
+  });
+  await writeFolderBackup(handle);
+  const good = new Map(files);
+  await db.tasks.update(id, { title: '' });
+  await expect(writeFolderBackup(handle)).rejects.toThrow('Backup inválido');
+  expect(files).toEqual(good);
+});
+
+it('protege um arquivo não reconhecido que já existe na pasta', async () => {
+  const { handle, files } = folder();
+  await writeFolderBackup(handle);
+  files.set(FOLDER_BACKUP_PREVIOUS, 'arquivo externo');
+  const before = new Map(files);
+  await saveTaskDefinition({
+    title: 'Alteração',
+    requestId: crypto.randomUUID(),
+  });
+  await expect(writeFolderBackup(handle)).rejects.toThrow(
+    FOLDER_BACKUP_PREVIOUS,
+  );
+  expect(files).toEqual(before);
 });
 
 it('intervalo entre cópias automáticas e silêncio fora do Chromium', async () => {

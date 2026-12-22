@@ -11,6 +11,7 @@
   } from '$services/inbox';
   import { dayLabel, minutesLabel, sentence } from '$services/capture';
   import { dateKey } from '$services/rewardService';
+  import LineIcon from '$lib/ui/LineIcon.svelte';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
   import Button from '$lib/ui/Button.svelte';
   import DayPicker from './DayPicker.svelte';
@@ -87,7 +88,7 @@
     <section class="inbox" aria-labelledby="inbox-title">
       <header>
         <h2 id="inbox-title" tabindex="-1" bind:this={inboxHeading}>
-          Caixa de entrada
+          <LineIcon name="agenda" size={21} /> Caixa de entrada
         </h2>
         <span>{view.inbox.length} · capturadas, ainda sem decisão</span>
       </header>
@@ -139,7 +140,7 @@
     <section class="someday" aria-labelledby="someday-title">
       <header>
         <h2 id="someday-title" tabindex="-1" bind:this={somedayHeading}>
-          Algum dia
+          <LineIcon name="manha" size={22} /> Algum dia
         </h2>
         <span
           >{view.someday.length === 1
@@ -193,22 +194,36 @@
   .undated-columns {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-    gap: 24px;
+    gap: 18px;
     align-items: start;
+  }
+  .inbox,
+  .someday {
+    min-width: 0;
+    padding: clamp(12px, 1.5vw, 20px);
+    border: 1px solid var(--lmu-line);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--lmu-surface) 60%, var(--lmu-bg));
   }
   header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 4px 14px;
   }
   h2 {
     margin: 0;
-    font:
-      500 1.625rem 'LMUP Cormorant',
-      Georgia,
-      serif;
-    color: var(--lmu-text, #eee9db);
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    font: 600 1.625rem/1.15 var(--lmu-display);
+    color: var(--lmu-text);
+  }
+  .inbox :global(.line-icon) {
+    color: var(--lmu-positive);
+  }
+  .someday :global(.line-icon) {
+    color: var(--lmu-discovery);
   }
   h2:focus-visible {
     outline: 2px solid var(--lmu-focus, #b8e5dc);
@@ -218,8 +233,10 @@
   .someday-note,
   .undated-hint,
   .undated-empty {
-    font-size: 0.82rem;
-    color: var(--lmu-muted, #a6b9a6);
+    font-size: 0.875rem;
+    color: var(--lmu-muted);
+    line-height: 1.5;
+    text-wrap: pretty;
   }
   ul {
     margin: 0;
@@ -227,7 +244,7 @@
     list-style: none;
   }
   .inbox header {
-    padding-bottom: 8px;
+    padding-bottom: 14px;
     border-bottom: 1px solid var(--lmu-line, #3b5047);
   }
   .inbox-row {
@@ -236,24 +253,26 @@
     align-items: center;
     gap: 8px 10px;
     min-height: 56px;
-    padding: 6px 4px;
-    border-bottom: 1px solid var(--lmu-raised, #1d302d);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--lmu-line);
   }
   .inbox-text {
     flex: 1 1 260px;
     min-width: 0;
     display: grid;
-    gap: 2px;
+    gap: 4px;
   }
   .inbox-text a,
   .someday-row a {
     color: var(--lmu-text, #eee9db);
     font-weight: 600;
     text-decoration: none;
+    overflow-wrap: anywhere;
   }
   .inbox-text a:hover,
   .someday-row a:hover {
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .inbox-meta {
     display: flex;
@@ -275,15 +294,18 @@
   .inbox-actions {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
+    max-width: 100%;
   }
   .someday {
     display: grid;
     gap: 10px;
-    padding: 16px;
-    border: 1px solid var(--lmu-line, #3b5047);
-    border-radius: 10px;
-    background: var(--lmu-surface, #101f23);
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--lmu-discovery) 8%, var(--lmu-surface)),
+      var(--lmu-bg)
+    );
   }
   .someday-note {
     margin: 0;
@@ -293,16 +315,27 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
+    min-height: 52px;
+    padding: 8px 0;
     border-top: 1px solid var(--lmu-line, #3b5047);
   }
   .someday-row a {
     flex: 1 1 10rem;
     min-width: 0;
-    font-weight: 400;
+    font-weight: 500;
   }
   .undated-hint {
-    margin: 10px 0 0;
+    margin: 16px 0 0;
+    font-size: 0.8125rem;
+  }
+  .undated-empty {
+    margin: 12px 0 0;
+    padding: 16px 12px;
+    border: 1px dashed var(--lmu-line);
+    border-radius: 10px;
+    color: var(--lmu-text);
+    text-align: center;
+    text-wrap: balance;
   }
   .undated-error {
     margin: 0;
@@ -318,11 +351,10 @@
     }
   }
   @media (max-width: 900px) {
-    .inbox-actions {
-      flex-wrap: wrap;
-    }
     .inbox-actions :global(.lmu-button),
-    .inbox-actions :global(.context-trigger) {
+    .inbox-actions :global(.context-trigger),
+    .someday-row :global(.context-trigger),
+    .someday-row :global(.lmu-button) {
       min-height: 44px;
     }
   }

@@ -25,6 +25,7 @@ import {
 import {
   addObjectiveReview,
   deleteObjective,
+  deleteObjectiveReview,
   linkObjective,
   objectiveForTarget,
   objectivesSnapshot,
@@ -570,4 +571,52 @@ describe('volta para o schema 6 (arquivos em formato 4)', () => {
     expect(after).toBe(before);
     expect(await db.objectives.count()).toBe(0);
   });
+});
+
+it('excluir não replica o texto nos recibos, nem nos formatos 4 e 5', async () => {
+  const name = 'sigilo-objetivo';
+  const note = 'sigilo-avaliacao';
+  const input = { date: '2026-11-02', assessment: null, note };
+  const id = await saveObjective({ name }, { requestId: 'obj' });
+  const review = await addObjectiveReview(id, input, 'av');
+  await db.productivityAudit.update('objective:av', {
+    after: { id: review, note },
+  });
+  await db.productivityAudit.update('objective:obj', { after: { id, name } });
+  const old = await createJourneyBackup();
+  expect(JSON.stringify(old.data.productivityAudit)).not.toContain('sigilo-');
+  expect(JSON.stringify(old.data.objectives)).toContain(name);
+  expect(JSON.stringify(old.data.objectiveReviews)).toContain(note);
+  await deleteObjectiveReview(review, 1, 'remover');
+  expect(await addObjectiveReview(id, input, 'av')).toBe(review);
+  expect(await db.objectiveReviews.count()).toBe(0);
+  expect(JSON.stringify(await createJourneyBackup())).not.toContain(note);
+  await addObjectiveReview(id, input, 'outra');
+  await deleteObjective(id, 1, 'excluir');
+  await deleteObjective(id, 1, 'excluir');
+  expect(JSON.stringify(await db.productivityAudit.toArray())).not.toContain(
+    'sigilo-',
+  );
+  const backup = await createJourneyBackup();
+  expect(JSON.stringify(backup)).not.toContain('sigilo-');
+  expect(
+    JSON.stringify((await createPreviousVersionBackup()).backup),
+  ).not.toContain('sigilo-');
+  // Recibos antigos com cópias do texto não voltam numa restauração.
+  const rows = backup.data.productivityAudit as {
+    id: string;
+    before: unknown;
+  }[];
+  rows.find((row) => row.id === 'objective:excluir')!.before = {
+    objective: { name },
+    reviews: [{ note }],
+  };
+  await restoreJourneyBackup(backup);
+  expect(JSON.stringify(await db.productivityAudit.toArray())).not.toContain(
+    'sigilo-',
+  );
+  expect(await db.objectives.count()).toBe(0);
+  expect(await db.objectiveReviews.count()).toBe(0);
+  expect(await saveObjective({ name }, { requestId: 'obj' })).toBe(id);
+  expect(await db.objectives.count()).toBe(0);
 });

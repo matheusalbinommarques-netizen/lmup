@@ -127,7 +127,7 @@
 .lmu-button.lmu-button--l.lmu-button--l.lmu-button--l {
   font-family: var(--lmu-font);
   line-height: 1.2;
-  border-radius: 6px;
+  border-radius: var(--lmu-button-radius, 6px);
 }
 .lmu-button.lmu-button--s.lmu-button--s.lmu-button--s {
   min-height: var(--lmu-button-s, 2.25rem);

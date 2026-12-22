@@ -15,12 +15,14 @@ type Writer = Pick<Storage, 'setItem'>;
 export function hasBackupContent(data: {
   tasks: number;
   projects: number;
+  objectives?: number;
   events: number;
   profile?: { totalXpEarned: number; world?: { quest: string } };
 }): boolean {
   return (
     data.tasks > 0 ||
     data.projects > 0 ||
+    (data.objectives ?? 0) > 0 ||
     data.events > 0 ||
     (data.profile?.totalXpEarned ?? 0) > 0 ||
     ['active', 'solved'].includes(data.profile?.world?.quest ?? '')

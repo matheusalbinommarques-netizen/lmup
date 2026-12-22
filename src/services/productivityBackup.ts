@@ -18,6 +18,17 @@ export const PRODUCTIVITY_TABLES = [
   'achievementReceipts',
 ];
 type Row = Record<string, any>;
+// Uma passagem por tabela. Refiltrar todo o histórico para cada ocorrência
+// tornava a validação quadrática em backups com anos de atividade.
+function byOccurrence(rows: Row[]) {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const group = groups.get(row.occurrenceId);
+    if (group) group.push(row);
+    else groups.set(row.occurrenceId, [row]);
+  }
+  return groups;
+}
 function requireValue(ok: unknown, message: string): asserts ok {
   if (!ok) refuseBackup(message);
 }
@@ -37,6 +48,16 @@ export function validateProductivityBackup(
   const tasks = new Set(lists.tasks.map((row) => row.id));
   const routines = new Map(lists.routines.map((row) => [row.id, row]));
   const occurrences = new Map(lists.occurrences.map((row) => [row.id, row]));
+  const historyByOccurrence = byOccurrence(lists.executionRecords);
+  const eventsByOccurrence = byOccurrence(lists.activityEvents);
+  const executionsById = new Map(
+    lists.executionRecords.map((row) => [row.id, row]),
+  );
+  const eventsById = new Map(lists.activityEvents.map((row) => [row.id, row]));
+  const auditById = new Map(
+    lists.productivityAudit.map((row) => [row.id, row]),
+  );
+  const sessionIds = new Set(lists.savedMissionSessions.map((row) => row.id));
   // PRD-090: cadastro com planejamento inválido (prazo, duração, hora) entra
   // como está, sem reparo. O app já o deixa fora do plano e o lista para a
   // pessoa corrigir (invalidPlanningTasks); recusar o arquivo inteiro faria
@@ -136,9 +157,9 @@ export function validateProductivityBackup(
       !['discarded', 'excused'].includes(row.status) || row.value === 0,
       'pausa ou descarte com execução',
     );
-    const history = lists.executionRecords
-      .filter((record) => record.occurrenceId === row.id)
-      .sort((a, b) => a.revision - b.revision);
+    const history = (historyByOccurrence.get(row.id) ?? []).sort(
+      (a, b) => a.revision - b.revision,
+    );
     if (history.length)
       requireValue(
         history.at(-1)!.after === row.value,
@@ -266,9 +287,7 @@ export function validateProductivityBackup(
       requireValue(
         typeof row.sessionId === 'string' &&
           row.source === 'session' &&
-          lists.savedMissionSessions.some(
-            (session) => session.id === row.sessionId,
-          ),
+          sessionIds.has(row.sessionId),
         'sessão de execução inválida',
       );
     requireValue(
@@ -408,9 +427,7 @@ export function validateProductivityBackup(
     if (event.debtAdded) {
       resources(event.debtAdded);
       if (event.kind === 'reversal') {
-        const source = lists.activityEvents.find(
-          (row) => row.id === event.sourceEventId,
-        );
+        const source = eventsById.get(event.sourceEventId);
         requireValue(source, 'débito sem origem');
         const gross = source.grossReward ?? source.reward;
         const stageGold =
@@ -427,9 +444,7 @@ export function validateProductivityBackup(
           'débito difere da origem',
         );
       } else {
-        const audit = lists.productivityAudit.find(
-          (row) => row.id === event.id.replace(/^debt:/, 'progress:'),
-        );
+        const audit = auditById.get(event.id.replace(/^debt:/, 'progress:'));
         requireValue(
           audit?.action === 'correction' &&
             (!event.deletedPersonalTask ||
@@ -462,9 +477,7 @@ export function validateProductivityBackup(
   );
   for (const row of eachRow('occurrences', lists.occurrences)) {
     const due = { xp: 0, gold: 0, food: 0 };
-    for (const event of lists.activityEvents.filter(
-      (entry) => entry.occurrenceId === row.id,
-    ))
+    for (const event of eventsByOccurrence.get(row.id) ?? [])
       for (const key of ['xp', 'gold', 'food'] as const) {
         due[key] +=
           (event.kind === 'task'
@@ -487,7 +500,7 @@ export function validateProductivityBackup(
     ),
   )) {
     const requestId = event.id.replace(/^progress:/, '');
-    const record = lists.executionRecords.find((row) => row.id === requestId);
+    const record = executionsById.get(requestId);
     requireValue(
       record && record.occurrenceId === event.occurrenceId,
       'recompensas duplicadas ou sem execução',

@@ -25,7 +25,7 @@ export const gameLayerLabels: Record<
   discreta: {
     title: 'Discreta',
     description:
-      'Uma linha de XP; a Jornada fica no rodapé da lateral ou em "Mais".',
+      'Uma linha de XP. Abra a Jornada no rodapé da lateral ou pelo ícone de montanha no topo do celular.',
   },
   desligada: {
     title: 'Desligada',

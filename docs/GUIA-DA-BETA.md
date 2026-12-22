@@ -1,12 +1,12 @@
 # Level Me Up — Beta local
 
-Esta versão organiza missões, passos, notas, projetos e revisões e registra seu progresso neste navegador. A personalidade é provisória; as sessões de avaliação com pessoas foram adiadas pelo autor. Esta entrega não é uma V1 validada nem contém sincronização com nuvem.
+Esta Beta organiza missões, rotinas, projetos, objetivos e revisões e registra seu progresso neste navegador. Não há sincronização com a nuvem. O guia acompanha o código do pacote. Confira **Sobre esta versão** na instalação em uso antes de contar com as opções e os limites descritos aqui.
 
 ## Abrir a cópia local
 
 Se o app já está aberto ou instalado no PC de desenvolvimento, continue usando http://127.0.0.1:5174. Não inicie outro servidor nessa porta.
 
-O pacote contém arquivos estáticos e um servidor local simples. Para iniciar uma cópia extraída, use Node.js 22.12+ ou 24 e execute, dentro da pasta do pacote:
+O pacote contém arquivos estáticos e um servidor local simples. Use Node.js 22.x a partir de 22.17.0 ou 24.x. Na pasta do pacote extraído, execute o comando abaixo.
 
 ```sh
 node iniciar.mjs
@@ -18,12 +18,14 @@ Instalar pelo menu do navegador cria o acesso do app. A primeira preparação of
 
 ## Usar a jornada
 
-1. Em Hoje, crie uma missão ou retome uma que já começou. No primeiro uso, os exemplos opcionais abrem um rascunho editável; cancelar não cria uma tarefa.
-2. Acrescente passos se forem úteis. Eles ajudam a executar; o esforço escolhido define o XP base.
-3. Ao pausar, deixe uma nota e aguarde a confirmação de salvamento. Depois, use Continuar missão.
-4. Conclua quando terminar. Você pode desfazer uma conclusão e corrigir um registro. Não é necessário manter o app aberto para preservar progresso já salvo.
+1. Use **Hoje** para executar e **Semana** para ver a agenda. Em **Planejar**, escolha Missões, Rotinas, Projetos ou Objetivos. No celular, **Planejar** fica na barra inferior. **Evolução** reúne Resumo, Roda da Vida e Indicadores.
+2. Em Hoje, escolha **Adicionar missão**, toque em **+** no celular ou pressione **N** com o atalho ativo e fora de um campo de texto. Digite, por exemplo, `Estudar amanhã às 9h 45min`. Confira a prévia. A data escrita tem prioridade sobre o destino padrão. Para manter a frase inteira como título, escolha **Usar só o texto**.
+3. Pressione **Enter** para salvar ou escolha **Mais detalhes** para editar antes de criar. O formulário recebe o destino, horário, duração, repetição, tratamento das pendências e projeto indicados na prévia. Você também pode guardar uma missão sem data em **Algum dia**.
+4. Se concluir duas ocorrências da mesma missão em Hoje, confira a data de origem na linha antes de escolher **Desfazer**. O app estorna só aquela conclusão. Se o registro mudou em outra aba, confira a lista atualizada. Conclusões antigas sem recibo suficiente não admitem estorno exato.
 
-No Refúgio, use Ver paisagem para explorar os quatro ambientes sem mudar o progresso. O cartão do marco distingue o que foi alcançado pelo XP do que tem prêmio registrado, estornado ou marcado como recebido em dados antigos. Ver registro deste marco mostra o recibo da ação quando ele existe.
+Nos menus **⋯**, use as setas para cima e para baixo para percorrer as ações, **Home** e **End** para ir aos extremos e **Esc** para fechar.
+
+Perfis novos começam na camada **Discreta**. Abra **Jornada** no rodapé da lateral ou pelo ícone de montanha no topo do celular para acessar Herói, Acampamento, Mundo e Loja. Ganhos futuros compensam o débito de uma conclusão desfeita. A camada **Desligada** oculta o jogo e os avisos de recompensa sem apagar o progresso.
 
 ## Atualizar e identificar a revisão
 
@@ -39,15 +41,47 @@ Isso verifica arquivos ausentes, extras ou alterados. Não é uma assinatura dig
 
 ## Preservar a jornada
 
-Em Configurações, use Exportar dados e confira o arquivo na pasta de downloads. Guarde uma cópia externa antes de trocar de computador, navegador ou origem. Navegador, protocolo, host e porta definem o espaço dos dados: localhost e 127.0.0.1 não são o mesmo endereço para esse fim. Instalação e uso offline não sincronizam nem substituem backup.
+Em **Configurações → Dados e cópias**, use **Exportar dados** e confira o arquivo na pasta de downloads. O backup normal é um JSON de até **64 MiB** no formato 5. Guarde uma cópia privada fora do navegador antes de atualizar, importar, reiniciar ou trocar de computador. O perfil do navegador e o endereço determinam onde os dados ficam. `localhost` e `127.0.0.1` abrem espaços separados, assim como portas diferentes. O lembrete de backup aparece após 14 dias com conteúdo, mesmo que você só tenha objetivos.
 
-Para trazer dados a outra instalação, use Importar backup, confira o resumo e confirme a substituição apenas se for o arquivo desejado. A importação guarda uma recuperação local do estado anterior. Para voltar a esse estado, na área Recuperação local use Exportar recuperação mais recente. Depois importe esse arquivo, confira o resumo e confirme a substituição da jornada.
+### Manter duas cópias em uma pasta
 
-Uma importação com recibos de marcos incompatíveis com o contador de prêmios é recusada antes de substituir a jornada. O estado atual permanece disponível; conserve o arquivo para conferência e use um backup válido para restaurar.
+Em navegadores compatíveis, como Chrome ou Edge no computador, use **Cópia automática em pasta → Escolher pasta**. Escolha uma pasta privada. Quem tiver acesso poderá ler nomes, notas, avaliações e histórico. O app grava a primeira cópia e, enquanto estiver aberto e autorizado, respeita um intervalo mínimo de 30 minutos entre cópias automáticas.
 
-Recuperações ficam no mesmo navegador e também são removidas se os dados do site forem apagados. Se o navegador negar armazenamento ou faltar espaço, mantenha o rascunho aberto, copie suas notas e use o backup que estiver disponível. O app preserva dados anteriores quando uma operação falha; texto ainda não salvo na aba pode ser perdido ao fechá-la.
+- `lmup-backup.json` guarda a cópia mais recente.
+- `lmup-backup-anterior.json` recebe a cópia anterior quando a jornada muda. Guarde arquivos separados se quiser manter outras datas.
+
+Se aparecer um aviso de falha, confira a pasta. Use **Reautorizar pasta** se solicitado ou **Copiar agora** para tentar de novo. Se o app não puder conferir um arquivo existente, preserve-o em outro local antes de repetir. Enquanto isso, use **Exportar dados**. A opção **Desligar** interrompe as cópias automáticas e mantém os arquivos já gravados.
+
+### Restaurar ou reiniciar
+
+Use **Importar backup**, confira o resumo e confirme só se quiser substituir a jornada atual. A importação valida o arquivo antes da troca. Se houver erro, conserve o arquivo e tente outra cópia. Se faltar espaço, mantenha o rascunho aberto e copie as notas ainda não salvas.
+
+**Reiniciar a jornada** pede que você digite `REINICIAR`. Remove missões, projetos, objetivos, avaliações, notas de revisão, histórico, itens e progresso dos companheiros. Permanecem nome, avatar, camada de jogo, horários, disponibilidade, lembretes de revisão e preferências de leitura.
+
+Antes de importar ou reiniciar, o app guarda uma recuperação local. Para voltar ao estado anterior, use **Recuperação local → Exportar recuperação mais recente** e importe esse arquivo. O navegador mantém até cinco recuperações recentes, além das cópias de migração quando disponíveis. Apagar os dados do site remove todas elas.
+
+Excluir um objetivo remove suas avaliações e vínculos da jornada atual. As missões, rotinas e projetos vinculados permanecem. Os novos recibos de objetivos guardam identificadores, ação e data, sem duplicar os textos. A exclusão também reduz os recibos antigos daquele objetivo. Arquivos e recuperações anteriores podem conservar os dados excluídos e restaurá-los ao importar.
+
+### Resgatar dados se a exportação falhar
+
+Use **Resgatar uma cópia bruta → Baixar cópia bruta**. Se o app não abrir os dados, a tela de erro oferece **Baixar cópia bruta dos dados**. Confira o download e preserve o navegador de origem. O arquivo inclui todas as tabelas, inclusive recuperações locais e possíveis registros antigos ou excluídos. Guarde-o em local privado.
+
+A cópia bruta sai sem validação. **Importar backup** ainda verifica os dados e o limite de 64 MiB. Arquivos maiores ou inválidos podem servir para resgate, mas não entram diretamente no app. As recuperações incluídas na cópia bruta ficam no arquivo e não são transferidas.
+
+### Levar os dados à versão anterior
+
+O banco atual está na versão 7. Nunca o abra com um aplicativo que só conheça a versão 6 do banco. Guarde primeiro um backup normal e use **Voltar para a versão anterior do app**. Os arquivos de compatibilidade usam o formato 4 e têm limite de **25 MiB**. Importe o arquivo em outro navegador com a versão anterior, lembrando que a importação substitui os dados de destino.
+
+- **Baixar cópia de antes da atualização**, quando disponível, recupera o estado anterior à migração, sem as mudanças posteriores.
+- **Exportar dados atuais para a versão anterior** deixa de fora objetivos, vínculos e avaliações. Missões com repetição mensal, por intervalo, com meta semanal ou data de término vão pausadas e sem a regra de repetição. Os dados no navegador de origem permanecem intactos.
+
+### Editar o perfil em mais de uma aba
 
 O perfil mantém um rascunho enquanto está aberto. Se outra aba mudar o mesmo nome ou avatar, a edição é recusada para evitar sobrescrita silenciosa: copie o que quiser manter e reabra o formulário. XP, saldos e alterações em outros campos são preservados.
+
+## Créditos do pacote
+
+Os ícones de linha usam o conjunto Lucide. O aviso acompanha o pacote em `LUCIDE-LICENSE.txt`. A licença da fonte Cormorant Garamond fica em `build/fonts/cormorant-garamond/OFL.txt`.
 
 ## Limitações desta Beta
 

@@ -107,17 +107,23 @@
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
     gap: 0.75rem 1.5rem;
   }
   .emblems li {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.9rem;
     align-items: center;
     padding: 0.75rem;
     border: 1px solid var(--lmu-line);
     border-radius: 0.6rem;
     background: #061115a6;
+  }
+  .emblems li > div {
+    flex: 1 1 9rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .medal {
     flex: none;
@@ -153,15 +159,7 @@
   .empty {
     margin: 0;
   }
-  @media (max-width: 1100px) {
-    .emblems {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
   @media (max-width: 640px) {
-    .emblems {
-      grid-template-columns: 1fr;
-    }
     .count {
       margin: 0;
     }

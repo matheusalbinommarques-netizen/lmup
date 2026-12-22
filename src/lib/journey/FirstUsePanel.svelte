@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from '$lib/ui/Icon.svelte';
   import Button from '$lib/ui/Button.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import DayHoursForm from './DayHoursForm.svelte';
@@ -139,6 +140,11 @@
     aria-labelledby="first-use-title"
     data-step={step}
   >
+    <div class="step-track" aria-hidden="true">
+      {#each FIRST_USE_STEPS as key, index (key)}<span
+          class:reached={index < position}
+        ></span>{/each}
+    </div>
     <header>
       <div>
         <p class="first-use-eyebrow">
@@ -146,34 +152,12 @@
         </p>
         <h2 id="first-use-title">Ajustar o LMUP para você</h2>
       </div>
-      <div class="first-use-exit">
-        <Button
-          variant="quiet"
-          size="s"
-          disabled={busy}
-          onclick={() =>
-            run(
-              postponeFirstUse,
-              'Tudo bem. Quando quiser, continue em Configurações.',
-            )}>Agora não</Button
-        ><Button
-          variant="quiet"
-          size="s"
-          disabled={busy}
-          onclick={() =>
-            run(
-              skipFirstUse,
-              'Preparação encerrada. Tudo pode ser ajustado em Configurações.',
-            )}>Pular tudo</Button
-        >
-      </div>
     </header>
 
     {#if step === 'areas'}
       <h3>O que você quer acompanhar?</h3>
       <p class="first-use-hint">
-        Ideias da Roda da Vida. Escolha quantas quiser, ou nenhuma. Você pode
-        criar outras quando precisar.
+        Escolha as áreas da sua rotina. Você pode mudar depois.
       </p>
       <ul class="first-use-chips" aria-label="Sugestões de áreas">
         {#each domainSuggestions as row (row.key)}
@@ -189,7 +173,13 @@
               >{#if row.icon}<ApprovedIcon
                   name={row.icon}
                   size={20}
+                />{:else}<Icon
+                  name="spark"
+                  size={20}
                 />{/if}{row.name}{#if taken}<small>· já existe</small
+                >{:else if picked.includes(row.key)}<span
+                  class="picked"
+                  aria-hidden="true">✓</span
                 >{/if}</button
             >
           </li>{/each}
@@ -308,6 +298,27 @@
         >
       </div>
     {/if}
+    <div class="first-use-exit">
+      <Button
+        variant="quiet"
+        size="s"
+        disabled={busy}
+        onclick={() =>
+          run(
+            postponeFirstUse,
+            'Tudo bem. Quando quiser, continue em Configurações.',
+          )}>Agora não</Button
+      ><Button
+        variant="quiet"
+        size="s"
+        disabled={busy}
+        onclick={() =>
+          run(
+            skipFirstUse,
+            'Preparação encerrada. Tudo pode ser ajustado em Configurações.',
+          )}>Pular tudo</Button
+      >
+    </div>
     {#if error}<p class="journey-error" role="alert">{error}</p>{/if}
   </section>{/if}
 
@@ -315,12 +326,13 @@
   .first-use {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
-    padding: 14px 16px;
+    padding: 18px;
+
     border: 1px solid var(--lmu-line);
-    border-radius: 10px;
-    background: var(--lmu-surface);
+    border-radius: 16px;
+    background: linear-gradient(140deg, #153039, var(--lmu-surface) 70%);
   }
   .first-use header {
     display: flex;
@@ -329,7 +341,19 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  /* Cormorant só de 22 px para cima: títulos do painel na fonte do sistema. */
+  .step-track {
+    display: flex;
+    gap: 6px;
+  }
+  .step-track span {
+    flex: 1;
+    height: 4px;
+    border-radius: 4px;
+    background: #315059;
+  }
+  .step-track .reached {
+    background: var(--lmu-positive);
+  }
   .first-use h2,
   .first-use h3 {
     margin: 0;
@@ -337,21 +361,29 @@
     font-weight: 600;
   }
   .first-use h2 {
-    font-size: 1.05rem;
+    font: 650 1.6rem/1.15 var(--lmu-display);
+    color: #fff0d6;
   }
   .first-use h3 {
     font-size: 1rem;
   }
   .first-use-eyebrow {
-    margin: 0 0 2px;
-    color: var(--lmu-muted);
+    margin: 0 0 4px;
+    font-weight: 550;
+    color: var(--lmu-positive);
     font-size: 0.8rem;
   }
   .first-use-exit {
     display: flex;
     flex-wrap: wrap;
+    justify-content: space-between;
     gap: 4px;
-    margin-left: auto;
+    width: 100%;
+    border-top: 1px solid var(--lmu-line);
+    padding-top: 6px;
+  }
+  .first-use-hint + .first-use-chips {
+    margin-top: 2px;
   }
   .first-use-hint {
     margin: 0;
@@ -359,31 +391,43 @@
     font-size: 0.875rem;
   }
   .first-use-chips {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
     gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   .chip {
-    display: inline-flex;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
     align-items: center;
     gap: 6px;
-    min-height: 2.25rem;
-    padding: 0 12px 0 8px;
-    border: 1px solid var(--lmu-control-line);
-    border-radius: 999px;
-    background: transparent;
+    min-height: 2.75rem;
+    padding: 5px 8px;
+    border: 1px solid #4d6970;
+    border-radius: 10px;
+    background: #0c1d2480;
     color: var(--lmu-text);
     font: inherit;
     font-size: 0.875rem;
     cursor: pointer;
   }
-  .chip[aria-pressed='true'] {
-    border-color: var(--lmu-action);
+  .chip:hover:enabled {
     background: var(--lmu-raised);
-    box-shadow: inset 0 0 0 1px var(--lmu-action);
+  }
+  .chip[aria-pressed='true'] {
+    border-color: var(--lmu-positive);
+    background: #18443f;
+    color: #c6ffec;
+  }
+  .chip .picked {
+    margin-left: auto;
+    font-weight: 700;
+    color: var(--lmu-positive);
   }
   .chip:disabled {
     cursor: default;
@@ -403,11 +447,12 @@
     gap: 8px;
   }
   .first-use-custom label {
+    flex: 1 0 100%;
     font-size: 0.875rem;
     color: var(--lmu-muted);
   }
   .first-use-custom input {
-    flex: 1 1 8rem;
+    flex: 1 1 7rem;
     min-width: 0;
     min-height: var(--lmu-control, 2.5rem);
     padding: 0 10px;

@@ -41,6 +41,9 @@ const source = {
 const guide = await readFile(join(project, 'docs/GUIA-DA-BETA.md'));
 const extras = {
   'COMO-USAR.md': guide,
+  'LUCIDE-LICENSE.txt': await readFile(
+    join(project, 'src/lib/content/LUCIDE-LICENSE.txt'),
+  ),
   'iniciar.mjs': Buffer.from(
     "process.env.LMU_PREVIEW_PORT ??= '5174';\nawait import('./scripts/serve-static.mjs');\n",
   ),

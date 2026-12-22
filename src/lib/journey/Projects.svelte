@@ -249,7 +249,35 @@
     selected = project;
     archiveOpen = true;
   }
-  function edit(project?: HeroProject) {
+  // Os exemplos só preenchem o formulário. A pessoa revisa antes de criar.
+  const examples = [
+    {
+      name: 'Preparar uma viagem',
+      icon: 'mapa',
+      stages: [
+        'Definir o roteiro',
+        'Reservar hospedagem',
+        'Organizar a bagagem',
+      ],
+    },
+    {
+      name: 'Montar um portfólio',
+      icon: 'estudo',
+      stages: [
+        'Escolher trabalhos',
+        'Escrever os estudos de caso',
+        'Publicar o portfólio',
+      ],
+    },
+    {
+      name: 'Reformar um cômodo',
+      icon: 'projeto_atividade',
+      stages: ['Medir o espaço', 'Fazer o orçamento', 'Executar a reforma'],
+    },
+  ];
+  let example = $state.raw<(typeof examples)[number]>();
+  function edit(project?: HeroProject, initial?: (typeof examples)[number]) {
+    example = initial;
     selected = project;
     formOpen = true;
   }
@@ -283,22 +311,34 @@
   <ListHeading
     title="Projetos"
     sub={board?.active.length ? summary : undefined}
-    actions={headActions}
+    actions={data?.projects.length ? headActions : undefined}
   />
   {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
   {#if !data || !board}<p>Abrindo seus projetos…</p>
   {:else if !data.projects.length}
-    <section class="first">
-      <ApprovedIcon name="projetos_navegacao" size={48} />
-      <div>
-        <h2>O que você quer construir?</h2>
+    <section class="first" aria-labelledby="first-project-title">
+      <div class="first-copy">
+        <h2 id="first-project-title">O que você quer construir?</h2>
         <p>
-          Projeto é o que leva mais de um dia. Basta um nome para começar;
-          etapas, prazo e durações entram quando ajudarem.
+          Reúna em um projeto as missões que levam vários dias. Comece pelo nome
+          e adicione etapas e prazos quando quiser.
         </p>
-        <Button variant="secondary" onclick={() => edit()}
-          >Criar meu primeiro projeto</Button
-        >
+        {@render headActions()}
+      </div>
+    </section>
+    <section class="examples" aria-labelledby="project-examples-title">
+      <h2 id="project-examples-title">Ou comece com um exemplo</h2>
+      <div class="choices">
+        {#each examples as item (item.name)}
+          <button type="button" onclick={() => edit(undefined, item)}>
+            <ApprovedIcon name={item.icon} size={36} />
+            <span
+              >{item.name}<small>{item.stages.length} etapas editáveis</small
+              ></span
+            >
+            <Icon name="arrow" size={18} />
+          </button>
+        {/each}
       </div>
     </section>
   {:else}
@@ -502,6 +542,7 @@
 <ProjectForm
   bind:open={formOpen}
   project={selected}
+  {example}
   onSaved={() => say('Projeto salvo neste navegador.')}
 /><ProjectPause
   bind:project={pausing}
@@ -541,24 +582,92 @@
   .projects > :global(.list-heading) {
     margin-bottom: 0;
   }
+  .projects:has(.first) > :global(.list-heading) {
+    background: none;
+    border: none;
+  }
   .first {
-    display: flex;
-    gap: 16px;
+    display: grid;
     align-items: center;
-    padding: 18px 20px;
+    position: relative;
+    isolation: isolate;
+    min-height: clamp(16rem, 29cqi, 23rem);
+    padding: clamp(1.5rem, 4cqi, 3.5rem);
     border: 1px solid var(--lmu-line);
-    border-radius: 10px;
-    background: var(--lmu-surface);
+    border-radius: 18px;
+    background: linear-gradient(120deg, var(--lmu-surface), var(--lmu-bg));
+  }
+  .first::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 37%;
+    border-radius: inherit;
+    background: url('/art/ui/projetos-cartao.webp') center 53% / cover;
+    mask-image: linear-gradient(90deg, transparent, #000 50%);
+  }
+  .first-copy {
+    max-width: min(47%, 28rem);
   }
   .first h2 {
     margin: 0;
-    font: 500 1.5rem/1.2 var(--lmu-display);
-    color: #f1ead6;
+    font: 600 clamp(2rem, 4.25cqi, 3.25rem)/1.04 var(--lmu-display);
+    text-wrap: balance;
+    color: var(--lmu-heading, var(--lmu-text));
   }
   .first p {
-    margin: 6px 0 12px;
-    max-width: 60ch;
-    color: #c9d3cc;
+    line-height: 1.55;
+    margin: 14px 0 22px;
+    color: var(--lmu-text);
+    text-wrap: pretty;
+  }
+  .examples h2 {
+    margin: 14px 0 12px;
+    font: 600 1.375rem/1.2 var(--lmu-display);
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 10px;
+  }
+  .choices button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--lmu-line);
+    border-radius: 12px;
+    background: var(--lmu-surface);
+    color: var(--lmu-muted);
+    padding: 14px 16px;
+    cursor: pointer;
+    font: 600 0.9375rem/1.45 var(--lmu-font);
+  }
+  .choices button > span {
+    color: var(--lmu-text);
+  }
+  .choices small {
+    display: block;
+    color: var(--lmu-muted);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+  .choices button:is(:hover, :focus-visible) {
+    border-color: var(--lmu-action);
+    background: var(--lmu-raised);
+    color: var(--lmu-action);
+  }
+  :global(html[data-game-layer='desligada']) .first::before {
+    display: none;
+  }
+  :global(html[data-game-layer='desligada']) .first-copy {
+    max-width: 36rem;
+  }
+  :global(html[data-game-layer='desligada']) .first {
+    min-height: 0;
+    padding-block: 1.5rem;
   }
   .bar {
     display: flex;
@@ -568,6 +677,7 @@
   }
   .tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .tabs button,
@@ -661,8 +771,12 @@
     grid-template-columns: var(--project-grid);
     align-items: end;
     gap: 0 18px;
-    padding: 0 4px 5px;
-    border-bottom: 1px solid var(--lmu-line);
+    padding: 10px 12px;
+    background: var(--lmu-surface);
+    border: 1px solid var(--lmu-line);
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    font-weight: 600;
     font-size: 0.75rem;
     color: var(--lmu-muted);
   }
@@ -670,7 +784,8 @@
     display: none;
   }
   .keys {
-    white-space: nowrap;
+    display: inline-block;
+    font-weight: 400;
   }
   .keys i {
     display: inline-block;
@@ -678,7 +793,11 @@
     height: 8px;
     margin: 0 4px 0 6px;
     border-radius: 2px;
-    background: #4d655e;
+    background: repeating-linear-gradient(
+      120deg,
+      var(--lmu-muted) 0 2px,
+      var(--lmu-raised) 2px 4px
+    );
   }
   .keys .dated {
     background: var(--lmu-positive);
@@ -689,9 +808,14 @@
     margin: -10px 0 0;
     padding: 0;
   }
+  .rows,
+  .simple {
+    border: 1px solid var(--lmu-line);
+    border-radius: 0 0 10px 10px;
+  }
   .simple {
     margin: 0;
-    border-top: 1px solid var(--lmu-line);
+    border-radius: 10px;
   }
   .simple li {
     display: flex;
@@ -699,8 +823,8 @@
     gap: 8px 16px;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 12px;
+    border-bottom: 1px solid var(--lmu-line);
   }
   .simple h2 {
     margin: 0;
@@ -746,7 +870,9 @@
     }
     .rows {
       margin: 0;
-      border-top: 1px solid var(--lmu-line);
+      display: grid;
+      gap: 10px;
+      border: 0;
     }
     .bar {
       gap: 4px 12px;
@@ -762,7 +888,28 @@
       margin-left: 0;
     }
     .first {
-      align-items: flex-start;
+      min-height: 0;
+      padding: clamp(6rem, 32cqi, 11rem) 18px 20px;
+    }
+    .first::before {
+      inset: 0 0 auto;
+      height: clamp(8rem, 41cqi, 15rem);
+      background-position: center 48%;
+      mask-image: linear-gradient(#000 28%, transparent 94%);
+    }
+    .first-copy {
+      max-width: 34rem;
+    }
+    .first h2 {
+      font-size: 1.8rem;
+      line-height: 1.1;
+    }
+    .first p {
+      font-size: 0.9375rem;
+      margin: 8px 0 14px;
+    }
+    .choices button {
+      padding: 10px 12px;
     }
   }
   @media (max-width: 760px), (pointer: coarse) {

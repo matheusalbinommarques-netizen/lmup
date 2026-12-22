@@ -1,0 +1,19 @@
+{
+  "ferramenta": "OpenAI image_gen",
+  "data": "2026-12-21",
+  "revisao": "Prévia local do Level Me Up. Revisar direitos de distribuição com o autor antes de uso externo.",
+  "artes": [
+    {
+      "nome": "Mesa do cartógrafo",
+      "saida": "static/art/ui/mesa-do-cartografo.webp",
+      "origem": "Geração original",
+      "prompt": "Original landscape 3:2 digital painting, full bleed, for an illustrated fantasy planner EMPTY STATE, a quiet master cartographer's writing desk in Védria early before sunrise. Cinematic three-quarter overhead view. Strong asymmetrical composition: concentrate the entire beautiful still life on the RIGHT half, the LEFT 48 percent should be almost empty dark midnight petrol teal textured wood in soft shadow with only barely visible contour map lines. At 75% across and 54% down, a weathered, open, thick field journal of blank ivory deckled parchment, dark leather and a thin turquoise ribbon, a blue-green jay feather quill lying diagonally across its page, a small brass compass on an unfurled map by the lower edge. To the far upper right a cropped glowing antique amber glass lantern reflecting softly on the paper, a sprig of pine. Rich controlled pools of golden light against cool dark teal blue shadows. Natural mature painterly fantasy illustration with fine brush texture, atmospheric, grounded materials, beautiful cinematic hierarchy and a gentle sense of anticipation. Match the warm copper light on natural textures and cold blue-green shadows of a painted epic fantasy refuge. Important objects in the middle horizontal 65% band and RIGHT side. No humans, no letters or text anywhere, no markings on journal pages, no characters, no labels, no logos, no magical effects or interface elements or frames. Single unified place, no split line, no white margin. This is a finished painting, not a UI mockup."
+    },
+    {
+      "nome": "Védria ao luar",
+      "saida": "static/art/ui/vedria-luar.webp",
+      "origem": "Edição de static/art/ui/vedria-banner.webp do projeto",
+      "prompt": "Edit target: the supplied landscape panorama from the user's own Level Me Up project, as an alternate NIGHT version for the same app. Keep wide cinematic horizontal 2.35:1 composition, the same landmarks, the same camera angle and scale, the entire same landscape, waterfalls, stone viaduct and city, the same mature anonymous traveler seen from behind on the far right, no new characters. Transform the golden hour into a breathtaking, calm, cozy moonlit night with deep indigo atmosphere and luminous teal-blue mountain mist. In place of the sun put one glowing ivory crescent moon and its silver reflection on the river. A restrained, soft, luminous ribbon of northern lights in faded jade across the upper sky with stars. Make the fine castle towers and windows come alive with inviting tiny amber lanterns, reflected in the still waters. Soft cool rimlight on the traveler's charcoal cloak and the great tree. Retain hand-painted naturalistic fantasy brushwork, dramatic layered lighting, warm points against cool shadows, grounded materials. Legible at thumbnail size. Most important content in the horizontal middle band. Edge to edge art, no black bars, no words, no letters, no text or graphic overlays, no UI, no frame, no insignias. This is a standalone painting."
+    }
+  ]
+}
