@@ -443,12 +443,7 @@
         edit = true;
       }}>Editar projeto</Button
     >{/snippet}
-  <ListHeading
-    title={project.name}
-    sub={summary}
-    actions={headActions}
-    back={{ href: '/projetos', label: 'Projetos' }}
-  />
+  <ListHeading title={project.name} sub={summary} actions={headActions} />
   <progress
     class="advance"
     value={progress.value}

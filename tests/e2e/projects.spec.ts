@@ -42,6 +42,9 @@ test('exemplo de projeto permite cancelar, recomeçar do zero e salvar etapas ed
   await expect(
     page.getByRole('heading', { level: 1, name: 'Férias na serra' }),
   ).toBeVisible();
+  await expect(
+    page.locator('main').getByRole('link', { name: 'Projetos', exact: true }),
+  ).toHaveCount(1);
   await page.reload();
   await expect(page.locator('.stage-head h2')).toHaveText([
     'Escolher trilhas',

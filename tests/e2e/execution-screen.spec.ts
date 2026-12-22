@@ -215,6 +215,7 @@ test('mover na fila muda o Dia; pular não muda a ordem', async ({ page }) => {
   await seed(page);
   await page.getByRole('button', { name: 'Iniciar dia', exact: true }).click();
   await expect(page).toHaveURL(/fila=dia$/);
+  await expect(page.getByRole('main')).toHaveCount(1);
   const queue = page.getByRole('complementary', { name: 'Fila do dia' });
   await openQueue(page);
   await expect(

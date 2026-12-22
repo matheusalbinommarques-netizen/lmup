@@ -531,7 +531,7 @@
   </header>
 
   <div class="layout">
-    <main class="focus">
+    <div class="focus">
       {#if error}<p role="alert" class="journey-error">{error}</p>{/if}
       <p role="status" class="status-line">{notice}</p>
 
@@ -805,7 +805,7 @@
             >{/if}
         {/if}
       {/if}
-    </main>
+    </div>
 
     {#if queue.length > 1}
       <aside class="queue" aria-labelledby="queue-title">
@@ -863,11 +863,11 @@
 
 <style>
   .execution {
-    --x-bg: #061114;
-    --x-text: #eee9db;
-    --x-muted: #a6b9a6;
-    --x-line: #3b5047;
-    --x-positive: #7bc4b1;
+    --x-bg: var(--lmu-bg, #091419);
+    --x-text: var(--lmu-text, #f6f2e9);
+    --x-muted: var(--lmu-muted, #adc2c5);
+    --x-line: var(--lmu-line, #30474e);
+    --x-positive: var(--lmu-positive, #7adac0);
     --x-title: #fff1d6;
     min-height: 100dvh;
     background: var(--x-bg);
@@ -1179,15 +1179,30 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    pointer-events: none;
+    cursor: pointer;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .queue summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin: 0 5px;
+    flex: none;
+    border-right: 2px solid var(--x-positive);
+    border-bottom: 2px solid var(--x-positive);
+    transform: rotate(45deg);
+  }
+  .queue details[open] summary::after {
+    transform: rotate(225deg);
   }
   .queue summary::-webkit-details-marker {
     display: none;
   }
   .queue h2 {
-    margin: 0 4px 10px;
-    font-size: 13px;
-    letter-spacing: 0.12em;
+    margin: 0 auto 0 0;
+    font: 650 0.875rem/1.4 var(--lmu-font);
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--x-muted);
   }
@@ -1290,6 +1305,7 @@
     }
     .with-queue .layout {
       grid-template-columns: minmax(0, 1fr);
+      align-content: start;
     }
     .focus {
       padding: 20px 16px 24px;
@@ -1349,14 +1365,6 @@
       border-left: 0;
       border-top: 1px solid var(--x-line);
       padding: 12px 16px;
-    }
-    .queue summary {
-      pointer-events: auto;
-      cursor: pointer;
-      min-height: 44px;
-    }
-    .queue h2 {
-      margin: 0;
     }
     .q-move button {
       width: 44px;
