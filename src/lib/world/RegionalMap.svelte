@@ -76,6 +76,9 @@
         >{/each}
     </div>
   </div>
+  <p class="selection" aria-live="polite">
+    {locations.find((place) => place.id === selected)?.name}
+  </p>
   <p class="legend">
     <span>✦ Local atual</span><span>● Conhecido</span><span
       >◌ Não descoberto</span
@@ -88,10 +91,11 @@
 
 <style>
   .region-map {
+    container: region / inline-size;
     border: 1px solid #8c744a;
     border-radius: 14px;
     overflow: hidden;
-    background: #0a1b1d;
+    background: var(--lmu-surface, #10232a);
   }
   .map-top {
     padding: 16px 20px;
@@ -157,7 +161,7 @@
     min-height: 44px;
     padding: 0;
     max-width: 30%;
-    font: 600 0.86rem var(--lmu-display);
+    font: 650 0.8125rem/1.3 var(--lmu-font);
   }
   .pin {
     display: grid;
@@ -185,7 +189,7 @@
   .unavailable {
     position: absolute;
     top: -5px;
-    left: calc(50% + 8px);
+    left: calc(50% + 4px);
     background: #172222;
     color: #d9cba9;
     border: 1px solid #8c744a;
@@ -197,14 +201,17 @@
   }
   .marker-label {
     border: 1px solid #a38348;
-    border-radius: 5px;
-    background: #071519ed;
+    border-radius: 7px;
+    background: #071519f5;
     padding: 3px 8px;
     text-shadow: 0 1px #000;
   }
   .selected .marker-label {
     border-color: #f8d077;
-    box-shadow: 0 0 9px #e2ad3766;
+    background: #f8d077;
+    color: #182024;
+    text-shadow: none;
+    box-shadow: 0 2px 8px #0009;
   }
   .map-marker:focus-visible {
     outline: 3px solid #fff4d3;
@@ -212,21 +219,25 @@
     border-radius: 6px;
     z-index: 2;
   }
+  .selection {
+    display: none;
+  }
   .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 14px;
-    padding: 0 16px;
+    gap: 5px 14px;
+    padding: 13px 16px 2px;
+    margin: 0;
     font-size: 0.78rem;
     color: #d7d6c6;
   }
   .map-hint {
     font-size: 0.76rem;
-    color: #b4c4bb;
-    padding: 0 16px 10px;
-    margin-top: 12px;
+    padding: 0 16px 14px;
+    margin: 6px 0 0;
+    color: var(--lmu-muted, #adc2c5);
   }
-  @media (max-width: 600px) {
+  @container region (max-width: 37.5rem) {
     .map-top {
       padding: 12px;
     }
@@ -234,33 +245,22 @@
       font-size: 1.4rem;
     }
     .marker-label {
+      display: none;
+    }
+    .selection {
       display: block;
-      position: absolute;
-      top: 38px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: max-content;
-      max-width: 140px;
-      font-size: 0.72rem;
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
+      margin: 0;
+      padding: 10px 16px;
+      background: #162e34;
+      border-bottom: 1px solid var(--lmu-line, #30474e);
+      color: #ffdb91;
+      font-size: 0.9375rem;
+      font-weight: 650;
     }
-    .map-marker:hover .marker-label,
-    .map-marker:focus-visible .marker-label,
-    .map-marker.selected .marker-label {
-      opacity: 1;
-      visibility: visible;
-    }
-    .map-marker[data-location='stone'] .marker-label,
-    .map-marker[data-location='sareth'] .marker-label {
-      left: auto;
-      right: 0;
-      transform: none;
-    }
-    .map-marker[data-location='variel'] .marker-label {
-      left: 0;
-      transform: none;
+    .selected .pin {
+      outline: 2px solid #ffdf95;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 6px #05191cca;
     }
     .map-marker {
       font-size: 1rem;
@@ -271,8 +271,8 @@
       font-size: 22px;
     }
     .legend {
-      gap: 9px;
-      font-size: 0.7rem;
+      gap: 4px 10px;
+      font-size: 0.75rem;
     }
   }
 </style>

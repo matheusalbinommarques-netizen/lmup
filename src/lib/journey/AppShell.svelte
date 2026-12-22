@@ -10,6 +10,7 @@
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import '$lib/rpg-theme.css';
   import './visual.css';
+  import { comfort } from '$services/comfortService';
   import CaptureBar from './CaptureBar.svelte';
   import PlanSheet from './PlanSheet.svelte';
   import { gameLayer } from '$services/gameLayer';
@@ -105,22 +106,22 @@
   <aside class="journey-sidebar" aria-label="Navegação lateral">
     <a href="/" class="journey-brand journey-brand-logo"
       ><img
-        src="/art/brand/logo-400.webp"
-        srcset="/art/brand/logo-400.webp 400w, /art/brand/logo-800.webp 800w"
-        sizes="150px"
-        width="400"
-        height="309"
-        alt={identity.name}
-      /></a
+        src="/art/brand/monograma-64.webp"
+        srcset="/art/brand/monograma-64.webp 1x, /art/brand/monograma-128.webp 2x"
+        width="44"
+        height="44"
+        alt=""
+      /><span>{identity.name}</span></a
     >
     {#if capture}<button
         type="button"
         class="journey-sidebar-add"
+        aria-keyshortcuts={$comfort.noShortcut ? undefined : 'N'}
         aria-haspopup="dialog"
         onclick={() => (adding = true)}
         ><span class="journey-add-mark" aria-hidden="true">+</span><span
           class="journey-nav-label">Adicionar missão</span
-        ></button
+        >{#if !$comfort.noShortcut}<kbd aria-hidden="true">N</kbd>{/if}</button
       >{/if}
     <nav aria-label="Navegação principal">
       {#each groups as group (group.label)}<div

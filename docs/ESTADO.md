@@ -10,6 +10,10 @@ Execução e pendências do plano de 04/11: [reconciliação de 09/11](AUDITORIA
 - Versão publicada: `npm run app:sync-status`, ou GET em `http://127.0.0.1:5174/release.json`. Nada além dessa leitura na porta 5174.
 - Regras de publicação: [SINCRONIZACAO-GITHUB.md](SINCRONIZACAO-GITHUB.md). Autorização vigente e último ciclo: `npm run app:aprovar -- --status`.
 
+## Prévia visual Aurora
+
+A branch local `feat/aurora-visual` parte de `bddaaba` do lote de auditoria. Reúne a identidade visual, as novas pinturas de Hoje, as melhorias em planejamento e progresso e a revisão do Herói e do Mundo. Veja a [direção de arte e o percurso de revisão](arte/AURORA.md). A prévia aguarda avaliação do autor e não altera a versão instalada.
+
 ## Auditoria 360 em andamento
 
 O lote `fix/audit-360` está em trabalho local, sem publicação. As mudanças abaixo descrevem esta branch. Consulte a revisão instalada pelos comandos acima. Use Node.js 22.x a partir de 22.17.0 ou 24.x. Veja os procedimentos no [guia da Beta](GUIA-DA-BETA.md#preservar-a-jornada).

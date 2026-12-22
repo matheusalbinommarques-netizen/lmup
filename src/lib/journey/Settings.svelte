@@ -40,6 +40,7 @@
     setGameLayer,
     type GameLayer,
   } from '$services/gameLayer';
+  import LineIcon from '$lib/ui/LineIcon.svelte';
   import ListHeading from './ListHeading.svelte';
   import DayHoursForm from './DayHoursForm.svelte';
   import CapacityForm from './CapacityForm.svelte';
@@ -113,12 +114,38 @@
     };
   } | null>(null);
   const SECTIONS = [
-    { id: 'tempo', label: 'Dia e tempo' },
-    { id: 'jogo', label: 'Jogo' },
-    { id: 'backup', label: 'Dados e cópias' },
-    { id: 'leitura', label: 'Leitura' },
-    { id: 'aplicativo', label: 'Aplicativo' },
+    { id: 'tempo', icon: 'horario', label: 'Dia e tempo' },
+    { id: 'jogo', icon: 'conquista', label: 'Jogo' },
+    { id: 'backup', icon: 'duplicar', label: 'Dados e cópias' },
+    { id: 'leitura', icon: 'estudo', label: 'Leitura' },
+    { id: 'aplicativo', icon: 'opcoes', label: 'Aplicativo' },
   ];
+  let activeSection = $state('tempo');
+  let sectionList: HTMLDivElement;
+  onMount(() => {
+    const panels = SECTIONS.map(({ id }) =>
+      document.getElementById(id)!,
+    ).reverse();
+    function syncSection() {
+      const end =
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 2;
+      const point = Math.min(160, window.innerHeight * 0.25);
+      activeSection = end
+        ? panels[0].id
+        : (panels.find((panel) => panel.getBoundingClientRect().top <= point)
+            ?.id ?? 'tempo');
+    }
+    const observer = new ResizeObserver(syncSection);
+    observer.observe(sectionList);
+    window.addEventListener('scroll', syncSection, { passive: true });
+    window.addEventListener('resize', syncSection);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', syncSection);
+      window.removeEventListener('resize', syncSection);
+    };
+  });
   const preferences: {
     key: keyof ComfortPrefs;
     title: string;
@@ -330,21 +357,28 @@
 
 <svelte:head><title>Configurações · Level Me Up</title></svelte:head>
 {#snippet summary()}<span>Tudo fica neste navegador, sem conta nem nuvem.</span
-  ><span
-    ><a class="history" href="/progresso">Meu progresso e histórico →</a></span
   >{/snippet}
-<ListHeading title="Configurações" sub={summary} />
+{#snippet actions()}<a class="history" href="/progresso"
+    >Meu progresso e histórico →</a
+  >{/snippet}
+<ListHeading title="Configurações" sub={summary} {actions} />
 <p role="status" class="journey-save-status">{notice}</p>
 {#if error && !importOpen && !resetOpen}<p role="alert" class="journey-error">
     {error}
   </p>{/if}
 <div class="settings">
   <nav aria-label="Seções das configurações">
-    {#each SECTIONS as section (section.id)}<a href={`#${section.id}`}
-        >{section.label}</a
-      >{/each}
+    {#each SECTIONS as section (section.id)}
+      <a
+        href={`#${section.id}`}
+        aria-current={activeSection === section.id ? 'location' : undefined}
+      >
+        <LineIcon name={section.icon} size={18} />
+        {section.label}
+      </a>
+    {/each}
   </nav>
-  <div class="sections">
+  <div class="sections" bind:this={sectionList}>
     {#if stepsLeft && firstUse?.postponed}<section
         id="primeiro-uso"
         class="settings-row first-use"
@@ -369,9 +403,8 @@
         <div>
           <h3>Início e fim do dia</h3>
           <p>
-            Opcional. As horas ≈ do plano partem do início, e o Hoje avisa se a
-            estimativa passar do fim. Nada é bloqueado e as horas fixas não
-            mudam.
+            Escolha quando o plano começa. Se passar do fim do dia, o Hoje
+            avisa. Os horários fixos continuam iguais.
           </p>
         </div>
         <div>
@@ -391,10 +424,10 @@
         <div>
           <h3>Tempo disponível por dia</h3>
           <p>
-            Opcional. Quanto tempo você tem para o plano em cada dia. Hoje,
-            Semana e os seletores de dia comparam com isso; nada é bloqueado.
-            Não vem do início e fim do dia. Use 0 para um dia sem tempo e deixe
-            vazio para não comparar.
+            Informe o tempo livre para comparar com o plano no Hoje e na Semana.
+            É independente dos horários acima e não bloqueia missões. Use <strong
+              >0</strong
+            > para um dia sem tempo ou deixe vazio para não comparar.
           </p>
         </div>
         <div>
@@ -605,7 +638,7 @@
           quando esta versão for aberta de novo.
         </p>
       </details>
-      <div class="settings-row">
+      <div class="settings-row reset-row">
         <div>
           <h3>Reiniciar a jornada</h3>
           <p>
@@ -766,65 +799,97 @@
 
 <style>
   .history {
-    color: #d6e2db;
+    color: var(--lmu-text);
+    font-size: 0.875rem;
     text-decoration: underline;
     text-underline-offset: 3px;
   }
   .settings {
     display: grid;
-    grid-template-columns: 11rem minmax(0, 46rem);
-    gap: 12px 28px;
+    grid-template-columns: minmax(11rem, 1fr) minmax(0, 51rem);
+    gap: 16px 24px;
     align-items: start;
-    padding-bottom: 40px;
+    max-width: 66rem;
+    padding: 12px 0 40px;
   }
   nav {
     position: sticky;
-    top: 12px;
+    top: 16px;
     display: grid;
+    gap: 4px;
+    min-width: 0;
   }
   nav a {
     display: flex;
     align-items: center;
-    min-height: 36px;
-    padding: 2px 10px;
-    border-left: 2px solid var(--lmu-line);
-    color: #c9d3cc;
+    min-height: 44px;
+    padding: 6px 12px;
+    gap: 10px;
+    border-radius: 8px;
+    color: var(--lmu-muted);
     font-size: 0.9375rem;
     text-decoration: none;
+    overflow-wrap: anywhere;
   }
   nav a:hover,
   nav a:focus-visible {
-    border-color: var(--lmu-action);
-    background: #0c1a1d;
+    background: var(--lmu-raised);
     color: var(--lmu-text);
+  }
+  nav a[aria-current] {
+    color: var(--lmu-action);
+    background: color-mix(in srgb, var(--lmu-action) 9%, transparent);
+    font-weight: 600;
+    box-shadow: inset 3px 0 var(--lmu-action);
   }
   .sections {
     display: grid;
-    gap: 26px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   section,
   .block {
     scroll-margin-top: 16px;
   }
+  section {
+    min-width: 0;
+    padding: 4px clamp(14px, 2vw, 24px) 10px;
+    border-radius: 14px;
+    border: 1px solid var(--lmu-line);
+    background: var(--lmu-surface);
+  }
   .sections :global(p) {
     margin: 0;
   }
   h2 {
-    margin: 0;
-    padding-bottom: 5px;
+    margin: 0 0 4px;
+    padding: 10px 0;
     border-bottom: 1px solid var(--lmu-line);
-    font: 600 1.125rem/1.4 var(--lmu-font);
-    color: #f1ead6;
+    font: 600 1.625rem/1.2 var(--lmu-display);
+    color: var(--lmu-text);
   }
   /* As linhas valem também para os painéis montados aqui dentro. */
   .sections :global(.settings-row) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 20px;
+    gap: 10px 20px;
     align-items: center;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 14px 0;
+    border-bottom: 1px solid var(--lmu-line);
+  }
+  .sections :global(.settings-row:last-child) {
+    border-bottom: none;
+  }
+  .sections .reset-row {
+    border-radius: 10px;
+    margin-top: 12px;
+    padding: 12px;
+    background: color-mix(in srgb, var(--lmu-danger) 6%, transparent);
+  }
+  .reset-row h3 {
+    color: var(--lmu-danger);
   }
   .sections :global(.settings-row > div) {
     min-width: 0;
@@ -850,15 +915,25 @@
       )
     ),
   .sections li {
-    font-size: 0.8125rem;
-    line-height: 1.5;
+    font-size: 0.875rem;
+    line-height: 1.55;
     color: var(--lmu-muted);
   }
   .sections :global(label.settings-row) {
     cursor: pointer;
   }
   .sections :global(label.settings-row:hover) {
-    background: #0c1a1d;
+    background: var(--lmu-raised);
+  }
+  .settings-layer label.settings-row {
+    border: 1px solid var(--lmu-line);
+    border-radius: 10px;
+    margin-block: 8px;
+    padding: 12px;
+  }
+  .settings-layer label.settings-row:has(input:checked) {
+    border-color: var(--lmu-positive);
+    background: color-mix(in srgb, var(--lmu-positive) 7%, transparent);
   }
   .sections :global(.settings-row > input) {
     width: 1.25rem;
@@ -887,9 +962,28 @@
   }
   .block {
     display: grid;
-    gap: 8px;
-    padding: 10px 4px 14px;
-    border-bottom: 1px solid var(--lmu-raised);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px 0;
+  }
+  .block + .block {
+    border-top: 1px solid var(--lmu-line);
+  }
+  .sections :global(.settings-row strong + p),
+  .sections :global(h3 + p) {
+    margin-top: 4px;
+  }
+  #dia :global(.day-hours-fields) {
+    min-width: 0;
+  }
+  #dia :global(.day-hours-fields label) {
+    min-width: 0;
+    max-width: 100%;
+    color: var(--lmu-text);
+  }
+  #dia :global(.day-hours-fields input) {
+    width: 100%;
+    max-width: 10rem;
   }
   .settings-layer {
     min-width: 0;
@@ -919,7 +1013,7 @@
     align-items: center;
     min-height: 40px;
     font-size: 0.9375rem;
-    color: #d6e2db;
+    color: var(--lmu-text);
     cursor: pointer;
   }
   .sections :global(details > p) {
@@ -949,7 +1043,7 @@
     gap: 8px;
     padding-bottom: 8px;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 980px) {
     .settings {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -957,13 +1051,23 @@
       position: static;
       display: flex;
       flex-wrap: wrap;
-      gap: 0 4px;
+      gap: 6px;
     }
     nav a {
-      min-height: 44px;
-      border-left: 0;
-      color: #d6e2db;
-      text-decoration: underline;
+      justify-content: center;
+      flex: 1 1 auto;
+      background: var(--lmu-surface);
+      color: var(--lmu-text);
+      gap: 6px;
+      padding-inline: 10px;
+      font-size: 0.875rem;
+    }
+    nav a[aria-current] {
+      box-shadow: inset 0 -2px var(--lmu-action);
+    }
+    section,
+    .block {
+      scroll-margin-top: 72px;
     }
   }
   @media (max-width: 760px), (pointer: coarse) {
@@ -981,6 +1085,9 @@
     }
   }
   @media (max-width: 560px) {
+    nav a :global(svg) {
+      display: none;
+    }
     .sections :global(div.settings-row),
     .first-use {
       grid-template-columns: minmax(0, 1fr);

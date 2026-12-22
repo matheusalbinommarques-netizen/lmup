@@ -695,7 +695,8 @@
 <style>
   .objective {
     display: grid;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .objective > :global(.list-heading) {
     margin-bottom: 0;
@@ -717,16 +718,20 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border: 1px solid var(--lmu-line);
-    border-radius: 8px;
-    background: var(--lmu-surface);
+    border-radius: 14px;
+    background: linear-gradient(
+      120deg,
+      var(--lmu-surface),
+      color-mix(in srgb, var(--lmu-surface), var(--lmu-positive) 4%)
+    );
   }
   .trio > div {
     display: grid;
-    gap: 2px;
+    gap: 5px;
     align-content: start;
     justify-items: start;
     min-width: 0;
-    padding: 10px 16px 12px;
+    padding: 16px 18px;
     overflow-wrap: anywhere;
   }
   .trio > div + div {
@@ -734,8 +739,14 @@
   }
   .trio h2 {
     margin: 0;
-    font: 400 0.8125rem/1.4 var(--lmu-font);
-    color: var(--lmu-muted);
+    font: 600 0.875rem/1.4 var(--lmu-font);
+    color: var(--lmu-positive);
+  }
+  .trio > div:nth-child(2) h2 {
+    color: var(--lmu-discovery);
+  }
+  .trio > div:last-child h2 {
+    color: var(--lmu-text);
   }
   .trio p {
     margin: 0;
@@ -744,19 +755,18 @@
     color: #c9d3cc;
   }
   .trio .big {
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.35;
+    font: 600 1.625rem/1.17 var(--lmu-display);
     color: var(--lmu-text);
     font-variant-numeric: tabular-nums;
   }
   .big small {
+    font-family: var(--lmu-font);
     font-size: 0.875rem;
     font-weight: 400;
     color: var(--lmu-muted);
   }
   .trio .dim {
-    font-weight: 400;
+    font-size: 1.375rem;
     color: var(--lmu-muted);
   }
   .trio :global(.lmu-button) {
@@ -788,14 +798,14 @@
   }
   .section-head h2 {
     margin: 0;
-    font: 600 1rem var(--lmu-font);
-    color: #f1ead6;
+    font: 600 1.375rem/1.25 var(--lmu-display);
+    color: var(--lmu-text);
   }
   .section-head > :global(.context-trigger) {
     min-height: 36px;
     margin-left: auto;
-    border-color: transparent;
-    background: none;
+    border-color: var(--lmu-control-line);
+    background: var(--lmu-surface);
     color: var(--lmu-text);
     font-weight: 600;
   }
@@ -833,11 +843,11 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 14px;
     align-items: center;
-    padding: 6px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--lmu-line);
   }
-  .objective-row:hover {
-    background: #0c1a1d;
+  .objective-row:is(:focus-within, :hover) {
+    background: var(--lmu-surface);
   }
   .copy {
     min-width: 0;
@@ -877,16 +887,30 @@
   }
   .empty {
     margin: 0;
-    padding: 10px 4px;
+    padding: 14px 4px;
+    line-height: 1.5;
   }
   .objective-history li {
     display: flex;
     flex-wrap: wrap;
     gap: 0 10px;
     align-items: baseline;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    position: relative;
+    padding: 12px 4px 12px 18px;
+    margin-left: 5px;
+    border-inline-start: 1px solid var(--lmu-line);
     overflow-wrap: anywhere;
+  }
+  .objective-history li::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    position: absolute;
+    left: -5px;
+    top: calc(12px + 0.48rem);
+    background: var(--lmu-positive);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--lmu-bg);
   }
   .objective-history li p {
     flex: 1 1 100%;
@@ -943,7 +967,8 @@
       border-left: 0;
     }
     .trio > div {
-      padding-block: 8px;
+      padding: 12px 14px;
+      gap: 2px;
     }
     /* O ⋯ fica na linha do nome; o dia, embaixo do texto. */
     .plan {

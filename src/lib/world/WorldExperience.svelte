@@ -294,7 +294,9 @@
   <div class="world-experience" class:campaign>
     <header class="world-header">
       <div>
-        <p class="lmu-eyebrow">Uma história construída pelas suas escolhas</p>
+        {#if campaign}<p class="lmu-eyebrow">
+            Uma história construída pelas suas escolhas
+          </p>{/if}
         <h1>{campaign ? 'Aventura nos Ermos' : 'Mundo'}</h1>
         <p>
           {campaign
@@ -325,7 +327,7 @@
         </nav>
       {:else}<nav class="world-tabs" aria-label="Seções de Mundo">
           {#each [{ id: 'explore', label: 'Exploração' }, { id: 'atlas', label: 'Atlas' }, { id: 'history', label: 'História do Mundo' }] as item (item.id)}<Button
-              variant={section === item.id ? 'primary' : 'secondary'}
+              variant="secondary"
               aria-pressed={section === item.id}
               onclick={() => (section = item.id as typeof section)}
               >{item.label}</Button
@@ -517,27 +519,32 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 20px;
-    margin-bottom: 25px;
+    gap: 12px 20px;
+    margin-bottom: 16px;
   }
   .world-header h1 {
-    font: 600 clamp(2.5rem, 5vw, 4rem) var(--lmu-display);
+    font: 650 clamp(2rem, 3.25vw, 3rem)/1.1 var(--lmu-display);
     color: #f0dfb7;
-    margin: 6px 0;
+    margin: 0 0 4px;
+    letter-spacing: -0.025em;
   }
   .world-header p {
-    color: #c8d0c5;
-    margin: 5px 0;
+    color: var(--lmu-muted, #adc2c5);
+    margin: 0;
+    font-size: 0.9375rem;
   }
   .resources {
     display: flex;
     flex-wrap: wrap;
-    gap: 15px;
-    border: 1px solid #8b764f;
+    gap: 6px 16px;
+    color: #f9dfab;
+    border: 1px solid var(--lmu-line, #30474e);
     border-radius: 10px;
-    padding: 14px 18px;
-    font-size: 0.86rem;
-    background: #09191c;
+    padding: 10px 14px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--lmu-surface, #10232a);
   }
   .resources span {
     white-space: nowrap;
@@ -550,8 +557,15 @@
     align-items: center;
     margin-bottom: 20px;
   }
+  .world-tabs :global(.lmu-button.lmu-button--secondary[aria-pressed='true']) {
+    background: #173c3c;
+    border-color: var(--lmu-positive, #7adac0);
+    color: #a1f4df;
+    box-shadow: inset 0 -2px var(--lmu-positive, #7adac0);
+    text-shadow: none;
+  }
   .world-tabs .journey-link {
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     margin-left: auto;
   }
   .exploration-layout {
@@ -729,18 +743,23 @@
   }
   @media (max-width: 600px) {
     .world-header {
-      margin-bottom: 18px;
+      gap: 10px;
+      margin-bottom: 12px;
     }
     .resources {
-      gap: 10px;
-      padding: 12px;
-      font-size: 0.77rem;
+      width: 100%;
+      justify-content: space-between;
+      gap: 4px 8px;
+      padding: 8px 12px;
+      font-size: 0.8125rem;
     }
     .world-tabs {
-      gap: 7px;
+      gap: 2px 6px;
+      margin-bottom: 8px;
     }
     .world-tabs :global(button) {
-      font-size: 0.83rem;
+      flex: 1 1 auto;
+      font-size: 0.875rem;
       padding: 8px 10px;
     }
     .world-panel h2 {
@@ -764,7 +783,7 @@
       gap: 10px;
     }
     .founder-grid h3 {
-      font-size: 1.2rem;
+      font-size: 1.375rem;
     }
     .founder-grid p {
       font-size: 0.75rem;

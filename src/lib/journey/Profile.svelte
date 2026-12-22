@@ -176,6 +176,7 @@
 
 <style>
   .sheet {
+    container: profile-sheet / inline-size;
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -213,6 +214,9 @@
     position: relative;
     padding: clamp(1rem, 2.2vw, 2rem);
     isolation: isolate;
+    container: hero-stage / inline-size;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
   .stage::before {
     content: '';
@@ -280,20 +284,24 @@
     border-top: 1px solid var(--lmu-line);
   }
   .progress {
+    container: hero-progress / inline-size;
     display: grid;
     align-content: start;
-    gap: 1.4rem;
+    gap: 1.2rem;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
     padding: clamp(1.25rem, 2.6vw, 2.25rem);
     border-left: 1px solid var(--lmu-line);
   }
   .level-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 1.25rem;
   }
   .level-row > :global(.xp),
   .level-row > :global(.journey-banner) {
-    flex: 1;
+    flex: 1 1 10rem;
     min-width: 0;
   }
   .seal {
@@ -418,12 +426,13 @@
   :global(.profile-effects li + li) {
     margin-top: 0.4rem;
   }
-  @media (max-width: 420px) {
+  @container hero-progress (max-width: 21rem) {
     .resources {
       grid-template-columns: 1fr;
     }
     .resources > div {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
       padding: 0.6rem 0.9rem;
@@ -431,7 +440,7 @@
     }
     .resources dt {
       order: 2;
-      flex: 1;
+      flex: 1 1 6rem;
       font-size: 1rem;
     }
     .resources dd {
@@ -439,14 +448,41 @@
     }
   }
   @media (max-width: 640px) {
+    .journey-heading {
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .journey-heading > div > p {
+      display: none;
+    }
+    .journey-heading h1 {
+      margin-block: 0.25rem;
+    }
+    .progress {
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .level-row {
+      gap: 0.75rem;
+    }
+    .xp-label,
+    .xp .lmu-hint {
+      font-size: 0.9375rem;
+      overflow-wrap: anywhere;
+    }
+    .who h2 {
+      font-size: 1.875rem;
+    }
     .who h2::before,
     .who h2::after {
       display: none;
     }
   }
-  @media (max-width: 900px) {
-    .sheet {
-      grid-template-columns: 1fr;
+  @container profile-sheet (max-width: 48rem) {
+    .stage,
+    .progress {
+      grid-column: 1 / -1;
     }
     .progress {
       border-left: 0;

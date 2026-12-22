@@ -17,6 +17,7 @@
   import PlanningDetails from './PlanningDetails.svelte';
   import type { Planning } from '$services/productivityTypes';
   import { dateKey } from '$services/rewardService';
+  import LineIcon from '$lib/ui/LineIcon.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import { routineRecurrenceLabel } from '$services/recurrence';
   import {
@@ -27,6 +28,7 @@
   } from '$services/recurrenceDraft';
   import { formatCalendar } from '$services/calendar';
   import {
+    dayLabel,
     minutesLabel,
     parseCapture,
     type CaptureDraft,
@@ -92,6 +94,24 @@
     { id: 'details', label: 'Passos e detalhes', icon: 'missions' },
   ] as const;
   let section = $state<string>('general');
+  let editor: HTMLDivElement;
+  let smallScreen = $state(false);
+  $effect(() => {
+    if (!open) return;
+    const screen = window.matchMedia('(max-width: 600px)');
+    const sync = () => (smallScreen = screen.matches);
+    sync();
+    screen.addEventListener('change', sync);
+    return () => screen.removeEventListener('change', sync);
+  });
+  $effect(() => {
+    if (open && section && editor) editor.scrollTop = 0;
+  });
+  async function jumpTo(target: 'planning' | 'tracking') {
+    section = target;
+    await tick();
+    document.getElementById(`${uid}-tab-${target}`)?.focus();
+  }
   let initialGroups = $state<Record<string, string>>({});
   let savedNotice = $state('');
   let capturedText = $state(false);
@@ -373,7 +393,7 @@
     title={editTask ? 'Editar missão' : 'Uma nova missão'}
     description={editTask
       ? 'Ajuste o que precisa. Os demais valores continuam preservados.'
-      : 'Dê um nome à missão. Planeje os detalhes quando precisar.'}
+      : 'Só o nome é obrigatório. Você pode completar os detalhes depois.'}
   >
     <form class="quick-mission-form" onsubmit={submit} novalidate>
       {#if error}<p class="form-feedback form-error" role="alert">
@@ -387,7 +407,7 @@
           class="editor-tabs"
           role="tablist"
           aria-label="Seções da missão"
-          aria-orientation="horizontal"
+          aria-orientation={smallScreen ? 'horizontal' : 'vertical'}
           tabindex="-1"
           onkeydown={tabsKey}
         >
@@ -408,7 +428,7 @@
                 >{/if}</button
             >{/each}
         </div>
-        <div class="editor-content">
+        <div class="editor-content" bind:this={editor}>
           <div
             role="tabpanel"
             tabindex="0"
@@ -417,7 +437,6 @@
             hidden={section !== 'general'}
           >
             <h3>Geral</h3>
-            <p class="section-hint">O essencial para dar o próximo passo.</p>
             <Field
               label="O que você quer fazer?"
               id={`${uid}-title`}
@@ -426,6 +445,28 @@
               maxlength={160}
               placeholder="Ex.: fazer exercício físico"
             />
+            {#if !editTask && !inheritedRoutine}
+              <div class="plan-links">
+                <button type="button" onclick={() => jumpTo('planning')}>
+                  <LineIcon name="agenda" size={16} />
+                  {recurrence.kind !== 'none'
+                    ? 'Com repetição'
+                    : plannedDate
+                      ? dayLabel(plannedDate, dateKey())
+                      : someday
+                        ? 'Algum dia'
+                        : 'Sem dia'}
+                  {#if planning.plannedTime}
+                    · {planning.plannedTime}{/if}
+                </button>
+                <button type="button" onclick={() => jumpTo('tracking')}>
+                  <LineIcon name="horario" size={16} />
+                  {planning.estimatedMinutes
+                    ? minutesLabel(planning.estimatedMinutes)
+                    : 'Definir duração'}
+                </button>
+              </div>
+            {/if}
             {#if spoken}<p class="lmu-hint" aria-live="polite">
                 Lido do nome: {spoken.title}{spoken.plannedTime
                   ? ` · às ${spoken.plannedTime}`
@@ -503,7 +544,7 @@
           >
             <h3>Planejamento</h3>
             <p class="section-hint">
-              Escolha quando esta missão cabe no seu dia.
+              Escolha quando fazer a missão. A duração fica em Acompanhamento.
             </p>
             {#if inheritedRoutine}<div
                 class="routine-inheritance"
@@ -825,7 +866,7 @@
   }
   .mission-editor {
     display: grid;
-    grid-template-columns: 177px minmax(0, 1fr);
+    grid-template-columns: minmax(11rem, 27%) minmax(0, 1fr);
     min-height: 0;
     grid-template-rows: minmax(0, 1fr);
     max-height: calc(90dvh - 220px);
@@ -833,9 +874,11 @@
   .editor-tabs {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    border-right: 1px solid #9a7b4740;
-    padding-right: 14px;
+    gap: 6px;
+    border-right: 1px solid var(--lmu-line);
+    padding-right: 12px;
+    min-width: 0;
+    overflow: auto;
   }
   .editor-tabs button {
     display: flex;
@@ -843,19 +886,24 @@
     align-items: center;
     min-height: 43px;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: 9px;
     background: transparent;
-    color: #c6d0bd;
-    font-size: 0.82rem;
+    color: var(--lmu-muted);
+    font: 500 0.875rem var(--lmu-font);
     text-align: left;
     padding: 8px;
     cursor: pointer;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+  .editor-tabs button:hover {
+    background: var(--lmu-raised);
+    color: var(--lmu-text);
   }
   .editor-tabs button[aria-selected='true'] {
-    background: linear-gradient(110deg, #5b4626, #292c20);
-    border-color: #b28a3a;
-    color: #ffe4a2;
+    background: color-mix(in srgb, var(--lmu-action) 10%, transparent);
+    border-color: var(--lmu-border);
+    color: var(--lmu-action);
+    font-weight: 600;
   }
   .editor-tabs button:focus-visible {
     outline: 2px solid #edc36b;
@@ -869,24 +917,72 @@
     overflow-y: auto;
     min-width: 0;
     min-height: 0;
-    padding: 0 8px 4px 22px;
+    padding: 2px 10px 6px 20px;
+    scroll-padding: 10px;
+    scrollbar-gutter: stable;
   }
   .editor-content [role='tabpanel'] {
     display: grid;
-    gap: 11px;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .editor-content [role='tabpanel'][hidden] {
     display: none;
   }
-  h3 {
-    font: 500 1.65rem var(--lmu-display);
-    color: #ebd39c;
+  .editor-content h3 {
+    font: 650 1.125rem/1.3 var(--lmu-font);
+    color: var(--lmu-text);
     margin: 0;
   }
   .section-hint {
     margin: -4px 0 4px;
-    font-size: 0.8rem;
-    color: #aebfb0;
+    font-size: 0.875rem;
+    color: var(--lmu-muted);
+  }
+  .plan-links {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: -5px;
+  }
+  .plan-links button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    border: 1px solid var(--lmu-control-line);
+    border-radius: 9px;
+    background: var(--lmu-bg);
+    color: var(--lmu-text);
+    padding: 6px 10px;
+    font: 500 0.875rem var(--lmu-font);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .plan-links :global(svg) {
+    color: var(--lmu-positive);
+  }
+  .plan-links button:is(:hover, :focus-visible) {
+    background: var(--lmu-raised);
+  }
+  .calendar-fields :global(.schedule-fields > legend) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .calendar-fields :global(.schedule-fields),
+  .editor-content :global(.tracking-choice) {
+    min-width: 0;
+  }
+  .editor-content :global(.tracking-choice label) {
+    background: var(--lmu-bg);
+    border-color: var(--lmu-line);
+  }
+  .editor-content :global(.tracking-choice label.chosen) {
+    background: color-mix(in srgb, var(--lmu-positive) 8%, transparent);
+    border-color: var(--lmu-positive);
   }
   .area-field {
     display: flex;
@@ -898,7 +994,7 @@
     min-width: 0;
   }
   .area-field :global(.lmu-button) {
-    font-size: 0.77rem;
+    font-size: 0.875rem;
     padding: 8px;
     min-height: 48px;
   }
@@ -927,7 +1023,7 @@
     line-height: 1.8;
   }
   .reward-preview strong span {
-    color: #748d7f;
+    color: var(--lmu-muted);
     padding: 0 3px;
   }
   .calendar-fields {
@@ -962,7 +1058,8 @@
   footer {
     gap: 8px !important;
     flex-shrink: 0;
-    padding: 0 !important;
+    padding: 12px 0 0 !important;
+    border-top: 1px solid var(--lmu-line);
   }
   footer :global(.lmu-button) {
     font-size: 0.82rem;
@@ -999,16 +1096,16 @@
       flex-shrink: 0;
       gap: 4px;
       border-right: 0;
-      border-bottom: 1px solid #9a7b4740;
+      border-bottom: 1px solid var(--lmu-line);
       padding: 4px 4px 8px;
       margin-bottom: 8px;
     }
     .editor-tabs button {
-      min-height: 40px;
+      min-height: 44px;
       justify-content: center;
       gap: 4px;
       padding: 6px 3px;
-      font-size: 0.76rem;
+      font-size: 0.8125rem;
       text-align: center;
       white-space: normal;
       overflow-wrap: anywhere;
@@ -1018,13 +1115,21 @@
     }
     .editor-content {
       padding: 0 4px 4px;
+      scrollbar-gutter: auto;
     }
     .editor-content [role='tabpanel'] {
       gap: 10px;
     }
     footer {
       display: grid !important;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .plan-links button,
+    footer :global(.lmu-button) {
+      min-height: 44px;
+    }
+    .calendar-fields :global(.date-presets) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     footer :global(.lmu-button:last-child) {
       grid-column: 2;
@@ -1034,8 +1139,22 @@
       grid-column: 1/-1;
       grid-row: 2;
     }
-    h3 {
-      font-size: 1.45rem;
+  }
+  @media (max-height: 640px), (max-width: 360px) {
+    .quick-mission-form,
+    .mission-editor {
+      max-height: none;
+      height: auto;
+      overflow: visible;
+    }
+    .editor-content {
+      overflow: visible;
+    }
+    .area-field {
+      flex-wrap: wrap;
+    }
+    .area-field label {
+      flex-basis: 100%;
     }
   }
 </style>

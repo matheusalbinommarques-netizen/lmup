@@ -1,5 +1,7 @@
 <script lang="ts">
   import { todayView } from './todayView';
+  import type { MissionStarter } from '$lib/content/experience';
+  import DayStarters from './DayStarters.svelte';
   import BackupReminder from './BackupReminder.svelte';
   import { hasBackupContent } from '$services/backupReminder';
   import { countLabel } from '$lib/plural';
@@ -99,6 +101,7 @@
   let now = $state(new Date()),
     pinned = $state<number | null>(null);
   const today = $derived(dateKey(now));
+  const night = $derived(now.getHours() >= 18 || now.getHours() < 6);
   guardUpdates(() => !data || busy || actionOpen);
   // Primeiro uso: no mobile o painel fica logo abaixo da próxima missão; no
   // desktop, no topo da coluna lateral. Renderizado em um lugar só, para a
@@ -890,9 +893,15 @@
   const rowRefs: Record<string, DayRow | undefined> = $state({});
   const taskOf = (row: Occurrence) =>
     data?.tasks.find((item) => item.id === row.taskId);
+  let starter = $state<MissionStarter>();
   function create() {
+    starter = undefined;
     editTask = undefined;
     open = true;
+  }
+  function startFromExample(example: MissionStarter) {
+    create();
+    starter = example;
   }
   // O painel que lê várias semanas espera o plano aparecer.
   let settled = $state(false);
@@ -973,8 +982,14 @@
         class="journey-heading today-hero next-mission"
         class:next-empty={!next}
       >
-        <img src={paintings.vedria} alt="" fetchpriority="high" />
-        <ApprovedIcon name={next ? taskIcon(next) : 'missions'} size={44} />
+        <img
+          src={paintings.vedria}
+          srcset={night ? '/art/ui/vedria-luar.webp' : undefined}
+          class:moonlight={night}
+          alt=""
+          fetchpriority="high"
+        />
+        {#if next}<ApprovedIcon name={taskIcon(next)} size={22} />{/if}
         <div class="hero-copy">
           <p class="hero-day">
             <span class="hello">{helloLine}</span
@@ -1156,6 +1171,7 @@
                   ><a href={`/missao/${row.taskId}`}>Abrir a missão</a><Button
                     variant="quiet"
                     onclick={() => {
+                      starter = undefined;
                       editTask = taskOf(row);
                       open = true;
                     }}>Editar</Button
@@ -1227,8 +1243,11 @@
                 >{:else if fit.available === null}<Button
                   size="s"
                   variant="quiet"
+                  aria-label="Definir tempo disponível"
                   onclick={() => (timeOpen = true)}
-                  >Definir tempo disponível</Button
+                  >{narrow
+                    ? 'Definir tempo'
+                    : 'Definir tempo disponível'}</Button
                 >{/if}{#if reorder}<Button
                   size="s"
                   variant="secondary"
@@ -1322,11 +1341,16 @@
                 <span class="legend-anchor" aria-hidden="true"></span> hora fixa ·
                 ≈ hora calculada pela ordem e pela duração · * sem duração, conta
                 15 min
-              </p>{:else}<p class="empty-plan">
-                {stalled.length
-                  ? 'Nada marcado para hoje. O que ficou de antes continua guardado.'
-                  : 'Seu dia ainda está livre. Adicione uma missão para montar seu plano.'}
-              </p>{/if}
+              </p>{:else if stalled.length}<p class="empty-plan">
+                Nada marcado para hoje. O que ficou de antes continua guardado.
+              </p>{:else if !data.tasks.length && !planned.length}
+              <DayStarters onpick={startFromExample} />
+            {:else}
+              <p class="empty-plan">
+                Seu dia ainda está livre. Adicione uma missão para montar seu
+                plano.
+              </p>
+            {/if}
             <div class="day-plan-footer">
               {#if next}<Button variant="quiet" size="s" onclick={create}
                   ><ApprovedIcon name="criar" size={22} />Nova missão</Button
@@ -1491,7 +1515,7 @@
           </ul>
         </details>{/if}
     </section>
-    <QuickCreate bind:open snapshot={data} {editTask} />
+    <QuickCreate bind:open snapshot={data} {editTask} {starter} />
     <TaskRemovalDialog
       bind:open={removalOpen}
       task={removalTask}
@@ -1600,23 +1624,24 @@
   }
   .today-body {
     display: grid;
-    gap: 12px;
+    gap: 22px;
     min-width: 0;
   }
-  /* Faixa baixa: a pintura, o dia em uma linha e a próxima missão. */
+  /* Ações à esquerda preservam o viajante e a cidade à direita da pintura. */
   .today-hero {
     position: relative;
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 14px;
-    min-height: 6rem;
-    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    align-content: center;
+    gap: 16px;
+    min-height: 11.5rem;
+    padding: 20px clamp(22px, 2.2vw, 38px);
     margin: 0;
     overflow: hidden;
-    border: 1px solid #6d5a33;
-    border-radius: 10px;
+    border: 1px solid #b69e7166;
+    border-radius: 18px;
+    background: #10232a;
   }
   .today-hero > img {
     position: absolute;
@@ -1624,7 +1649,10 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: right 38%;
+    object-position: 75% 38%;
+  }
+  .today-hero > img.moonlight {
+    object-position: 75% 23%;
   }
   .today-hero::after {
     content: '';
@@ -1632,9 +1660,11 @@
     inset: 0;
     background: linear-gradient(
       90deg,
-      #071114fa 0 34%,
-      #071114a6 62%,
-      #07111433
+      #09181efa 0%,
+      #0a1924e8 24%,
+      #0c1925ca 41%,
+      #0c192542 65%,
+      #0c19250a 90%
     );
     pointer-events: none;
   }
@@ -1644,9 +1674,60 @@
     position: relative;
     z-index: 1;
   }
+  .today-hero > :global(.approved-icon) {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+  .today-hero:not(.next-empty) .hero-day {
+    padding-inline-start: 29px;
+    min-height: 22px;
+  }
+  .today-hero:not(.next-empty) .hero-day::before {
+    content: none;
+  }
   .hero-copy {
-    flex: 1 1 0;
+    grid-area: 1 / 1;
     min-width: 0;
+    width: min(100%, max(27rem, 60%));
+    text-shadow: 0 2px 6px #02080b;
+  }
+  .hero-copy .hero-day {
+    color: #ffde9f;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .daily-summary {
+    margin-inline-start: 0.24em;
+  }
+  .hero-day::before {
+    content: '';
+    display: inline-block;
+    width: 13px;
+    height: 16px;
+    margin-right: 8px;
+    background: #ffdb93;
+    clip-path: polygon(
+      50% 0,
+      63% 37%,
+      100% 50%,
+      63% 63%,
+      50% 100%,
+      37% 63%,
+      0 50%,
+      37% 37%
+    );
+  }
+  .hello {
+    white-space: pre-wrap;
+  }
+  .next-why {
+    max-width: 46ch;
+  }
+  :global(:root[data-neuro-focus='true']) .today-hero > img {
+    visibility: hidden;
   }
   .hero-copy p {
     margin: 0;
@@ -1656,10 +1737,26 @@
     overflow-wrap: anywhere;
   }
   .hero-copy h1 {
-    margin: 2px 0;
-    font: 600 2rem/1.1 var(--lmu-display);
+    margin: 6px 0 4px;
+    font: 650 clamp(2rem, 3.2vw, 2.75rem)/1.04 var(--lmu-display);
     color: #fff1d6;
     overflow-wrap: anywhere;
+  }
+  /* Com um plano, preserve a primeira missão e o começo da lista na mesma tela. */
+  @media (min-width: 761px) {
+    .today-hero:not(.next-empty) {
+      padding-block: 11px;
+      min-height: 9.75rem;
+      gap: 8px;
+    }
+    .today-hero:not(.next-empty) .hero-copy h1 {
+      font-size: clamp(2rem, 2.6vw, 2.25rem);
+      margin: 2px 0;
+    }
+    .today-hero:not(.next-empty) .hero-copy p {
+      font-size: 0.875rem;
+      line-height: 1.35;
+    }
   }
   .next-nearer {
     display: block;
@@ -1668,19 +1765,26 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 6px;
-    padding: 7px;
-    border-radius: 9px;
-    background: #071114d9;
+    gap: 10px;
+    width: 100%;
+    flex-wrap: wrap;
+    border-radius: 10px;
+  }
+  .next-start > :global(.lmu-button) {
+    min-width: min(10rem, 100%);
+  }
+  .next-start :global(.context-trigger) {
+    background: #0d2029c9;
+    border: 1px solid #95b2b666;
   }
   .today-main {
     display: grid;
     align-items: start;
-    grid-template-columns: minmax(0, 1fr) 17.5rem;
-    gap: 26px;
+    grid-template-columns: minmax(0, 1fr) 19.5rem;
+    gap: 22px;
   }
   .today-main.preparing {
-    grid-template-columns: minmax(0, 1fr) 21rem;
+    grid-template-columns: minmax(0, 1fr) 22rem;
   }
   .today-plan,
   .today-aside {
@@ -1689,9 +1793,18 @@
     align-content: start;
     min-width: 0;
   }
+  .day-plan {
+    min-width: 0;
+  }
+  .day-plan:has(.day-list) {
+    padding: 18px 18px 12px;
+    background: var(--lmu-surface);
+    border: 1px solid var(--lmu-line);
+    border-radius: 16px;
+  }
   .day-plan h2 {
     margin: 0;
-    font: 600 1.5rem/1.2 var(--lmu-display);
+    font: 650 1.8rem/1.2 var(--lmu-display);
     color: var(--d05-heading);
   }
   .day-plan h2 small,
@@ -1708,9 +1821,10 @@
   .day-plan li,
   .stalled li {
     display: block;
-    border-bottom: 1px solid #2a3d38;
+    border-bottom: 1px solid #253e46;
   }
   .day-plan .day-list {
+    margin-top: 12px;
     border-top: 1px solid var(--lmu-line);
   }
   .day-overrun {
@@ -1719,7 +1833,7 @@
     font-size: 0.85rem;
   }
   .day-legend {
-    margin: 8px 0 0;
+    margin: 12px 0 0;
     font-size: 0.8125rem;
     color: var(--lmu-muted);
   }
@@ -1864,7 +1978,7 @@
     align-items: center;
     gap: 8px;
     margin: 0;
-    font: 600 1.25rem/1.2 var(--lmu-display);
+    font: 650 1.375rem/1.2 var(--lmu-display);
     color: var(--d05-heading);
   }
   .journey-card-who {
@@ -2072,27 +2186,45 @@
     }
   }
   @media (max-width: 760px) {
-    .today-hero {
-      flex-wrap: wrap;
-      gap: 8px;
-      min-height: 0;
-      padding: 10px 12px;
+    .today-body {
+      gap: 16px;
     }
-    .today-hero > img {
+    .day-plan:has(.day-list) {
+      padding: 12px 10px 8px;
+    }
+    .today-hero {
+      gap: 12px;
+      min-height: 0;
+      padding: 16px;
+      border-radius: 14px;
+    }
+    .today-hero::after {
+      background:
+        linear-gradient(90deg, #09181ef7, #0b1a25c4 46%, #08141e38),
+        linear-gradient(0deg, #06151991, transparent);
+    }
+    .today-hero > img,
+    .today-hero > img.moonlight {
       object-position: 72% 40%;
     }
-    .today-hero > :global(.approved-icon) {
-      position: absolute;
-      top: 8px;
-      right: 10px;
-      scale: 0.75;
-      transform-origin: top right;
+    .hero-copy .hero-day {
+      font-size: 0.8125rem;
+      letter-spacing: normal;
+      display: block;
     }
-    .hero-day {
-      padding-right: 44px;
+    .hero-day::before {
+      height: 13px;
+      width: 11px;
+      vertical-align: middle;
+    }
+    .next-why {
+      max-width: 30ch;
     }
     .hero-copy {
-      flex-basis: 100%;
+      width: 100%;
+    }
+    .daily-summary {
+      margin-inline-start: 0;
     }
     .hello {
       display: none;
@@ -2110,7 +2242,8 @@
       white-space: nowrap;
     }
     .hero-copy h1 {
-      font-size: 1.625rem;
+      font-size: 1.9rem;
+      text-wrap: balance;
     }
     .day-plan li.block-head {
       flex-wrap: nowrap;
@@ -2122,12 +2255,11 @@
       font-size: 0.875rem;
     }
     .next-start {
-      flex: 1 1 100%;
       padding: 0;
       background: none;
     }
     .next-start > :global(.lmu-button) {
-      flex: 1;
+      min-width: 0;
     }
     .block-fold {
       min-height: 2.5rem;

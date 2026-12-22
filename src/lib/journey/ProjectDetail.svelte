@@ -443,7 +443,12 @@
         edit = true;
       }}>Editar projeto</Button
     >{/snippet}
-  <ListHeading title={project.name} sub={summary} actions={headActions} />
+  <ListHeading
+    title={project.name}
+    sub={summary}
+    actions={headActions}
+    back={{ href: '/projetos', label: 'Projetos' }}
+  />
   <progress
     class="advance"
     value={progress.value}
@@ -797,8 +802,8 @@
   .advance {
     display: block;
     width: 100%;
-    height: 5px;
-    margin: -4px 0 8px;
+    height: 7px;
+    margin: -2px 0 16px;
     border: 0;
     border-radius: 3px;
     background: var(--lmu-raised);
@@ -841,17 +846,25 @@
     margin: 0;
     font-size: 0.9375rem;
   }
+  .stage {
+    min-width: 0;
+    border: 1px solid var(--lmu-line);
+    border-radius: 12px;
+    padding: 6px clamp(10px, 1.5vw, 18px) 8px;
+    background: color-mix(in srgb, var(--lmu-bg), var(--lmu-surface) 60%);
+  }
   .stage-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 10px;
-    min-height: 37px;
+    min-height: 44px;
+    padding-bottom: 4px;
     border-bottom: 1px solid var(--lmu-line);
   }
   .stage-head h2 {
     margin: 0;
-    font: 600 0.9375rem var(--lmu-font);
+    font: 600 1.375rem/1.2 var(--lmu-display);
     color: var(--lmu-text);
     overflow-wrap: anywhere;
   }
@@ -860,8 +873,9 @@
   }
   .count {
     font-size: 0.8125rem;
-    color: var(--lmu-muted);
+    color: var(--lmu-positive);
     font-variant-numeric: tabular-nums;
+    font-weight: 600;
   }
   .stage-mark {
     font-size: 0.8125rem;
@@ -882,11 +896,16 @@
     padding: 3px 0 3px 4px;
     border-bottom: 1px solid var(--lmu-raised);
   }
-  .item:hover {
-    background: #0c1a1d;
+  .item:last-child {
+    border-bottom: 0;
+  }
+  .item:is(:focus-within, :hover) {
+    background: var(--lmu-raised);
   }
   .item.next {
-    background: #132528;
+    background: color-mix(in srgb, var(--lmu-action) 7%, var(--lmu-surface));
+    border-radius: 0 8px 8px 0;
+    margin-block: 4px;
     box-shadow: inset 3px 0 var(--lmu-action);
     padding-left: 10px;
   }
@@ -927,7 +946,7 @@
     color: var(--lmu-muted);
   }
   small.now {
-    color: #e7d3a4;
+    color: var(--lmu-action);
     font-weight: 600;
   }
   .time {
@@ -941,11 +960,12 @@
     align-items: center;
     justify-content: flex-end;
     grid-column: 4;
+    min-width: 0;
   }
   .empty {
     margin: 0;
-    padding: 10px 4px;
-    font-size: 0.875rem;
+    padding: 14px 4px;
+    font-size: 0.9375rem;
     color: var(--lmu-muted);
   }
   .stage-done summary {

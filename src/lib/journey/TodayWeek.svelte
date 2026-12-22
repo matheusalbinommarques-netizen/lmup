@@ -76,18 +76,23 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     align-content: start;
-    gap: 2px 12px;
+    gap: 8px 12px;
+    background: var(--lmu-surface);
+    padding: 16px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 16px;
     min-width: 0;
   }
   h2 {
     margin: 0;
-    font: 600 0.9375rem var(--lmu-font);
+    font: 650 1.5rem/1.15 var(--lmu-display);
     color: var(--lmu-text);
   }
   .all {
-    padding: 3px 0;
+    padding: 6px 0;
+    font-weight: 550;
     font-size: 0.8125rem;
-    color: var(--lmu-text);
+    color: var(--lmu-positive);
   }
   ul {
     grid-column: 1 / -1;
@@ -100,11 +105,17 @@
     grid-template-columns: 3.2rem minmax(0, 1fr) minmax(4rem, auto);
     align-items: center;
     gap: 8px;
-    min-height: 1.75rem;
-    border-radius: 4px;
+    min-height: 2.25rem;
+    padding: 0 7px;
+    border-radius: 7px;
     color: var(--lmu-text);
     font-size: 0.8125rem;
     text-decoration: none;
+  }
+  li:first-child a {
+    background: #72dbc013;
+    color: #a3efda;
+    font-weight: 640;
   }
   li a:hover {
     background: var(--lmu-raised);
@@ -127,7 +138,7 @@
   }
   @media (max-width: 760px) {
     li a {
-      min-height: 2.25rem;
+      min-height: 2.75rem;
     }
     .all {
       padding: 10px 0;

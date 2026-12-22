@@ -70,6 +70,7 @@
     if (busy) return;
     if (invalid.length) {
       error = `Confira ${nameOf(invalid[0]).toLocaleLowerCase('pt-BR')}: use 4h, 4h30 ou 90min, até 24 horas.`;
+      document.getElementById(`${uid}-${invalid[0]}`)?.focus();
       return;
     }
     busy = true;
@@ -115,14 +116,19 @@
         <input
           id={`${uid}-${key}`}
           autocomplete="off"
-          placeholder="não informado"
+          placeholder="Ex. 2h30"
           bind:value={text[key]}
           aria-invalid={read[key] === undefined ? 'true' : undefined}
-          aria-describedby={`${uid}-${key}-read`}
+          aria-describedby={read[key] === null
+            ? undefined
+            : `${uid}-${key}-read`}
         />
-        <span class="read" id={`${uid}-${key}-read`}
-          >{#if read[key] === undefined}use 4h, 4h30 ou 90min{:else if read[key] === null}não
-            informado{:else if read[key] === 0}sem tempo neste dia{:else}<span
+        <span
+          class="read"
+          class:empty={read[key] === null}
+          id={`${uid}-${key}-read`}
+          >{#if read[key] === undefined}use 4h, 4h30 ou 90min{:else if read[key] === 0}sem
+            tempo neste dia{:else if read[key] !== null}<span
               class="track"
               aria-hidden="true"
               ><span
@@ -154,8 +160,8 @@
   <fieldset>
     <legend>Margem para imprevistos</legend>
     <p class="lmu-hint">
-      Opcional. Separa uma parte do tempo do dia; o plano pode usá-la, e o app
-      diz quanto usou.
+      Reserve parte do dia. Se o plano avançar sobre a margem, você verá quanto
+      usou.
     </p>
     <div class="reserve">
       {#each reserveChoices as option (option)}<label
@@ -195,7 +201,8 @@
   .capacity-form {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 14px;
+    container-type: inline-size;
   }
   ul {
     margin: 0;
@@ -205,24 +212,27 @@
   .week {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
+    gap: 6px;
   }
   .week li {
     display: grid;
-    grid-template-columns: 5.5rem 8.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 5.5rem 7.5rem minmax(0, 1fr) 10rem;
     align-items: center;
     gap: 4px 12px;
   }
   input:not([type='radio']),
   select {
-    min-height: 34px;
+    min-height: 40px;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
     padding: 0 10px;
     border: 1px solid var(--lmu-control-line);
     border-radius: 6px;
     background: var(--lmu-bg);
     color: var(--lmu-text);
-    font: inherit;
+    font: 400 0.875rem var(--lmu-font);
+    font-variant-numeric: tabular-nums;
   }
   input::placeholder {
     color: var(--lmu-muted);
@@ -245,13 +255,15 @@
   }
   .track {
     flex: 1;
-    max-width: 260px;
+    height: 6px;
+    border-radius: 8px;
+    background: var(--lmu-line);
   }
   .bar {
     display: block;
-    height: 8px;
+    height: 6px;
     border-radius: 3px;
-    background: #42766b;
+    background: var(--lmu-positive);
   }
   .time {
     min-width: 3.5rem;
@@ -260,6 +272,7 @@
   fieldset {
     margin: 0;
     padding: 0;
+    min-width: 0;
     border: 0;
   }
   legend {
@@ -272,13 +285,26 @@
   .reserve {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 18px;
+    gap: 6px;
+    margin-top: 10px;
   }
   .reserve label {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 40px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.875rem;
+  }
+  .reserve label:has(:checked) {
+    border-color: var(--lmu-positive);
+    background: color-mix(in srgb, var(--lmu-positive) 8%, transparent);
+  }
+  .reserve input {
+    accent-color: var(--lmu-positive);
   }
   .exceptions h3 {
     margin: 0 0 4px;
@@ -291,32 +317,46 @@
     gap: 12px;
     border-top: 1px solid var(--lmu-line);
   }
-  @media (max-width: 640px) {
-    /* Em linha que quebra: com texto ampliado, o campo não encolhe até sumir. */
+  @container (max-width: 35rem) {
     .week li {
-      display: flex;
-      flex-wrap: wrap;
-      padding-bottom: 6px;
+      grid-template-columns: 4.75rem minmax(0, 1fr) minmax(0, 7.5rem);
+      gap: 6px;
+    }
+    .week label {
+      font-size: 0.875rem;
+    }
+    .week input,
+    .week select {
+      min-height: 44px;
+      padding-inline: 7px;
+    }
+    .read {
+      grid-column: 1/-1;
+      grid-row: 2;
+    }
+    .read.empty {
+      display: none;
+    }
+  }
+  @container (max-width: 18.5rem) {
+    .week li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--lmu-line);
     }
     .week label {
-      flex: 0 0 5rem;
-    }
-    .week input {
-      flex: 1 1 3.5rem;
-    }
-    .week select {
-      flex: 0 1 8.5rem;
-      width: auto;
-      max-width: 100%;
+      grid-column: 1/-1;
     }
     .read {
-      flex: 1 0 100%;
-      order: 1;
+      grid-row: 3;
     }
-    input:not([type='radio']),
-    select {
-      min-height: 44px;
+  }
+  @container (max-width: 13rem) {
+    .week li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .read {
+      grid-row: 4;
     }
   }
 </style>

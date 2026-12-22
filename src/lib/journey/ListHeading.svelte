@@ -1,8 +1,7 @@
 <script lang="ts">
   // Cabeçalho baixo das listas (lote 6D-3): título, uma linha de resumo e as
-  // ações ao lado. A pintura fica só no canto, para a lista começar no alto.
+  // ações ao lado. No celular, o título pode ocupar a primeira linha inteira.
   import type { Snippet } from 'svelte';
-  import { paintings } from '$lib/content/visualAssets';
   let {
     title,
     sub,
@@ -17,7 +16,7 @@
   } = $props();
 </script>
 
-<header class="list-heading" style:--heading-art={`url("${paintings.vedria}")`}>
+<header class="list-heading">
   <div class="copy">
     {#if back}<a class="back" href={back.href}
         ><span aria-hidden="true">‹</span> {back.label}</a
@@ -35,26 +34,25 @@
     align-items: center;
     gap: 6px 14px;
     min-height: 56px;
-    margin: 0 0 10px;
-    padding: 6px 10px 8px 0;
+    margin: 0 0 18px;
+    padding: 4px 0 14px;
     border-bottom: 1px solid;
-    border-image: linear-gradient(90deg, #b08b46, #6d5a33 45%, #3b504766) 1;
-    background:
-      linear-gradient(
+    border-image: linear-gradient(
         90deg,
-        var(--lmu-bg, #071114) 0 30%,
-        #071114d0 60%,
-        #07111499
-      ),
-      var(--heading-art) right 40% / cover;
+        #d9ad66 0 3.2rem,
+        var(--lmu-line) 3.2rem
+      )
+      1;
   }
   .copy {
     flex: 1 1 16rem;
     min-width: 0;
   }
   h1 {
+    width: fit-content;
+    max-width: 100%;
     margin: 0;
-    font: 600 2rem/1.1 var(--lmu-display, Georgia, serif);
+    font: 650 2.35rem/1.1 var(--lmu-display, Georgia, serif);
     color: var(--lmu-heading, #fff1d6);
   }
   h1:focus-visible {
@@ -65,7 +63,7 @@
     margin: 2px 0 0;
     font-size: 0.875rem;
     line-height: 1.45;
-    color: #cdd8ca;
+    color: var(--lmu-muted);
   }
   /* Cada parte do resumo quebra inteira; o ponto fica entre elas. */
   p > :global(span:not(:first-child))::before {
@@ -109,14 +107,14 @@
   @media (max-width: 760px) {
     .list-heading {
       min-height: 0;
-      padding: 4px 0 8px;
-      background: none;
+      padding: 4px 0 10px;
+      margin-bottom: 14px;
     }
     .copy {
-      flex-basis: 9rem;
+      flex-basis: min(100%, 12rem);
     }
     h1 {
-      font-size: 1.625rem;
+      font-size: 1.95rem;
     }
     .back {
       min-height: 44px;

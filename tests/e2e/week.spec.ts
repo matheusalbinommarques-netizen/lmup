@@ -138,6 +138,46 @@ test('Semana mostra sete dias, soma a carga de cada um e recolhe recorrentes', a
   await expect(undated).toHaveAccessibleName('Mostrar Sem dia, 0 na caixa');
 });
 
+test('dia livre permite recolher toda a semana e adicionar na data escolhida', async ({
+  page,
+  isMobile,
+}) => {
+  // Sem recorrências, para que a sexta esteja de fato livre.
+  await page.clock.setFixedTime(new Date(`${TODAY}T09:00:00-03:00`));
+  await page.goto('/missoes?view=agenda');
+  const friday = await day(page, 'Sexta, 20 nov.');
+  const add = friday.getByRole('button', {
+    name: 'Adicionar em Sexta, 20 nov.',
+    exact: true,
+  });
+  await expect(add).toBeVisible();
+  if (isMobile) {
+    const toggle = friday.locator('.fold-toggle');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(
+      page.locator('.fold-toggle[aria-expanded="true"]'),
+    ).toHaveCount(0);
+    await expect(add).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  await add.click();
+  const capture = page.getByRole('dialog', { name: 'Adicionar missão' });
+  const field = capture.getByRole('textbox');
+  await field.fill('Visitar o museu');
+  await expect(capture.locator('.capture-preview')).toContainText(
+    'Vai para: Sexta, 20 nov.',
+  );
+  await field.press('Enter');
+  await expect(capture.locator('.capture-notice')).toContainText('Adicionada');
+  await page.keyboard.press('Escape');
+  await expect(
+    friday.getByRole('link', { name: 'Visitar o museu' }),
+  ).toBeVisible();
+  await expect(add).toBeHidden();
+});
+
 test('adicionar neste dia abre a janela com o dia escolhido', async ({
   page,
 }) => {

@@ -174,11 +174,23 @@
     flex-wrap: wrap;
     gap: 2px 12px;
     align-items: baseline;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border-inline-start: 3px solid var(--lmu-positive);
+    background: color-mix(in srgb, var(--lmu-positive) 6%, var(--lmu-surface));
+  }
+  .verdict.short {
+    border-color: var(--lmu-danger);
+    background: color-mix(in srgb, var(--lmu-danger) 6%, var(--lmu-surface));
+  }
+  .verdict:is(.ask, .ask-plan, .plain) {
+    border-color: var(--lmu-discovery);
+    background: var(--lmu-surface);
   }
   .verdict h2 {
     margin: 0;
     font: 600 0.9375rem/1.4 var(--lmu-font);
-    color: #f1ead6;
+    color: var(--lmu-text);
     overflow-wrap: anywhere;
   }
   .verdict.short h2 {
@@ -188,7 +200,7 @@
     margin: 0;
     font-size: 0.875rem;
     line-height: 1.45;
-    color: #c9d3cc;
+    color: var(--lmu-muted);
     overflow-wrap: anywhere;
   }
   .verdict a {
@@ -235,10 +247,13 @@
   }
   dd {
     margin: 2px 0 0;
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.25;
+    font: 600 1.5rem/1.25 var(--lmu-display);
+    color: var(--lmu-positive);
     font-variant-numeric: tabular-nums;
+  }
+  small,
+  .unset {
+    font-family: var(--lmu-font);
   }
   small {
     display: block;

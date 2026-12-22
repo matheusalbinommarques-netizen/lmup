@@ -135,7 +135,7 @@
   ) {
   border: 1px solid #c99a50;
   border-radius: 0.4rem;
-  color: #fff0d4 !important;
+  color: var(--rpg-button-text, #fff0d4) !important;
   background: var(--rpg-button-fill);
   box-shadow:
     var(--rpg-bevel),
@@ -145,7 +145,7 @@
   font-family: var(--lmu-font);
   font-size: 1.05rem;
   font-weight: 600;
-  text-shadow: 0 2px 2px #000;
+  text-shadow: var(--rpg-button-shadow, 0 2px 2px #000);
   transition:
     border-color 160ms,
     box-shadow 160ms,
@@ -274,12 +274,12 @@
 
 /* Shared dialog material for the daily organizer and its quick create flow. */
 .rpg-theme .lmu-dialog {
-  background: linear-gradient(145deg, #14262b, #09171c);
-  border-color: #ab854b;
-  border-radius: 0.65rem;
+  background: linear-gradient(150deg, #172f37, #0e2128 60%);
+  border-color: #47616a;
+  border-radius: 1rem;
   box-shadow:
-    0 18px 60px #000b,
-    inset 0 0 0 3px #02090c60;
+    0 22px 74px #000a,
+    inset 0 1px #d5f2ff0e;
 }
 .rpg-theme .lmu-dialog h2 {
   color: var(--rpg-gold);

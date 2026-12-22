@@ -11,10 +11,12 @@
   let {
     open = $bindable(false),
     project,
+    example,
     onSaved,
   }: {
     open?: boolean;
     project?: HeroProject;
+    example?: { name: string; stages: string[] };
     onSaved?: (id: number) => void;
   } = $props();
   let name = $state(''),
@@ -47,14 +49,21 @@
   $effect(() => {
     if (open)
       untrack(() => {
-        name = project?.name ?? '';
+        name = project?.name ?? example?.name ?? '';
         vision = project?.vision ?? '';
         try {
           target = calendarDate(project?.targetDate) ?? '';
         } catch {
           target = '';
         }
-        stages = (project?.stages ?? []).map((stage) => ({
+        const initial =
+          project?.stages ??
+          example?.stages.map((title) => ({
+            id: crypto.randomUUID(),
+            title,
+          })) ??
+          [];
+        stages = initial.map((stage) => ({
           ...stage,
           date: project?.milestones?.[stage.id]?.date ?? '',
           deliverable: project?.milestones?.[stage.id]?.deliverable ?? '',
@@ -141,7 +150,9 @@
   bind:open
   dismissible={!busy}
   title={project ? 'Editar projeto' : 'Novo projeto'}
-  description="Uma direção clara e etapas que você pode ajustar pelo caminho."
+  description={example
+    ? 'Edite o nome e as etapas do exemplo. O projeto só será salvo quando você confirmar.'
+    : 'Comece com um nome e detalhe as etapas quando quiser.'}
   ><form onsubmit={save} novalidate>
     <Field
       label="Nome do projeto"

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import LineIcon from '$lib/ui/LineIcon.svelte';
   import Button from '$lib/ui/Button.svelte';
   import { DEFAULT_MINUTES } from '$services/dayOrder';
   import { discardDraftMissions } from '$services/taskRemoval';
@@ -142,6 +143,7 @@
     const typed = text;
     if (!chosen.title) {
       error = 'Escreva o que precisa ser feito.';
+      input?.focus();
       return;
     }
     error = '';
@@ -159,6 +161,9 @@
         : `Adicionada em ${label}${place ? `, no projeto ${place.name}` : ''}: ${chosen.title}.`;
       added = { id, title: chosen.title };
       oncreated?.(id, label);
+      // Uma nova captura pode começar imediatamente após o clique.
+      await tick();
+      if (document.activeElement === document.body) input?.focus();
     } catch (cause) {
       error =
         cause instanceof Error ? cause.message : 'Não foi possível adicionar.';
@@ -168,10 +173,13 @@
   }
 </script>
 
-<form class="capture bar" onsubmit={submit} novalidate>
+<form class="capture" onsubmit={submit} novalidate>
   <label class="capture-label" for={`${uid}-text`}>{label}</label>
   <div class="capture-box">
+    <LineIcon name="editar" size={18} />
     <input
+      data-initial-focus
+      enterkeyhint="done"
       id={`${uid}-text`}
       bind:this={input}
       bind:value={text}
@@ -185,9 +193,15 @@
         notice = '';
       }}
     />
+  </div>
+  <div class="capture-target">
+    <span
+      ><LineIcon name="agenda" size={16} />
+      {explicitDay ? 'Se não escrever a data' : 'Destino padrão'}
+    </span>
     <DayPicker
       title="a nova missão"
-      text={`${explicitDay ? 'Padrão: ' : ''}${targetLabel} ▾`}
+      text={`${targetLabel} ▾`}
       label={`${targetLabel}: destino da missão sem data escrita. Trocar`}
       onchoose={(value) => choose(value === today ? 'today' : value)}
     >
@@ -197,17 +211,15 @@
           >Algum dia</Button
         >{/snippet}
     </DayPicker>
-    <Button
-      type="submit"
-      size="s"
-      variant="secondary"
-      disabled={busy}
-      aria-label="Adicionar missão">Adicionar</Button
-    >
   </div>
-  <p class="capture-preview" id={`${uid}-preview`} aria-live="polite">
-    {#if text.trim()}<strong
-        >{repeats ? 'Vai repetir' : 'Vai para'}: {destination}</strong
+  <div class="capture-preview" id={`${uid}-preview`} aria-live="polite">
+    {#if text.trim()}
+      {#if capture.tokens.length}
+        <span class="capture-title"
+          >{capture.title || 'Falta o nome da missão'}</span
+        >
+      {/if}
+      <strong>{repeats ? 'Vai repetir' : 'Vai para'}: {destination}</strong
       >{#if nextYear}<span class="capture-year">
           · no ano que vem, porque essa data já passou neste ano.
           <button
@@ -232,7 +244,7 @@
             minutes={capture.estimatedMinutes ?? DEFAULT_MINUTES}
           /></span
         >{/if}{#if capture.tokens.length}<span class="capture-tokens"
-          >· Reconhecido: {#each capture.tokens as token (token.start)}<mark
+          >Reconhecido: {#each capture.tokens as token (token.start)}<mark
               >{token.text}</mark
             >{/each}</span
         ><button
@@ -247,8 +259,11 @@
           type="button"
           class="capture-literal"
           onclick={() => (literal = false)}>Ler datas de novo</button
-        >{/if}{/if}
-  </p>
+        >{/if}
+    {:else if !notice}
+      <span>Escreva o dia, a hora ou a duração junto com o nome.</span>
+    {/if}
+  </div>
   {#if error}<p class="capture-error" role="alert">{error}</p>{/if}
   <div class="capture-done" class:empty={!notice}>
     <p class="capture-notice" role="status">{notice}</p>
@@ -260,138 +275,35 @@
         onclick={undo}>Desfazer</button
       >{/if}
   </div>
-  {#if ondetails}<button
-      type="button"
-      class="capture-literal more"
-      disabled={busy}
-      onclick={details}>Mais detalhes</button
-    >{/if}
+  <div class="capture-actions">
+    {#if ondetails}<button
+        type="button"
+        class="capture-literal more"
+        disabled={busy}
+        onclick={details}
+        ><LineIcon name="opcoes" size={16} />Mais detalhes</button
+      >{/if}
+    <Button
+      type="submit"
+      loading={busy}
+      disabled={!text.trim()}
+      aria-label="Adicionar missão"
+    >
+      Adicionar <kbd aria-hidden="true">Enter</kbd>
+    </Button>
+  </div>
 </form>
 
 <style>
-  .capture {
+  form.capture {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+    gap: 10px;
     min-width: 0;
-    max-width: 880px;
+    margin-top: 0;
+    overflow-wrap: anywhere;
   }
   .capture-label {
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--lmu-muted, #a6b9a6);
-  }
-  .capture-box {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 52px;
-    padding: 4px 6px 4px 14px;
-    border: 1px solid var(--lmu-control-line, #70868b);
-    border-radius: 8px;
-    background: var(--lmu-bg, #071114);
-  }
-  .capture-box:focus-within {
-    border-color: var(--lmu-focus, #b8e5dc);
-    box-shadow: 0 0 0 1px var(--lmu-focus, #b8e5dc);
-  }
-  .capture-box input {
-    flex: 1 1 0;
-    width: 0;
-    min-width: 0;
-    min-height: 44px;
-    border: 0;
-    background: transparent;
-    color: var(--lmu-text, #eee9db);
-    font: inherit;
-    font-size: 1rem;
-  }
-  .capture-box input:focus {
-    outline: none;
-  }
-  .capture-preview {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 6px;
-    margin: 0;
-    min-height: 1.5em;
-    font-size: 0.82rem;
-    color: var(--lmu-muted, #a6b9a6);
-  }
-  .capture-preview strong {
-    font-size: 0.88rem;
-    color: var(--lmu-text, #eee9db);
-  }
-  .capture-tokens {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-items: center;
-  }
-  mark {
-    padding: 0 4px;
-    border-radius: 4px;
-    background: #7bc4b126;
-    color: var(--lmu-text, #eee9db);
-  }
-  .capture-literal {
-    min-height: 32px;
-    padding: 2px 8px;
-    border: 0;
-    background: none;
-    color: #d6e2db;
-    font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  .capture-keep {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    color: var(--lmu-text, #eee9db);
-    cursor: pointer;
-  }
-  .capture-literal:focus-visible {
-    outline: 2px solid var(--lmu-focus, #b8e5dc);
-    outline-offset: 2px;
-  }
-  .more {
-    justify-self: start;
-    min-height: 44px;
-    padding-inline: 0;
-    color: var(--lmu-text, #eee9db);
-    font-size: 0.875rem;
-    text-underline-offset: 4px;
-  }
-  .capture-error {
-    margin: 0;
-    font-size: 0.85rem;
-    color: var(--lmu-danger, #ffb4a9);
-  }
-  .capture-notice {
-    margin: 0;
-    font-size: 0.85rem;
-    color: var(--lmu-positive, #7bc4b1);
-  }
-  .capture-done {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 6px;
-  }
-  .capture-done.empty {
-    display: none;
-  }
-  /* O campo de qualquer tela: uma linha; a dica só aparece com texto. */
-  .bar {
-    max-width: none;
-    gap: 2px;
-  }
-  .bar .capture-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -399,44 +311,161 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .bar .capture-box {
-    min-height: 2.625rem;
-    padding: 2px 4px 2px 12px;
+  .capture-box {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 14px;
+    border: 1px solid var(--lmu-control-line);
+    border-radius: 10px;
+    background: var(--lmu-bg);
+    color: var(--lmu-muted);
   }
-  .bar .capture-box input {
-    min-height: 2.25rem;
-    font-size: 0.9375rem;
+  .capture-box:focus-within {
+    border-color: var(--lmu-focus);
+    box-shadow: 0 0 0 1px var(--lmu-focus);
+    color: var(--lmu-focus);
   }
-  .bar .capture-box :global(.context-trigger) {
-    min-height: 2.125rem;
-    padding: 4px 8px;
-    border-color: transparent;
-    background: none;
-    color: var(--lmu-positive, #7bc4b1);
+  .capture .capture-box input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 52px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--lmu-text);
+    caret-color: var(--lmu-action);
+    font: inherit;
+    font-size: 1rem;
+    box-shadow: none;
+  }
+  .capture-box input:focus {
+    outline: none;
+  }
+  .capture-target,
+  .capture-target > span,
+  .capture-done,
+  .capture-actions,
+  .capture-preview,
+  .capture-tokens {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .capture-target,
+  .capture-actions,
+  .capture-done {
+    justify-content: space-between;
+  }
+  .capture-target,
+  .capture-preview,
+  .capture-error,
+  .capture-notice {
+    font-size: 0.875rem;
+    color: var(--lmu-muted);
+    line-height: 1.45;
+    margin: 0;
+  }
+  .capture-target :global(.context-trigger.with-label) {
+    min-height: 40px;
+    max-width: 100%;
+    padding: 6px 12px;
+    border-color: var(--lmu-control-line);
+    color: var(--lmu-text);
     font-weight: 600;
-    white-space: nowrap;
   }
-  .bar .capture-preview {
-    min-height: 0;
+  .capture-preview:has(strong),
+  .capture-done {
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--lmu-positive) 8%, transparent);
+    border-left: 3px solid var(--lmu-positive);
   }
-  .bar .capture-preview:empty {
+  .capture-preview:empty,
+  .capture-done.empty {
     display: none;
   }
-  .bar .capture-fit {
-    color: var(--lmu-text, #eee9db);
+  .capture-title {
+    flex-basis: 100%;
+    color: var(--lmu-text);
+    font-size: 1rem;
+    font-weight: 600;
   }
-  @media (max-width: 480px) {
-    .bar .capture-box {
-      flex-wrap: wrap;
-      padding: 4px 6px 6px 12px;
+  .capture-preview strong,
+  .capture-notice {
+    color: var(--lmu-positive);
+  }
+  .capture-fit,
+  .capture-year {
+    flex-basis: 100%;
+  }
+  .capture-tokens {
+    gap: 4px;
+    font-size: 0.8125rem;
+  }
+  mark {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--lmu-raised);
+    color: var(--lmu-text);
+  }
+  .capture-literal {
+    min-height: 34px;
+    padding: 3px 2px;
+    border: 0;
+    background: none;
+    color: var(--lmu-text);
+    font: 600 0.875rem var(--lmu-font);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .capture-keep,
+  .more {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--lmu-text);
+    cursor: pointer;
+  }
+  .capture-literal:hover {
+    color: var(--lmu-action);
+  }
+  .capture-literal:focus-visible {
+    outline: 2px solid var(--lmu-focus);
+    outline-offset: 2px;
+  }
+  .capture-actions {
+    border-top: 1px solid var(--lmu-line);
+    padding-top: 12px;
+    margin-top: 2px;
+  }
+  .more {
+    text-decoration: none;
+  }
+  .capture-actions :global(.lmu-button) {
+    margin-inline-start: auto;
+  }
+  kbd {
+    margin-inline-start: 4px;
+    border: 1px solid currentColor;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font: 600 0.75rem var(--lmu-font);
+  }
+  .capture-error {
+    color: var(--lmu-danger);
+  }
+  @media (max-width: 760px), (pointer: coarse) {
+    kbd {
+      display: none;
     }
-    .bar .capture-box input {
-      flex: 1 1 100%;
+    .capture-literal,
+    .capture-target :global(.context-trigger.with-label) {
       min-height: 44px;
-      font-size: 1rem;
-    }
-    .bar .capture-box :global(.lmu-button[type='submit']) {
-      margin-left: auto;
     }
   }
 </style>

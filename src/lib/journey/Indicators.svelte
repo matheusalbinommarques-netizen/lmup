@@ -203,7 +203,8 @@
 <style>
   .page {
     display: grid;
-    gap: 18px;
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
     max-width: 1180px;
     padding-bottom: 40px;
     overflow-wrap: anywhere;
@@ -222,12 +223,12 @@
   h2 {
     padding-bottom: 5px;
     border-bottom: 1px solid var(--lmu-line);
-    font: 600 1rem/1.4 var(--lmu-font);
-    color: #f1ead6;
+    font: 600 1.5rem/1.25 var(--lmu-display);
+    color: var(--lmu-text);
   }
   h3 {
-    font: 600 0.8125rem/1.4 var(--lmu-font);
-    color: #e1be7c;
+    font: 600 0.9375rem/1.4 var(--lmu-font);
+    color: var(--lmu-positive);
   }
   .muted {
     color: var(--lmu-muted);
@@ -237,9 +238,11 @@
   .period {
     display: flex;
     flex-wrap: wrap;
-    border: 1px solid var(--lmu-border);
-    border-radius: 6px;
-    background: #071114e6;
+    border: 1px solid var(--lmu-line);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+    background: var(--lmu-bg);
   }
   .period button {
     min-height: 34px;
@@ -253,36 +256,46 @@
     cursor: pointer;
   }
   .period button[aria-pressed='true'] {
-    background: #2a3a38;
-    color: #f1ead6;
+    background: var(--lmu-raised);
+    color: var(--lmu-action);
     font-weight: 600;
   }
   .totals {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     border: 1px solid var(--lmu-line);
-    border-radius: 8px;
-    background: var(--lmu-surface);
+    border-radius: 14px;
+    background: linear-gradient(
+      120deg,
+      var(--lmu-surface),
+      color-mix(in srgb, var(--lmu-surface), var(--lmu-positive) 4%)
+    );
   }
   .totals > div {
     min-width: 0;
-    padding: 10px 16px 12px;
+    padding: 16px 18px;
   }
   .totals > div + div {
     border-left: 1px solid var(--lmu-line);
   }
   .totals dt {
-    color: var(--lmu-muted);
-    font-size: 0.8125rem;
+    color: var(--lmu-positive);
+    font: 600 0.875rem/1.4 var(--lmu-font);
+  }
+  .totals > div:nth-child(2) dt {
+    color: var(--lmu-discovery);
+  }
+  .totals > div:last-child dt {
+    color: var(--lmu-text);
   }
   .totals dd:not(.muted) {
     color: var(--lmu-text);
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.35;
+    font: 600 2rem/1.2 var(--lmu-display);
+    margin-block: 3px;
     font-variant-numeric: tabular-nums;
   }
   .totals small {
+    font-family: var(--lmu-font);
     color: var(--lmu-muted);
     font-size: 0.875rem;
     font-weight: 400;
@@ -391,7 +404,10 @@
   .track {
     display: flex;
     gap: 2px;
-    height: 10px;
+    height: 12px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--lmu-raised);
   }
   .track i {
     min-width: 3px;
@@ -467,6 +483,12 @@
     }
     .totals dt {
       flex: 1 1 8rem;
+    }
+    .totals dd:not(.muted) {
+      font-size: 1.5rem;
+    }
+    .totals .muted {
+      flex: 1 0 100%;
     }
     .totals > div + div {
       border-top: 1px solid var(--lmu-line);

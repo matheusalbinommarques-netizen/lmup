@@ -238,12 +238,18 @@
     grid-template-columns: var(--project-grid);
     gap: 0 18px;
     align-items: start;
-    padding: 7px 4px;
-    border-bottom: 1px solid var(--lmu-raised);
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--lmu-line);
   }
-  .row:hover,
+  .row:last-child {
+    border-bottom: 0;
+    border-radius: 0 0 10px 10px;
+  }
+  .row:is(:hover, :focus-within, .open) {
+    background: var(--lmu-surface);
+  }
   .row.open {
-    background: #0c1a1d;
+    box-shadow: inset 3px 0 var(--lmu-positive);
   }
   .dragging {
     opacity: 0.5;
@@ -270,10 +276,16 @@
     color: var(--lmu-action);
   }
   .rank {
-    padding-left: 4px;
-    font: 500 1.1875rem/1.2 var(--lmu-display);
-    color: #cbbf9f;
+    text-align: center;
+    padding-block: 2px;
+    border-top: 2px solid var(--lmu-line);
+    color: var(--lmu-muted);
+    font: 600 1rem/1.3 var(--lmu-font);
     font-variant-numeric: lining-nums tabular-nums;
+  }
+  .row:first-child .rank {
+    color: var(--lmu-positive);
+    border-color: currentColor;
   }
   .rank[draggable='true'] {
     align-self: stretch;
@@ -329,7 +341,7 @@
     color: #c9d3cc;
   }
   .stale {
-    color: #dcd0ee;
+    color: var(--lmu-discovery);
   }
   .when {
     display: flex;
@@ -338,12 +350,12 @@
     align-items: center;
   }
   .when :global(.context-trigger.with-label) {
-    min-height: 22px;
-    margin-left: -6px;
-    padding: 0 6px;
+    min-height: 26px;
+    margin-left: -3px;
+    padding: 1px 4px;
     border-color: transparent;
     background: none;
-    color: #9fd6c8;
+    color: var(--lmu-positive);
     font: 600 0.8125rem var(--lmu-font);
   }
   .when :global(.context-trigger.with-label:hover) {
@@ -380,7 +392,11 @@
     background: var(--lmu-positive);
   }
   .loose {
-    background: #4d655e;
+    background: repeating-linear-gradient(
+      120deg,
+      var(--lmu-muted) 0 2px,
+      var(--lmu-raised) 2px 4px
+    );
   }
   .tools {
     display: flex;
@@ -468,16 +484,19 @@
   @container projects (max-width: 46rem) {
     .row:not(.ordering) {
       grid-template-columns: 22px minmax(0, 1fr) auto;
-      gap: 1px 8px;
-      padding: 8px 0;
+      gap: 4px 10px;
+      padding: 12px;
+      border: 1px solid var(--lmu-line);
+      border-radius: 12px;
+      background: var(--lmu-surface);
     }
     .rank {
-      padding-left: 0;
+      font-size: 0.875rem;
     }
     .next,
     .facts,
     .detail {
-      grid-column: 2 / -1;
+      padding-block: 10px 0;
     }
     .next {
       display: flex;
@@ -488,8 +507,10 @@
     .facts {
       display: flex;
       flex-wrap: wrap;
-      gap: 0 14px;
+      gap: 4px 14px;
       align-items: baseline;
+      border-top: 1px solid var(--lmu-line);
+      padding-top: 6px;
     }
     .left,
     .deadline {
@@ -543,7 +564,7 @@
       min-height: 44px;
     }
     .when :global(.context-trigger.with-label) {
-      min-height: 32px;
+      min-height: 44px;
     }
   }
 </style>

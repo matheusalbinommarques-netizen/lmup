@@ -35,6 +35,7 @@
   } from '$services/week';
   import { countLabel } from '$lib/plural';
   import Button from '$lib/ui/Button.svelte';
+  import Icon from '$lib/ui/Icon.svelte';
   import ApprovedIcon from '$lib/ui/ApprovedIcon.svelte';
   import CapacityMeter from '$lib/ui/CapacityMeter.svelte';
   import ContextMenu from '$lib/ui/ContextMenu.svelte';
@@ -90,7 +91,11 @@
   const columns = $derived(
     showUndated ? (width >= 72 * rem ? 8 : 4) : width >= 58 * rem ? 7 : 4,
   );
-  let open = $state<string | null>(null);
+  // Uma semana nova abre no dia de hoje ou no primeiro da faixa. A escolha
+  // manual, inclusive recolher todos, dura enquanto a faixa não mudar.
+  let open = $derived<string | null>(
+    start <= today && today <= addCalendarDays(start, 6) ? today : start,
+  );
   let dragging = $state<
     { kind: 'row'; item: WeekItem; date: string } | { kind: 'task'; task: Task }
   >();
@@ -202,11 +207,9 @@
     replanOpen = true;
   }
   const undated = $derived(inboxView(snapshot, today));
-  // No celular, um dia aberto por vez; começa por hoje.
-  $effect(() => {
-    if (!open || !days.some((day) => day.date === open))
-      open = days.some((day) => day.date === today) ? today : days[0].date;
-  });
+  function addOn(date: string) {
+    $captureRequest = date === today ? 'today' : date;
+  }
   // Depois de mover, o foco volta à linha (ela é redesenhada).
   $effect(() => {
     void days;
@@ -517,18 +520,22 @@
       <span aria-hidden="true">↻</span>
       {routinesLabel(day)} · {minutesLabel(day.load.routines.minutes)}
     </p>{/if}
-  {#if !day.items.length && !repeated && day.date >= today}<p
+  {#if !day.items.length && !repeated && day.date >= today}
+    <button
+      type="button"
       class="week-empty"
+      aria-label={`Adicionar em ${dayLabel(day.date, today)}`}
+      onclick={() => addOn(day.date)}
     >
-      Livre
-    </p>{/if}
+      <Icon name="plus" size={16} />Adicionar
+    </button>
+  {/if}
 {/snippet}
 
-{#snippet dayTitle(day: WeekDay)}{dayName(
-    day.date,
-    '',
-  )}{#if day.date === today}&nbsp;<span class="today-tag">hoje</span
-    >{/if}{/snippet}
+{#snippet dayTitle(day: WeekDay)}
+  <time datetime={day.date}>{dayName(day.date, '')}</time>
+  {#if day.date === today}<span class="today-tag">hoje</span>{/if}
+{/snippet}
 
 {#snippet dayAmount(day: WeekDay)}
   {@const fit = fitOf(day)}
@@ -565,10 +572,7 @@
           ? 'Definir tempo'
           : 'Mudar tempo'}</Button
       >
-      <Button
-        variant="quiet"
-        onclick={() =>
-          ($captureRequest = day.date === today ? 'today' : day.date)}
+      <Button variant="quiet" onclick={() => addOn(day.date)}
         >Adicionar neste dia</Button
       >{/if}
     {#if notes.length}<ul class="day-notes">
@@ -633,7 +637,8 @@
       variant="secondary"
       size="s"
       aria-label="Semana anterior"
-      onclick={() => navigate(addCalendarDays(start, -7))}>‹</Button
+      onclick={() => navigate(addCalendarDays(start, -7))}
+      ><Icon name="back" size={17} /></Button
     >
     {#if !narrow || start !== today}<Button
         variant="secondary"
@@ -645,7 +650,8 @@
       variant="secondary"
       size="s"
       aria-label="Próxima semana"
-      onclick={() => navigate(addCalendarDays(start, 7))}>›</Button
+      onclick={() => navigate(addCalendarDays(start, 7))}
+      ><Icon name="arrow" size={17} /></Button
     >
   </div>
 {/snippet}
@@ -754,10 +760,9 @@
                 class="fold-toggle"
                 aria-expanded={open === day.date}
                 onclick={() => (open = open === day.date ? null : day.date)}
-                ><span class="fold-caret" aria-hidden="true"
-                  >{open === day.date ? '▾' : '▸'}</span
-                ><span class="fold-name">{@render dayTitle(day)}</span><span
-                  class="fold-sum"
+                ><span class="fold-caret" aria-hidden="true"></span><span
+                  class="fold-name">{@render dayTitle(day)}</span
+                ><span class="fold-sum"
                   >{@render dayAmount(day)}<FitBadge
                     small
                     fit={fitOf(day)}
@@ -904,7 +909,10 @@
   }
   .week-tip {
     margin: 4px 0 0;
+    max-width: 100ch;
     font-size: 0.8125rem;
+    line-height: 1.6;
+    text-wrap: pretty;
   }
   .week :global(.week-notice),
   .week-error {
@@ -937,10 +945,12 @@
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
     margin-bottom: 7px;
-    padding: 7px;
-    border: 1px solid var(--lmu-line, #3b5047);
-    border-radius: 8px;
-    background: #0b181b;
+    padding: 8px;
+    border: 1px solid var(--lmu-line);
+    border-radius: 12px;
+    background:
+      linear-gradient(var(--lmu-surface), transparent 17rem),
+      color-mix(in srgb, var(--lmu-bg) 65%, var(--lmu-surface));
   }
   .tight .week-grid {
     column-gap: 5px;
@@ -954,24 +964,53 @@
     font-size: 0.875rem;
   }
   .week-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.4rem;
+    padding: 0 4px;
+    border-radius: 20px;
+    color: var(--lmu-positive);
+    background: color-mix(in srgb, var(--lmu-positive) 12%, transparent);
     font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
   }
-  .week-day.today {
-    border-color: #b08b46;
-    background: var(--lmu-surface, #101f23);
+  .week-day.today,
+  .week-fold.today {
+    border-color: color-mix(in srgb, var(--lmu-action) 74%, var(--lmu-bg));
+    background:
+      linear-gradient(160deg, #e9bf7217, transparent 9rem), var(--lmu-surface);
+  }
+  .today time {
+    color: var(--lmu-action);
+  }
+  .day-name a,
+  .fold-name {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 5px;
+  }
+  time {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .day-name time {
+    font-size: 1.0625rem;
   }
   .week-day.drop-target {
     outline: 2px dashed var(--lmu-focus, #b8e5dc);
   }
   .past {
-    opacity: 0.8;
+    background: var(--lmu-bg);
+    color: var(--lmu-muted);
   }
   .day-head {
     display: grid;
-    gap: 1px;
+    gap: 5px;
     align-content: start;
-    margin-bottom: 6px;
-    padding-bottom: 6px;
+    margin-bottom: 8px;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--lmu-line, #3b5047);
   }
   .day-name {
@@ -990,13 +1029,16 @@
   }
   .day-name :global(.context-trigger),
   .week-item :global(.context-trigger) {
-    min-width: 26px;
-    min-height: 26px;
+    min-width: 28px;
+    min-height: 30px;
     font-size: 1.05rem;
     line-height: 1;
   }
   .day-sum {
     font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
   .day-body {
     display: grid;
@@ -1007,9 +1049,8 @@
   }
   .today-tag {
     display: inline-block;
-    color: var(--lmu-muted, #a6b9a6);
-    font-size: 0.8125rem;
-    font-weight: 400;
+    font: 600 0.75rem/1.45 var(--lmu-font);
+    color: var(--lmu-action);
     white-space: nowrap;
   }
   .amount strong {
@@ -1107,11 +1148,17 @@
     display: flex;
     align-items: flex-start;
     border-radius: 6px;
-    background: #162a2d;
+    background: color-mix(in srgb, var(--lmu-raised) 75%, var(--lmu-surface));
+    box-shadow: inset 0 1px 0 #ffffff0b;
+    overflow-wrap: anywhere;
     font-size: 0.8125rem;
     line-height: 1.3;
   }
-  .week-item:hover {
+  .week-item.done {
+    background: color-mix(in srgb, var(--lmu-positive) 7%, var(--lmu-bg));
+  }
+  .week-item:hover,
+  .week-item:focus-within {
     background: var(--lmu-raised, #1d302d);
   }
   .week-item[draggable='true'] {
@@ -1123,15 +1170,15 @@
   .item-body {
     flex: 1;
     min-width: 0;
-    padding: 5px 0 5px 7px;
+    padding: 8px 0 8px 8px;
     overflow-wrap: anywhere;
   }
   .item-title {
     display: block;
     color: var(--lmu-text, #eee9db);
-    font-weight: 500;
+    font-weight: 600;
     text-decoration: none;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
   .item-title:hover,
   .item-title:focus-visible {
@@ -1145,8 +1192,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 6px;
-    margin-top: 1px;
+    margin-top: 4px;
     font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
   }
   .item-time {
     display: inline-flex;
@@ -1209,8 +1257,24 @@
     text-align: center;
   }
   .week-empty {
-    margin: 0;
-    font-size: 0.8125rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: 44px;
+    padding: 4px;
+    font: 500 0.8125rem var(--lmu-font);
+    border: 1px dashed var(--lmu-control-line);
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .week-empty:hover,
+  .week-empty:focus-visible {
+    background: var(--lmu-raised);
+    color: var(--lmu-text);
+    border-color: var(--lmu-positive);
   }
   .day-link {
     font-size: 0.8125rem;
@@ -1256,13 +1320,13 @@
     gap: 6px;
   }
   .week-fold {
-    border: 1px solid var(--lmu-line, #3b5047);
-    border-radius: 8px;
-    background: #0b181b;
+    border: 1px solid var(--lmu-line);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--lmu-surface) 64%, var(--lmu-bg));
   }
-  .week-fold.today {
-    border-color: #b08b46;
-    background: var(--lmu-surface, #101f23);
+  .week-fold:has(.fold-toggle[aria-expanded='true']):not(.today) {
+    background: var(--lmu-surface);
+    border-color: var(--lmu-control-line);
   }
   .fold-head {
     display: flex;
@@ -1276,8 +1340,8 @@
   .fold-toggle {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
+    align-items: center;
+    gap: 6px 10px;
     width: 100%;
     min-height: 48px;
     padding: 7px 4px 7px 10px;
@@ -1297,6 +1361,7 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0 10px;
+    font-variant-numeric: tabular-nums;
     margin-left: auto;
     font-size: 0.8125rem;
     font-weight: 400;
@@ -1305,7 +1370,14 @@
     font-size: 0.8125rem;
   }
   .fold-caret {
-    color: var(--lmu-muted, #a6b9a6);
+    width: 7px;
+    height: 7px;
+    border: solid var(--lmu-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+  }
+  .fold-toggle[aria-expanded='true'] .fold-caret {
+    transform: rotate(45deg);
   }
   .fold-meter {
     flex: 1 1 100%;

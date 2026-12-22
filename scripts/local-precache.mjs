@@ -28,6 +28,8 @@ const exact = new Set([
   'favicon.ico',
   'art/ui/sidebar-map.webp',
   'art/ui/vedria-banner.webp',
+  'art/ui/mesa-do-cartografo.webp',
+  'art/ui/vedria-luar.webp',
   'art/ui/projetos-cartao.webp',
   'art/brand/logo-400.webp',
   'art/brand/logo-800.webp',

@@ -125,7 +125,7 @@
       type="button"
       class="objective-disclosure"
       aria-expanded={details}
-      aria-controls={`${uid}-details`}
+      aria-controls={details ? `${uid}-details` : undefined}
       onclick={() => (details = !details)}
       >{details ? 'Menos detalhes' : 'Mais detalhes (opcional)'}</button
     >{/if}
@@ -310,16 +310,16 @@
   }
   .objective-indicator {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
     gap: 14px 16px;
   }
   .objective-disclosure {
     justify-self: start;
-    min-height: 32px;
+    min-height: 40px;
     padding: 0;
     border: 0;
     background: none;
-    color: var(--lmu-muted);
+    color: var(--lmu-text);
     font: 600 0.875rem var(--lmu-font);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -339,6 +339,9 @@
     flex-wrap: wrap;
   }
   @media (max-width: 760px) {
+    .objective-disclosure {
+      min-height: 44px;
+    }
     .objective-name-row {
       flex-direction: column;
       align-items: stretch;

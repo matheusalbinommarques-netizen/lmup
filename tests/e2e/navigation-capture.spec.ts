@@ -212,6 +212,49 @@ test('Mais detalhes e Enter salvam o mesmo dia, horário e duração', async ({
   expect(await tasks(page)).toMatchObject([saved, saved]);
 });
 
+test('atalhos de data e duração preservam o rascunho até a criação', async ({
+  page,
+}) => {
+  await open(page);
+  const { field } = await openCapture(page);
+  await field.fill('Separar documentos');
+  const form = await detailsOfCapture(page);
+  const general = form.getByRole('tabpanel', { name: 'Geral' });
+  const back = form.getByRole('tab', { name: 'Geral', exact: true });
+  const notes = general.getByLabel('Descrição (opcional)');
+  await notes.fill('Levar os originais');
+
+  await general.getByRole('button', { name: 'Hoje', exact: true }).click();
+  await expect(form.getByRole('tab', { name: 'Planejamento' })).toBeFocused();
+  await form.getByRole('button', { name: 'Amanhã', exact: true }).click();
+  await back.click();
+  await expect(
+    general.getByRole('button', { name: 'Amanhã', exact: true }),
+  ).toBeVisible();
+
+  await general.getByRole('button', { name: 'Definir duração' }).click();
+  await expect(form.getByRole('tab', { name: 'Acompanhamento' })).toBeFocused();
+  await form.getByLabel('Duração estimada (minutos)').fill('35');
+  await back.click();
+  await expect(general.getByRole('button', { name: '35 min' })).toBeVisible();
+  await expect(general.getByLabel('O que você quer fazer?')).toHaveValue(
+    'Separar documentos',
+  );
+  await expect(notes).toHaveValue('Levar os originais');
+  expect(await tasks(page)).toEqual([]);
+
+  await form.getByRole('button', { name: 'Criar missão', exact: true }).click();
+  await expect(form).toBeHidden();
+  expect(await tasks(page)).toMatchObject([
+    {
+      title: 'Separar documentos',
+      description: 'Levar os originais',
+      plannedDate: '2026-12-18',
+      estimatedMinutes: 35,
+    },
+  ]);
+});
+
 test('Mais detalhes preserva projeto removido, pendência e início da meta semanal', async ({
   page,
 }) => {
@@ -364,8 +407,17 @@ test('janela média: o trilho mostra todos os destinos, com nome inteiro', async
   ]) {
     await page.setViewportSize({ width, height });
     await open(page);
-    const links = page.locator('.journey-sidebar').getByRole('link');
+    const side = page.locator('.journey-sidebar');
+    // O nome do produto também é texto no link de marca, fora dos destinos.
+    const links = side
+      .getByRole('link')
+      .filter({ has: page.locator('.journey-nav-label') });
     await expect(links.filter({ hasText: /./ })).toHaveCount(9);
+    if (height > 760) {
+      await expect(
+        side.getByRole('link', { name: 'Level Me Up' }),
+      ).toHaveAttribute('href', '/');
+    }
     for (const name of [
       'Hoje',
       'Semana',

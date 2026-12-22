@@ -625,7 +625,7 @@
     margin: 0;
   }
   .cinematic-stage .location-plaque h1 {
-    font: 600 clamp(1.1rem, 1.7vw, 1.55rem) var(--lmu-display);
+    font: 600 clamp(1.375rem, 1.7vw, 1.55rem) var(--lmu-display);
     color: #ffedc7;
   }
   h1:focus,
@@ -640,7 +640,7 @@
     color: #e2d5bc;
   }
   .quest-plaque strong {
-    font: 600 1.1rem var(--lmu-display);
+    font: 600 1rem var(--lmu-font);
   }
   .scene-point {
     position: absolute;
@@ -688,7 +688,7 @@
     background: #12150ef2;
     color: #ffe7ad;
     box-shadow: 0 4px 15px #0007;
-    font: 600 0.95rem var(--lmu-display);
+    font: 600 0.875rem/1.35 var(--lmu-font);
     opacity: 0;
     visibility: hidden;
     transform: translateY(-3px);
@@ -1002,7 +1002,7 @@
     margin-bottom: 14px;
   }
   .return-notice h3 {
-    font: 600 1.25rem var(--lmu-display);
+    font: 600 1.375rem var(--lmu-display);
     color: #f2d797;
     margin: 0 0 8px;
   }
@@ -1056,7 +1056,7 @@
   }
   .dialogue-line {
     margin: 19px 0 24px;
-    font: 400 clamp(1.16rem, 1.48vw, 1.5rem)/1.6 var(--lmu-display);
+    font: 400 clamp(1.05rem, 1.24vw, 1.25rem)/1.6 var(--lmu-font);
     color: #f4e8d0;
   }
   .cinematic-choices {
@@ -1131,7 +1131,7 @@
       max-width: 100%;
     }
     .cinematic-stage .location-plaque h1 {
-      font-size: 1.12rem;
+      font-size: 1.375rem;
     }
     .location-plaque p {
       font-size: 0.7rem;
