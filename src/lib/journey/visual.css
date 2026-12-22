@@ -51,7 +51,7 @@
   --rpg-depth: 0 4px 14px #0005;
   --rpg-bevel: inset 0 1px #ffe7af13;
   --rpg-line: #b08c47b3;
-  --rpg-button-fill: linear-gradient(180deg, #ffd990, #edb564);
+  --rpg-button-fill: linear-gradient(180deg, #ffd990, #edb564) #edb564;
   grid-template-columns: 14.5rem minmax(0, 1fr);
   background:
     radial-gradient(ellipse 80% 32rem at 60% 0%, #14303977, transparent),
